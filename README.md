@@ -21,6 +21,15 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Ptyxis。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动、登录管理器或 Dock 中固定的第三方应用。
 
+## 远程桌面
+
+在 **DMS 设置 → 插件 → 远程桌面 → 齿轮** 中管理 [Lamco RDP Server](https://lamco.ai/products/lamco-rdp-server/docs/v1/niri/)。上方开关控制插件本身，下方「远程桌面」开关控制当前服务，「登录后自动启动」单独控制下一次登录。也可按 Super + S 打开控制中心，点击「远程桌面」切换服务，展开详情查看或复制地址。插件不在状态栏或 Dock 添加图标。
+
+- 安装脚本仅部署插件，不自动安装或启用 Lamco，不修改监听范围、防火墙或密码。需要时请另行安装原生版 `lamco-rdp-server`。已在 DMS 2.2.1 和 Lamco 1.4.6 下验证界面。
+- 地址由本机监听端口和网卡动态生成，优先显示 Tailscale。能否连接还取决于路由及防火墙。显示「监听所有接口」时，其他网络也可能访问该端口。
+- 组件管理当前用户的 `app-io.lamco.rdp-server.service`。检测到已有连接或连接数未知时，关闭前需在 8 秒内再次点击。按需启动的 socket 处于活动状态时，组件只显示状态，避免错误地显示已关闭。
+- 如果只需读状态，可运行 `python3 -I ~/.config/dms/plugins/remoteDesktop/rdp.py status`。运行 `python3 tests/test_rdp.py` 可执行隔离测试，测试不会操作真实服务。
+
 ## 检查与恢复
 
 ```bash
@@ -37,7 +46,7 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 ## 迁移行为
 
 - 仓库保留原机的显卡选择脚本、服务配置及显示器快照。安装器跳过这些机器专属设置，用当前用户的家目录启动脚本，由 niri 选择渲染设备。新设备没有既有布局时自动识别屏幕，已有的输出布局会保留。
-- 安装器会替换 niri 主配置和 dms 子目录、DMS 主设置、显示器插件、光标主题及配套启动脚本。它合并插件注册信息和会话偏好，保留目标机其他插件、壁纸和显示器设置。原壁纸图片、搜索历史、剪贴板、认证数据、笔记和另一套桌面主题均未打包。
+- 安装器会替换 niri 主配置和 dms 子目录、DMS 主设置、显示器插件、远程桌面插件、光标主题及配套启动脚本。它合并插件注册信息和会话偏好，保留目标机其他插件、壁纸和显示器设置。原壁纸图片、搜索历史、剪贴板、认证数据、笔记和另一套桌面主题均未打包。
 - DMS 优先使用系统已有的用户服务，附加 `90-niri-only.conf` 限定在有 NIRI_SOCKET 时启动。没有服务时直接运行 `dms run`。如果需要在其他桌面使用同一 DMS 服务，请先检查该限制。
 - [Display Output](https://github.com/xyzsteven/dms-displayoutput) 的本地修改版随仓库提供，更新上游插件可能覆盖修改。[Bibata Modern Ice 2.0.6](https://github.com/ful1e5/Bibata_Cursor/tree/v2.0.6) 的文件和许可证位于 `.icons/Bibata-Modern-Ice/`。
 

@@ -13,6 +13,9 @@ test ! -e "$HOME/.config/niri/config.kdl"
 install_config --config-only
 niri validate
 test -x "$HOME/.local/bin/niri-dms-start"
+test -f "$HOME/.config/dms/plugins/remoteDesktop/rdp.py"
+grep -q 'plugin_remoteDesktop' "$HOME/.config/dms/settings.json"
+grep -q '"remoteDesktop"' "$HOME/.config/dms/plugin_settings.json"
 test -L "$HOME/.icons/Bibata-Modern-Ice/cursors/default"
 if grep -E '(/home/geshaw|render-drm-device|HDMI-A-2|eDP-1)' "$HOME"/.config/niri/dms/outputs.kdl \
    "$HOME"/.config/dms/{settings,plugin_settings}.json "$HOME"/.local/state/dms/session.json; then exit 1; fi
@@ -20,6 +23,7 @@ if grep -E '(/home/geshaw|render-drm-device)' "$HOME"/.config/niri/config.kdl; t
 backup="$HOME/.local/state/niri-dms-backups"
 install_config --restore "$backup"/*
 test ! -e "$HOME/.config/niri/config.kdl"
+test ! -e "$HOME/.config/dms/plugins/remoteDesktop"
 printf 'old\n' > "$HOME/.config/niri/config.kdl"
 echo '{"wallpaperPath":"/new.png","launcherQueryHistory":["local"]}' > "$HOME/.local/state/dms/session.json"
 echo '{"existing":{"enabled":true}}' > "$HOME/.config/dms/plugin_settings.json"

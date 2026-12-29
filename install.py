@@ -17,7 +17,7 @@ EXTRAS = {
     ".local/bin/niri-dms-start": "portable/niri-dms-start",
     ".config/systemd/user/dms.service.d/90-niri-only.conf": "portable/90-niri-only.conf",
 }
-TARGETS = (
+LEGACY_TARGETS = (
     *EXTRAS,
     ".config/niri/config.kdl", ".config/niri/dms",
     ".config/dms/settings.json", ".config/dms/plugin_settings.json",
@@ -26,6 +26,7 @@ TARGETS = (
     ".local/bin/dms-open-cheatsheet", ".local/bin/niri-workspace-tab",
     ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
 )
+TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
 
 
 def exists(p):
@@ -90,7 +91,9 @@ def prepare(stage):
             plugin = data["displayOutput"]
             for key in ("workspaceHome", "layoutHome"):
                 plugin.pop(key, None)
-            data = {**old, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
+            # Keep unrelated plugin settings and respect an explicit opt-out.
+            data["remoteDesktop"].update(old.get("remoteDesktop", {}))
+            data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
         write(path, data)
 
     # Don't replace personal data, wallpaper or monitor IDs on the destination.
@@ -178,9 +181,11 @@ def main(args):
         if backup.parent != BACKUPS.resolve():
             raise ValueError(f"请指定 {BACKUPS} 下的备份目录")
         manifest = read(backup / "manifest.json")
-        if set(manifest) != set(TARGETS) or any(exists(backup / k) != v for k, v in manifest.items()):
+        # Snapshots from before the RDP plugin only manage the original paths.
+        targets = LEGACY_TARGETS if set(manifest) == set(LEGACY_TARGETS) else TARGETS
+        if set(manifest) != set(targets) or any(exists(backup / k) != v for k, v in manifest.items()):
             raise ValueError("备份清单不完整")
-        deploy(backup, TARGETS)
+        deploy(backup, targets)
         reload_units()
         print("已恢复备份。")
         return
