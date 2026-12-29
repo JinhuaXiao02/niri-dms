@@ -5,7 +5,7 @@ common=(niri ptyxis nautilus wl-clipboard cliphist wtype brightnessctl playerctl
 companions=(xwayland-satellite matugen)
 
 install_arch() {
-    local packages=("${common[@]}" "${companions[@]}" dux-shell python qt6-multimedia
+    local packages=("${common[@]}" "${companions[@]}" dux-shell python qt6-multimedia curl iproute2
         fcitx5-gtk fcitx5-qt fcitx5-configtool noto-fonts noto-fonts-cjk noto-fonts-emoji adwaita-fonts)
     pacman -Sp --print-format '%n' "${packages[@]}" >/dev/null || {
         echo '请先检查系统更新和软件源，或装好依赖后运行 --config-only。' >&2
@@ -28,7 +28,7 @@ install_fedora() {
         sudo dnf copr enable "$repo"
     done
     local packages=(niri dms python3 ptyxis wl-clipboard fcitx5 wireplumber
-        xdg-desktop-portal-gtk xdg-desktop-portal-gnome)
+        xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
     local available
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${companions[@]}" \
         fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
@@ -85,7 +85,7 @@ install_apt() {
     fi
     sudo apt-get update
     local packages=(niri dms python3 ptyxis wl-clipboard fcitx5 wireplumber
-        xdg-desktop-portal-gtk xdg-desktop-portal-gnome)
+        xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute2 curl ca-certificates)
     local pkg candidates
     local optional=(nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}"
         fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 fcitx5-config-qt
