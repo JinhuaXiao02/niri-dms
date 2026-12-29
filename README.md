@@ -4,10 +4,10 @@
 
 ## 在新设备上安装
 
-在有图形登录管理器的 Linux 系统上，用普通用户登录其他桌面或 TTY，退出当前 niri 和 DMS 会话。先确认已安装 Git 和 GitHub CLI，并用有仓库权限的账号完成 `gh auth login`。如果使用 SSH 协议，需要在新机配置 GitHub SSH 密钥。
+在有图形登录管理器的 Linux 系统上，用普通用户登录其他桌面或 TTY，退出当前 niri 和 DMS 会话。确认已安装 Git，然后运行下面的命令。公开仓库允许匿名克隆，无需登录 GitHub。
 
 ```bash
-gh repo clone JinhuaXiao02/niri-dms && cd niri-dms && ./install.sh
+git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./install.sh
 ```
 
 如果已经克隆仓库，直接运行 `./install.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。配置安装结束后，注销，在登录界面选择 **Niri**。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Ptyxis，Super + Shift + / 查看快捷键。
