@@ -285,14 +285,14 @@ Singleton {
         }
     }
 
-    // final: name -> { enabled, mirror, x, y } (HyprlandBackend.finalOf). It goes
+    // finalLayout: name -> { enabled, mirror, x, y } (HyprlandBackend.finalOf). It goes
     // into the profiles for the sets of lit outputs the change passes through.
-    function syncDmsProfiles(final, cont) {
+    function syncDmsProfiles(finalLayout, cont) {
         const st = DisplayConfigState;
         const idOf = m => st.getOutputIdentifier({ make: m.make, model: m.model, serial: m.serial }, m.name);
         const litNow = monitors.filter(m => m.enabled);
-        const woke = monitors.filter(m => !m.enabled && final[m.name] && final[m.name].enabled);
-        const litEnd = monitors.filter(m => final[m.name] ? final[m.name].enabled : m.enabled);
+        const woke = monitors.filter(m => !m.enabled && finalLayout[m.name] && finalLayout[m.name].enabled);
+        const litEnd = monitors.filter(m => finalLayout[m.name] ? finalLayout[m.name].enabled : m.enabled);
         const key = list => list.map(idOf).sort().join("\n");
         const sets = [];
         if (woke.length)
@@ -312,7 +312,7 @@ Singleton {
                 let changed = false;
                 for (const m of set) {
                     const cfg = match.entry.outputs[idOf(m)];
-                    const f = final[m.name];
+                    const f = finalLayout[m.name];
                     if (!cfg || !f)
                         continue;
                     if (!!cfg.disabled !== !f.enabled) {

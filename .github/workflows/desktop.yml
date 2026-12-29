@@ -1,0 +1,50 @@
+name: Desktop compatibility
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * 1'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check packages, recovery and public sync safeguards
+        run: |
+          shellcheck -x ./*.sh tests/*.sh
+          bash tests/lamco.sh
+          python3 -B tests/test_rdp.py
+          python3 -B tests/test_maintenance.py
+      - name: Identify upstream releases and check DMS plugin interfaces
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          niri=$(gh api repos/niri-wm/niri/releases/latest --jq .tag_name)
+          dms=$(gh api repos/duxlabs-dev/dux-shell/releases/latest --jq .tag_name)
+          echo "Upstream: niri $niri / DMS $dms" >> "$GITHUB_STEP_SUMMARY"
+          python3 tests/upstream.py "$dms"
+          echo "NIRI_TAG=$niri" >> "$GITHUB_ENV"
+          echo "DMS_TAG=$dms" >> "$GITHUB_ENV"
+      - name: Test current Arch packages and Qt 6 in a temporary home
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e NIRI_TAG -e DMS_TAG archlinux:base bash -euc '
+            pacman -Syu --needed --noconfirm niri dux-shell ptyxis python qt6-declarative >/dev/null
+            pacman -Q niri dux-shell qt6-declarative
+            for pair in "niri:$NIRI_TAG" "dux-shell:$DMS_TAG"; do
+              tag=${pair#*:}
+              if [[ $(pacman -Q "${pair%:*}") != *" ${tag#v}-"* ]]; then
+                echo "::warning::Arch package differs from $pair. Check version before deployment."
+              fi
+            done
+            useradd -m -s /bin/bash tester
+            runuser -u tester -- bash tests/smoke.sh
+            runuser -u tester -- python3 -I install.py --config-only
+            runuser -u tester -- ./update.sh --check --require-qml
+          '

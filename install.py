@@ -1,4 +1,5 @@
 """Install the portable subset of the snapshot. Invoked by install.sh."""
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,13 @@ LEGACY_TARGETS = (
     ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
 )
 TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
+
+
+UPDATE_TARGETS = TARGETS + (
+    ".config/dms/monitors.json",
+    ".local/bin/niri-select-gpu",
+    ".config/systemd/user/niri.service.d/30-render-device.conf",
+)
 
 
 def exists(p):
@@ -122,7 +130,25 @@ def prepare(stage):
     print("配置检查通过。", result.strip())
 
 
-def deploy(stage, targets):
+def inventory(directory):
+    # Check the complete tree, including links, before replacing any live files.
+    entries = {}
+    for path in directory.rglob("*"):
+        key = str(path.relative_to(directory))
+        if key == "manifest.json":
+            continue
+        if path.is_symlink():
+            entries[key] = ["link", os.readlink(path)]
+        elif path.is_dir():
+            entries[key] = ["directory"]
+        elif path.is_file():
+            entries[key] = ["file", hashlib.sha256(path.read_bytes()).hexdigest()]
+        else:
+            raise ValueError(f"不支持的备份文件 {key}")
+    return entries
+
+
+def snapshot(targets, kind="部署前", versions=None):
     BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=BACKUPS))
     print(f"本次操作的备份目录: {backup}", flush=True)
@@ -132,7 +158,28 @@ def deploy(stage, targets):
             raise ValueError(f"目标目录不安全: {dst}")
         if exists(dst):
             copy(dst, backup / name)
-    write(backup / "manifest.json", {name: exists(backup / name) for name in targets})
+    write(backup / "info.json", {"kind": kind, "versions": versions or []})
+    manifest = {"format": 2, "targets": {name: exists(backup / name) for name in targets},
+                "entries": inventory(backup)}
+    write(backup / "manifest.json", manifest)
+    return backup
+
+
+def backup_targets(backup):
+    manifest = read(backup / "manifest.json")
+    if manifest.get("format") == 2:
+        if manifest["entries"] != inventory(backup):
+            raise ValueError("备份文件有缺失或改动，已停止恢复")
+        manifest = manifest["targets"]
+    for targets in (LEGACY_TARGETS, TARGETS, UPDATE_TARGETS):
+        if set(manifest) == set(targets) and all(
+                exists(backup / name) is manifest[name] for name in targets):
+            return targets
+    raise ValueError("备份清单不完整")
+
+
+def deploy(stage, targets, kind="部署前"):
+    backup = snapshot(targets, kind)
     changed = []
     try:
         for name in targets:
@@ -169,23 +216,22 @@ def reload_units():
             print("用户服务将在下次登录时重新载入。")
 
 
-def main(args):
+def check_home():
     os.umask(0o077)
     if os.geteuid() == 0:
         raise ValueError("请勿使用 root 运行")
     for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state")):
         if os.getenv(var) and Path(os.environ[var]).resolve() != (HOME / sub).resolve():
             raise ValueError(f"当前仅支持默认的 {var} 路径")
+
+
+def main(args):
+    check_home()
     if args[:1] == ["--restore"] and len(args) == 2:
         backup = Path(args[1]).expanduser().resolve()
         if backup.parent != BACKUPS.resolve():
             raise ValueError(f"请指定 {BACKUPS} 下的备份目录")
-        manifest = read(backup / "manifest.json")
-        # Snapshots from before the RDP plugin only manage the original paths.
-        targets = LEGACY_TARGETS if set(manifest) == set(LEGACY_TARGETS) else TARGETS
-        if set(manifest) != set(targets) or any(exists(backup / k) != v for k, v in manifest.items()):
-            raise ValueError("备份清单不完整")
-        deploy(backup, targets)
+        deploy(backup, backup_targets(backup), "恢复前")
         reload_units()
         print("已恢复备份。")
         return
@@ -206,5 +252,5 @@ def main(args):
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         sys.exit(f"未完成: {error}")

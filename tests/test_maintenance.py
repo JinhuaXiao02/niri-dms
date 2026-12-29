@@ -1,0 +1,143 @@
+"""Temporary homes, fake package manager and a local bare Git remote only."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import install
+import maintenance
+import sync_config as sync
+
+
+class Lifecycle(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.temp = Path(td.name)
+        self.home = self.temp / "sample home"
+        self.home.mkdir()
+        self.repo = ROOT
+        self.backups = self.home / ".local/state/niri-dms-backups"
+        tools = self.temp / "bin"
+        tools.mkdir()
+        self.env = dict(PATH=f"{tools}:/usr/bin:/bin", HOME=str(self.home),
+                        GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+                        GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                        GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+        for name, body in {
+            "niri": 'if [ "$1" = --version ]; then echo "niri 26.04"; else test -s "$3"; fi',
+            "dms": 'echo "dms v2.2.1"',
+            "ptyxis": "exit 0",
+            "pgrep": "exit 1",
+            "sudo": 'test -f "$HOME/update-ok" || exit 32; echo "$@" >> "$HOME/transactions"',
+            "qmlformat": "exit 0",
+        }.items():
+            path = tools / name
+            path.write_text("#!/bin/sh\n" + body + "\n")
+            path.chmod(0o755)
+        self.cmd("./install.sh", "--config-only")
+
+    def cmd(self, *args, ok=True, answer=""):
+        result = subprocess.run(args, text=True, cwd=self.repo, env=self.env, input=answer,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode == 0, ok, result.stdout)
+        return result.stdout
+
+    def test_distros(self):
+        for distro in ("cachyos", "arch", "endeavouros"):
+            self.assertEqual(maintenance.package_commands(distro), [["pacman", "-Syu"]])
+        self.assertIn("upgrade", maintenance.package_commands("fedora")[0])
+        for distro in ("ubuntu", "debian"):
+            self.assertIn("--only-upgrade", maintenance.package_commands(distro)[1])
+        with self.assertRaises(ValueError):
+            maintenance.package_commands("fedora", atomic=True)
+
+    def test_snapshot_integrity_and_recovery(self):
+        cfg = self.home / sync.NIRI
+        original = cfg.read_bytes()
+        self.cmd("./update.sh", "--backup-only")
+        newest = self.cmd("./restore.sh", "--list").split()[0]
+        cfg.write_text("// local edit")
+        self.cmd("./restore.sh", newest)
+        self.assertEqual(cfg.read_bytes(), original)
+        self.cmd("./restore.sh", "--latest")
+        self.assertEqual(cfg.read_text(), "// local edit")
+        (self.backups / newest / sync.NIRI).write_text("damaged")
+        self.cmd("./restore.sh", newest, ok=False)
+        self.assertEqual(cfg.read_text(), "// local edit")
+        self.cmd("./restore.sh", "../escape", ok=False)
+
+    def test_legacy_backup(self):
+        path = self.temp / "legacy"
+        path.mkdir()
+        install.write(path / "manifest.json", dict.fromkeys(install.LEGACY_TARGETS, False))
+        self.assertEqual(install.backup_targets(path), install.LEGACY_TARGETS)
+
+    def test_update_never_redeploys(self):
+        cfg = self.home / sync.NIRI
+        cfg.write_text(cfg.read_text() + "\n// custom\n")
+        self.cmd("./update.sh", "--check")
+        self.cmd("./update.sh", "--dry-run")
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+        self.cmd("./update.sh", ok=False)
+        self.assertEqual(len(list(self.backups.iterdir())), 2)
+        (self.home / "update-ok").touch()
+        self.cmd("./update.sh")
+        self.assertTrue((self.home / "transactions").is_file())
+        self.assertEqual(len(list(self.backups.iterdir())), 3)
+        self.assertTrue(cfg.read_text().endswith("// custom\n"))
+        (self.home / ".config/dms/plugins/remoteDesktop/plugin.json").write_text("{}")
+        self.cmd("./update.sh", "--check", ok=False)
+
+    def test_private_data_and_links(self):
+        path = self.home / sync.DMS
+        prefs = json.loads(path.read_text())
+        prefs.update({"weatherLocation": "never publish this", "screenshotDir": "/home/test",
+                      "clipboardHistory": ["new secret"], "fontFamily": "Demo Font"})
+        path.write_text(json.dumps(prefs))
+        (self.home / install.SESSION).write_text("unrelated")
+        out = self.cmd("./sync.sh")
+        self.assertIn("Demo Font", out)
+        self.assertNotIn("never publish", out)
+        self.assertNotIn("new secret", out)
+        self.assertNotIn("/home/test", out)
+        cfg = self.home / sync.NIRI
+        cfg.write_text(cfg.read_text() + '\nspawn "demo" "--token" "do-not-print"\n')
+        self.assertNotIn("do-not-print", self.cmd("./sync.sh", ok=False))
+        cfg.unlink()
+        cfg.symlink_to(self.temp / "other")
+        self.cmd("./sync.sh", ok=False)
+
+    def test_preview_and_push(self):
+        self.repo = self.temp / "copy"
+        self.repo.mkdir()
+        for name in ("sync.sh", "sync_config.py", "install.py"):
+            shutil.copy2(ROOT / name, self.repo / name)
+        shutil.copytree(ROOT / ".config", self.repo / ".config")
+        origin = str(self.temp / "bare.git")
+        self.cmd("git", "init", "-b", "main")
+        self.cmd("git", "add", ".")
+        self.cmd("git", "commit", "-m", "test")
+        self.cmd("git", "init", "--bare", "-b", "main", origin)
+        self.cmd("git", "remote", "add", "origin", origin)
+        self.cmd("git", "push", "origin", "main")
+        start = self.cmd("git", "rev-parse", "HEAD")
+        cfg = self.home / sync.NIRI
+        cfg.write_text(cfg.read_text() + "\n// personal binding\n")
+        self.assertIn("personal binding", self.cmd("./sync.sh"))
+        self.cmd("./sync.sh", "--push", answer="no\n")
+        self.assertEqual(self.cmd("git", "rev-parse", "HEAD"), start)
+        self.assertFalse(self.cmd("git", "status", "--porcelain"))
+        self.cmd("./sync.sh", "--push", answer="PUSH\n")
+        self.assertIn("personal binding", self.cmd("git", "--git-dir", origin, "show", "main:" + sync.NIRI))
+        self.assertFalse(self.cmd("git", "status", "--porcelain"))
+
+
+if __name__ == "__main__":
+    unittest.main()
