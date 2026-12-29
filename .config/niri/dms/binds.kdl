@@ -1,0 +1,3 @@
+binds {
+    Ctrl+space hotkey-overlay-title="Open Launcher: DMS" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+}

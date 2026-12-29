@@ -1,0 +1,11 @@
+#!/bin/sh
+# 等 DMS 的 IPC 就绪后，打开 DMS 快捷键参考页（替代 niri 启动时的 Important Hotkeys 弹窗）
+i=0
+while [ "$i" -lt 40 ]; do
+    if out=$(dms ipc call keybinds open niri 2>/dev/null) && printf '%s' "$out" | grep -q 'KEYBINDS_OPEN_SUCCESS'; then
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 0.5
+done
+exit 0

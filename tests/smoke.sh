@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Use the actual binaries, but never start a desktop or install packages.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "$sandbox"' EXIT
+export HOME="$sandbox/new user"
+unset XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_HOME NIRI_CONFIG DBUS_SESSION_BUS_ADDRESS
+mkdir "$HOME"
+install_config() { python3 -I install.py "$@"; }
+install_config --check
+test ! -e "$HOME/.config/niri/config.kdl"
+install_config --config-only
+niri validate
+test -x "$HOME/.local/bin/niri-dms-start"
+test -L "$HOME/.icons/Bibata-Modern-Ice/cursors/default"
+if grep -E '(/home/geshaw|render-drm-device|HDMI-A-2|eDP-1)' "$HOME"/.config/niri/dms/outputs.kdl \
+   "$HOME"/.config/dms/{settings,plugin_settings}.json "$HOME"/.local/state/dms/session.json; then exit 1; fi
+if grep -E '(/home/geshaw|render-drm-device)' "$HOME"/.config/niri/config.kdl; then exit 1; fi
+backup="$HOME/.local/state/niri-dms-backups"
+install_config --restore "$backup"/*
+test ! -e "$HOME/.config/niri/config.kdl"
+printf 'old\n' > "$HOME/.config/niri/config.kdl"
+echo '{"wallpaperPath":"/new.png","launcherQueryHistory":["local"]}' > "$HOME/.local/state/dms/session.json"
+echo '{"existing":{"enabled":true}}' > "$HOME/.config/dms/plugin_settings.json"
+echo '{"plugins":{"existing":{"repo":"local"}}}' > "$HOME/.config/dms/plugins.lock.json"
+echo 'local' > "$HOME/.config/dms/monitors.json"
+echo 'private' > "$HOME/.local/state/dms/appusage.json"
+mkdir -p "$HOME/.config/niri/dms"
+echo 'output "DP-3" { scale 1; }' > "$HOME/.config/niri/dms/outputs.kdl"
+install_config --config-only
+orig=$(grep -lFx old "$backup"/*/.config/niri/config.kdl)
+install_config --config-only
+niri validate
+grep -q 'DP-3' "$HOME/.config/niri/dms/outputs.kdl"
+grep -q existing "$HOME/.config/dms/plugin_settings.json"
+grep -q existing "$HOME/.config/dms/plugins.lock.json"
+grep -q '/new.png' "$HOME/.local/state/dms/session.json"
+grep -q 'local' "$HOME/.local/state/dms/session.json"
+grep -qx 'local' "$HOME/.config/dms/monitors.json"
+grep -qx 'private' "$HOME/.local/state/dms/appusage.json"
+install_config --restore "${orig%/.config/niri/config.kdl}"
+grep -qx old "$HOME/.config/niri/config.kdl"
+echo 'bad json' > "$HOME/.config/dms/plugin_settings.json"
+if install_config --config-only; then exit 1; fi
+grep -qx old "$HOME/.config/niri/config.kdl"
+echo "PASS"

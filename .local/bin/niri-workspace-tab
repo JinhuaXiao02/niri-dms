@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+import time
+
+state_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "niri-workspace-tab.state")
+previous_mode = "--prev" in sys.argv
+
+
+def niri(*args):
+    subprocess.run(["niri", "msg", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def switch(direction):
+    try:
+        out = subprocess.check_output(["niri", "msg", "--json", "workspaces"], text=True)
+        workspaces = json.loads(out)
+    except Exception:
+        return
+    focused = next((w for w in workspaces if w.get("is_focused")), None)
+    if not focused:
+        return
+    output = focused.get("output")
+    same_output = sorted(
+        (w for w in workspaces if w.get("output") == output),
+        key=lambda w: w.get("idx", 0),
+    )
+    if len(same_output) < 2:
+        return
+    idxs = [w.get("idx") for w in same_output]
+    try:
+        pos = idxs.index(focused.get("idx"))
+    except ValueError:
+        return
+    step = 1 if direction == "next" else -1
+    target = same_output[(pos + step) % len(same_output)]
+    niri("action", "focus-workspace", str(target["idx"]))
+
+
+if previous_mode:
+    switch("prev")
+    sys.exit(0)
+
+now = time.time()
+try:
+    last = float(open(state_path).read().strip())
+except Exception:
+    last = 0.0
+
+if now - last <= 0.8:
+    # 连续按 Tab：依次切换到下一个工作区，到末尾后循环回第一个
+    switch("next")
+else:
+    # 单按一次：在最近两个工作区之间来回切换
+    niri("action", "focus-workspace-previous")
+
+try:
+    with open(state_path, "w") as f:
+        f.write(f"{now:.3f}\n")
+except Exception:
+    pass

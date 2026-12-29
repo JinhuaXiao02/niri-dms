@@ -1,0 +1,81 @@
+{
+  "wallpaperPath": "/home/geshaw/图片/wallpaper/96YOTTEA_on_Pixiv_looking.png",
+  "desktopWidgetInstancePositions": {
+    "lw_1798474721325_zaai02ss2": {
+      "_synced": {
+        "x": 0,
+        "y": 0.03333333333333333,
+        "anchorX": "center"
+      }
+    },
+    "lock_clock": {
+      "_synced": {
+        "x": 0,
+        "y": 0.053257921006944445,
+        "anchorX": "center"
+      }
+    },
+    "lw_1798474746147_4kcwwx98v": {
+      "_synced": {
+        "x": 0.009375,
+        "y": 0.016666666666666666,
+        "anchorX": "end",
+        "anchorY": "end"
+      }
+    }
+  },
+  "lockScreenAutoPositions": {
+    "HDMI-A-2": {
+      "width": 2560,
+      "height": 1440,
+      "positions": {}
+    }
+  },
+  "wallpaperFolders": [
+    {
+      "path": "/home/geshaw/图片/wallpaper",
+      "recursive": true,
+      "hidden": false,
+      "appearance": ""
+    }
+  ],
+  "themeModeAutoMode": "location",
+  "dockPins": {
+    "dock": [
+      "dms_notepad",
+      "dms_sysmon",
+      "dms_colorpicker",
+      "dms_qr_generator",
+      "dms_settings",
+      "org.gnome.Nautilus",
+      "moekoemusic",
+      "clash-verge",
+      "microsoft-edge"
+    ]
+  },
+  "niriOutputSettings": {
+    "eDP-1": {
+      "disabled": true
+    },
+    "HDMI-A-2": {}
+  },
+  "activeDisplayProfile": {
+    "niri": "auto_23b970fb"
+  },
+  "activeDisplayProfileModes": {
+    "niri": {
+      "HDMI-A-2": {
+        "mode": "2560x1440@144.000"
+      },
+      "eDP-1": {
+        "mode": "2560x1600@300.000"
+      }
+    }
+  },
+  "lockScreenWidgetGridSettings": {
+    "HDMI-A-2": {
+      "size": 30
+    }
+  },
+  "configVersion": 8
+}

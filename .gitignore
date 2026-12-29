@@ -1,0 +1,9 @@
+*.bak*
+*.backup*
+*.dmsbackup*
+*~
+__pycache__/
+.cache/
+.local/state/dms/*
+!.local/state/dms/dms-colors.json
+!.local/state/dms/session.json

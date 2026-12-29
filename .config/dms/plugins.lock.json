@@ -1,0 +1,9 @@
+{
+  "lockfileVersion": 1,
+  "plugins": {
+    "displayOutput": {
+      "repo": "https://github.com/xyzsteven/dms-displayoutput",
+      "commit": "a25e911aabf9c036abe540d007cf9f88164f4046"
+    }
+  }
+}

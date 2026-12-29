@@ -1,0 +1,205 @@
+"""Install the portable subset of the snapshot. Invoked by install.sh."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+HOME = Path.home().resolve()
+BACKUPS = HOME / ".local/state/niri-dms-backups"
+SESSION = ".local/state/dms/session.json"
+EXTRAS = {
+    ".local/bin/niri-dms-start": "portable/niri-dms-start",
+    ".config/systemd/user/dms.service.d/90-niri-only.conf": "portable/90-niri-only.conf",
+}
+TARGETS = (
+    *EXTRAS,
+    ".config/niri/config.kdl", ".config/niri/dms",
+    ".config/dms/settings.json", ".config/dms/plugin_settings.json",
+    ".config/dms/plugins.lock.json", ".config/dms/plugins/displayOutput",
+    ".config/dms/.firstlaunch", ".config/dms/.changelog-2.2",
+    ".local/bin/dms-open-cheatsheet", ".local/bin/niri-workspace-tab",
+    ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
+)
+
+
+def exists(p):
+    return p.is_symlink() or p.exists()
+
+
+def copy(src, dst):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_symlink():
+        dst.symlink_to(os.readlink(src))
+    elif src.is_dir():
+        shutil.copytree(src, dst, symlinks=True)
+    else:
+        shutil.copy2(src, dst)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.chmod(0o600)
+
+
+def current(name):
+    path = HOME / name
+    data = read(path) if path.is_file() else {}
+    if not isinstance(data, dict):
+        raise ValueError(f"已有文件格式异常，未覆盖 {path}")
+    return data
+
+
+def prepare(stage):
+    for name in TARGETS:
+        copy(ROOT / EXTRAS.get(name, name), stage / name)
+    config = stage / ".config/niri/config.kdl"
+    text = config.read_text().replace(
+        'spawn-at-startup "/home/geshaw/.local/bin/dms-open-cheatsheet"',
+        'spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"')
+    text = text.replace('spawn-at-startup "dms" "run"',
+                        'spawn-sh-at-startup "exec ~/.local/bin/niri-dms-start"')
+    text = re.sub(r'(?m)^ *render-drm-device .*\n', '', text)
+    if not (shutil.which("cliphist") and shutil.which("wl-paste")):
+        text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')
+    if '/home/geshaw' in text or 'render-drm-device' in text:
+        raise ValueError("发现未处理的主机路径")
+    config.write_text(text)
+    # DMS may later regenerate this include. Keep the new machine's own layout.
+    layout = ".config/niri/dms/outputs.kdl"
+    if (HOME / layout).is_file():
+        (stage / layout).write_bytes((HOME / layout).read_bytes())
+    else:
+        (stage / layout).write_text("// Use niri output discovery until DMS saves a layout.\n")
+    for name in (".config/dms/plugin_settings.json", ".config/dms/plugins.lock.json"):
+        path = stage / name
+        data = read(path)
+        old = current(name)
+        if name.endswith("lock.json"):
+            data["plugins"] = {**old.get("plugins", {}), **data["plugins"]}
+        else:
+            plugin = data["displayOutput"]
+            for key in ("workspaceHome", "layoutHome"):
+                plugin.pop(key, None)
+            data = {**old, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
+        write(path, data)
+
+    # Don't replace personal data, wallpaper or monitor IDs on the destination.
+    data = current(SESSION)
+    source = read(stage / SESSION)
+    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins"):
+        data[key] = source[key]
+    data.setdefault("configVersion", source["configVersion"])
+    write(stage / SESSION, data)
+    settings = stage / ".config/dms/settings.json"
+    prefs = read(settings)
+    prefs["screenshotDir"] = current(".config/dms/settings.json").get("screenshotDir", "~/Pictures/Screenshots")
+    write(settings, prefs)
+    for path in (stage / ".local/bin").iterdir():
+        path.chmod(0o755)
+    for p in stage.rglob("*.json"):
+        read(p)
+    for p in (stage / ".icons/Bibata-Modern-Ice/cursors").iterdir():
+        if p.resolve(strict=True).parent != p.parent or p.read_bytes()[:4] != b"Xcur":
+            raise ValueError(f"光标文件或链接损坏，请使用 git clone 获取仓库: {p.name}")
+    result = subprocess.check_output(["dms", "version"], text=True, stderr=subprocess.STDOUT)
+    version = re.search(r"\b(\d+)\.(\d+)\.", result.lstrip().replace("v", " "))
+    if not version or tuple(map(int, version.groups())) < (2, 2):
+        raise ValueError("请先安装 DMS 2.2 或更新版本")
+    subprocess.run(["niri", "validate", "-c", str(config)], check=True)
+    print("配置检查通过。", result.strip())
+
+
+def deploy(stage, targets):
+    BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=BACKUPS))
+    print(f"本次操作的备份目录: {backup}", flush=True)
+    for name in targets:
+        dst = HOME / name
+        if not dst.parent.resolve().is_relative_to(HOME) or ROOT.is_relative_to(dst.resolve()):
+            raise ValueError(f"目标目录不安全: {dst}")
+        if exists(dst):
+            copy(dst, backup / name)
+    write(backup / "manifest.json", {name: exists(backup / name) for name in targets})
+    changed = []
+    try:
+        for name in targets:
+            dst = HOME / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            # Prepare a complete replacement on the destination filesystem.
+            with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
+                new, old = Path(tmp) / "new", Path(tmp) / "old"
+                if exists(stage / name):
+                    copy(stage / name, new)
+                if exists(dst):
+                    dst.rename(old)
+                changed.append(name)
+                if exists(new):
+                    new.rename(dst)
+    except BaseException:
+        print("写入失败，正在恢复备份。", file=sys.stderr)
+        for name in reversed(changed):
+            dst = HOME / name
+            if exists(dst):
+                if dst.is_symlink() or not dst.is_dir():
+                    dst.unlink()
+                else:
+                    shutil.rmtree(dst)
+            if exists(backup / name):
+                copy(backup / name, dst)
+        raise
+
+
+def reload_units():
+    if shutil.which("systemctl") and os.environ.get("XDG_RUNTIME_DIR"):
+        result = subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+        if result.returncode:
+            print("用户服务将在下次登录时重新载入。")
+
+
+def main(args):
+    os.umask(0o077)
+    if os.geteuid() == 0:
+        raise ValueError("请勿使用 root 运行")
+    for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state")):
+        if os.getenv(var) and Path(os.environ[var]).resolve() != (HOME / sub).resolve():
+            raise ValueError(f"当前仅支持默认的 {var} 路径")
+    if args[:1] == ["--restore"] and len(args) == 2:
+        backup = Path(args[1]).expanduser().resolve()
+        if backup.parent != BACKUPS.resolve():
+            raise ValueError(f"请指定 {BACKUPS} 下的备份目录")
+        manifest = read(backup / "manifest.json")
+        if set(manifest) != set(TARGETS) or any(exists(backup / k) != v for k, v in manifest.items()):
+            raise ValueError("备份清单不完整")
+        deploy(backup, TARGETS)
+        reload_units()
+        print("已恢复备份。")
+        return
+    if args not in ([], ["--config-only"], ["--check"]):
+        raise ValueError("请运行 ./install.sh --help")
+    for cmd in ("dms", "niri", "ptyxis"):
+        if not shutil.which(cmd):
+            raise ValueError(f"缺少 {cmd}，请先安装依赖")
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp).resolve()
+        prepare(stage)
+        if args != ["--check"]:
+            deploy(stage, TARGETS)
+            reload_units()
+            print("安装完成。请在登录界面选择 Niri。")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"未完成: {error}")

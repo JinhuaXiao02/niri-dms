@@ -1,0 +1,22 @@
+{
+    "id": "displayOutput",
+    "name": "显示器切换（Display Output）",
+    "description": "快速切换仅内屏、扩展、镜像和仅外屏模式。支持拖动排列屏幕，调节分辨率、刷新率、缩放、旋转和亮度。配置保存在 DMS 中，可在所有屏幕关闭时自动恢复显示。",
+    "version": "1.0.0",
+    "author": "xyzsteven",
+    "icon": "desktop_windows",
+    "type": "widget",
+    "capabilities": [
+        "dankbar-widget",
+        "manage-displays"
+    ],
+    "component": "./DisplayOutputWidget.qml",
+    "settings": "./DisplayOutputSettings.qml",
+    "startupCheck": "./StartupCheck.qml",
+    "requires_dms": ">=2.1.0",
+    "permissions": [
+        "settings_read",
+        "settings_write",
+        "process"
+    ]
+}
