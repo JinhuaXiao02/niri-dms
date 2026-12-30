@@ -25,6 +25,12 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 安装时将 Ctrl + Alt + T、Niri 的 `TERMINAL` 和 DMS 终端设为 Kitty，并把 `kitty.desktop` 放到 `~/.config/xdg-terminals.list` 首位，保留其他候选项。这份列表也可能影响同一账户的其他桌面。
 
+### Kitty 外观
+
+Kitty 使用 Adwaita Mono 12 pt、深蓝灰背景、浅蓝光标和选区。背景不透明度为 85%，Niri 为 Kitty 单独启用轻微模糊，并保持文字完全不透明。新开窗口生效，无需关闭原有终端。未安装 Adwaita Mono 时由系统选择回退字体。
+
+安装器在 `~/.config/kitty/kitty.conf` 中引入 [niri-dms.conf](.config/kitty/niri-dms.conf)。个人设置写在 `include niri-dms.conf` 之后即可覆盖默认值。两个文件均纳入备份和恢复，个人配置不会随 `sync.sh` 公开。
+
 ## VMware 虚拟机
 
 完整安装会自动检测 VMware，实体机和其他虚拟化环境会跳过。已安装桌面的客户机可运行 `./install.sh --vmware-only` 单独适配，不覆盖桌面设置。Fedora 45 x86_64、Tools 13.1.10 和 Niri 的组合支持原生剪贴板插件，首次构建需要编译依赖。其他版本使用发行版代理。

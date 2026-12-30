@@ -34,7 +34,10 @@ PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
 TERMINALS = ".config/xdg-terminals.list"
 PRE_SPLIT_TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
 CONFIG_FILES = tuple(name for name in PRE_KITTY_TARGETS if name not in plugin_sources.TARGETS)
-TARGETS = CONFIG_FILES + (TERMINALS,) + plugin_sources.TARGETS
+PRE_STYLE_TARGETS = CONFIG_FILES + (TERMINALS,) + plugin_sources.TARGETS
+KITTY_THEME = ".config/kitty/niri-dms.conf"
+KITTY_CONFIG = ".config/kitty/kitty.conf"
+TARGETS = PRE_STYLE_TARGETS + (KITTY_THEME, KITTY_CONFIG)
 UPDATE_EXTRAS = (
     ".config/dms/monitors.json",
     ".local/bin/niri-select-gpu",
@@ -74,7 +77,20 @@ def current(name):
     return data
 
 
+def prepare_kitty(stage):
+    # Load the installed style first so a personal setting can override it.
+    main = HOME / KITTY_CONFIG
+    if main.is_symlink() or (HOME / KITTY_THEME).is_symlink():
+        raise ValueError("请先检查 Kitty 配置符号链接，未覆盖个人文件")
+    text = main.read_text(encoding="utf-8") if main.exists() else ""
+    if not re.search(r"(?m)^[ \t]*include[ \t]+(?:\./)?niri-dms\.conf[ \t]*$", text):
+        text = "include niri-dms.conf\n" + text
+    copy(ROOT / KITTY_THEME, stage / KITTY_THEME)
+    (stage / KITTY_CONFIG).write_text(text, encoding="utf-8")
+
+
 def prepare(stage):
+    prepare_kitty(stage)
     plugin_sources.stage_plugins(ROOT, HOME, stage)
     for name in CONFIG_FILES:
         copy(ROOT / EXTRAS.get(name, name), stage / name)
@@ -191,6 +207,7 @@ def backup_targets(backup):
         manifest = manifest["targets"]
     for targets in (LEGACY_TARGETS, PRE_KITTY_TARGETS, PRE_KITTY_TARGETS + UPDATE_EXTRAS,
                     PRE_SPLIT_TARGETS, PRE_SPLIT_TARGETS + UPDATE_EXTRAS,
+                    PRE_STYLE_TARGETS, PRE_STYLE_TARGETS + UPDATE_EXTRAS,
                     plugin_sources.TARGETS, TARGETS, UPDATE_TARGETS):
         if set(manifest) == set(targets) and all(
                 exists(backup / name) is manifest[name] for name in targets):

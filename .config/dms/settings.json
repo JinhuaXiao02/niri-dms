@@ -64,8 +64,9 @@
           "overflowMode": "section",
           "mediaSize": 1,
           "mediaAdaptiveLyricsWidth": true,
-          "mediaSmoothLyrics": false,
-          "mediaScrollLyrics": false
+          "mediaSmoothLyrics": true,
+          "mediaScrollLyrics": true,
+          "mediaShowCoverArt": true
         }
       ],
       "centerWidgets": [

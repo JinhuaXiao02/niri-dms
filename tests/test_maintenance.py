@@ -106,6 +106,25 @@ class Lifecycle(unittest.TestCase):
         self.cmd("./restore.sh", "--latest")
         self.assertEqual(prefs.read_text(), previous)
 
+    def test_kitty_style_and_restore(self):
+        main = self.home / install.KITTY_CONFIG
+        theme = self.home / install.KITTY_THEME
+        self.assertEqual(main.read_text(), "include niri-dms.conf\n")
+        self.assertRegex(theme.read_text(), r"background_opacity\s+0\.85")
+        self.assertIn('match app-id="^kitty$"', (self.home / sync.NIRI).read_text())
+        main.write_text("font_size 14\n")
+        theme.write_text("# old theme\n")
+        self.cmd("./install.sh", "--config-only")
+        self.assertEqual(main.read_text(), "include niri-dms.conf\nfont_size 14\n")
+        self.cmd("./install.sh", "--config-only")
+        self.assertEqual(main.read_text().count("include niri-dms.conf"), 1)
+        first = next(p for p in self.backups.iterdir()
+                     if (p / install.KITTY_THEME).is_file()
+                     and (p / install.KITTY_THEME).read_text() == "# old theme\n")
+        self.cmd("./restore.sh", first.name)
+        self.assertEqual(main.read_text(), "font_size 14\n")
+        self.assertEqual(theme.read_text(), "# old theme\n")
+
     def test_sync_keeps_personal_dock_pins_local(self):
         path = self.home / sync.DMS
         data = install.read(path)
@@ -181,7 +200,8 @@ class Lifecycle(unittest.TestCase):
         path.mkdir()
         for targets in (install.LEGACY_TARGETS, install.PRE_KITTY_TARGETS,
                         install.PRE_KITTY_TARGETS + install.UPDATE_EXTRAS,
-                        install.PRE_SPLIT_TARGETS, install.PRE_SPLIT_TARGETS + install.UPDATE_EXTRAS):
+                        install.PRE_SPLIT_TARGETS, install.PRE_SPLIT_TARGETS + install.UPDATE_EXTRAS,
+                        install.PRE_STYLE_TARGETS, install.PRE_STYLE_TARGETS + install.UPDATE_EXTRAS):
             install.write(path / "manifest.json", dict.fromkeys(targets, False))
             self.assertEqual(install.backup_targets(path), targets)
 

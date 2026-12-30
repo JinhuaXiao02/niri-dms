@@ -114,9 +114,13 @@ input {
     position x=1280 y=0
 }
 
-// 关闭背景模糊（毛玻璃）
+// 仅为 Kitty 的半透明背景启用轻微模糊。
 blur {
-    off
+    passes 2
+    offset 2.0
+}
+layer-rule {
+    background-effect { blur false; }
 }
 
 // Settings that influence how windows are positioned and sized.
@@ -675,6 +679,13 @@ window-rule {
     }
     // 聚焦环/边框不绘制整块背景，避免半透明窗口被染上一层蓝色
     draw-border-with-background false
+}
+
+// 由 Kitty 单独控制背景透明度，避免窗口透明度叠加后文字变淡。
+window-rule {
+    match app-id="^kitty$"
+    opacity 1.0
+    background-effect { blur true; }
 }
 
 // DMS 窗口规则：DMS 的浮动窗口统一 app-id 为 dev.duxlabs.shell

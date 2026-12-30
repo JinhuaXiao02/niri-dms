@@ -15,6 +15,11 @@ niri validate
 test -x "$HOME/.local/bin/niri-dms-start"
 grep -Fxq kitty.desktop "$HOME/.config/xdg-terminals.list"
 grep -q 'spawn "kitty"' "$HOME/.config/niri/config.kdl"
+grep -Fxq 'include niri-dms.conf' "$HOME/.config/kitty/kitty.conf"
+kitty +runpy 'from kitty.cli import create_opts, parse_args
+c = create_opts(parse_args([])[0])
+if c.background_opacity != 0.85 or c.font_size != 12.0:
+    raise SystemExit("Kitty style was not loaded")'
 if ! command -v nautilus >/dev/null; then
     if grep -q 'org.gnome.Nautilus' "$HOME"/{.config/dms/settings.json,.local/state/dms/session.json}; then exit 1; fi
 fi
@@ -38,6 +43,8 @@ test ! -e "$HOME/.config/dms/plugins/remoteDesktop"
 test ! -L "$HOME/.config/dms/plugins/remoteDesktop"
 test ! -e "$HOME/.config/dms/plugins/displayOutput.meta"
 test ! -e "$HOME/.config/xdg-terminals.list"
+test ! -e "$HOME/.config/kitty/kitty.conf"
+test ! -e "$HOME/.config/kitty/niri-dms.conf"
 printf 'old\n' > "$HOME/.config/niri/config.kdl"
 echo '{"wallpaperPath":"/new.png","launcherQueryHistory":["local"]}' > "$HOME/.local/state/dms/session.json"
 echo '{"existing":{"enabled":true}}' > "$HOME/.config/dms/plugin_settings.json"
