@@ -61,16 +61,34 @@ git pull --ff-only
 
 **完整安装会同时部署 Lamco RDP 服务端和 DMS 插件。首次安装后，插件可见，远程桌面与登录自启均关闭。** 已有 Lamco 的设备保留原来的运行状态及自启选择。仅安装配置时用 `./install.sh --config-only`，它不安装服务端，也不操作 Lamco 服务。
 
-在 **DMS 设置 → 插件 → 远程桌面 → 齿轮** 中管理 [Lamco RDP Server](https://lamco.ai/products/lamco-rdp-server/docs/v1/niri/)。上方开关控制插件本身，下方「远程桌面」开关控制当前服务，「登录后自动启动」单独控制下一次登录。也可按 Super + S 打开控制中心，点击「远程桌面」切换服务，展开详情查看或复制地址。有连接时，顶栏启动器旁显示橙色共享按钮，点击一次即可断开当前连接，保留监听和自启。没有连接时自动隐藏。旧版用户仅运行 `--plugins-only` 不会改变现有布局，需在顶栏编辑器加入「远程桌面」并重载 DMS。
+在 **DMS 设置 → 插件 → 远程桌面 → 齿轮** 中管理 [Lamco RDP Server](https://lamco.ai/products/lamco-rdp-server/docs/v1/niri/)。上方开关控制插件本身，下方「远程桌面」开关控制当前服务，「登录后自动启动」单独控制下一次登录。也可按 Super + S 打开控制中心，点击「远程桌面」切换服务，展开详情查看或复制地址。有连接时，顶栏右侧的系统托盘与剪贴板之间显示橙色共享按钮，点击一次即可断开当前连接，保留监听和自启。没有连接时自动隐藏。旧版用户仅运行 `--plugins-only` 不会改变现有布局，需在顶栏编辑器加入「远程桌面」并重载 DMS。
 
 **自动重连说明**：原版 Lamco 1.4.6 可能让客户端把断开误判为网络故障。要让支持 RDP 主动断开通知的客户端等到手动重连，请参考[插件的服务端修正和回退说明](https://github.com/JinhuaXiao02/dms-plugins/tree/main/remoteDesktop)。默认安装仍使用发行版或官方软件包，不自动替换服务程序。
 
-- 新装时脚本会取消 Lamco 安装包给所有用户设置的默认自启，停止并禁用当前用户的 `app-io.lamco.rdp-server.service` 和 `app-io.lamco.rdp-server.socket`，逐项检查已加载、未运行、未启用。不会屏蔽单元，也不修改防火墙、监听地址或登录密码。若安装在这一步中断，重新运行完整安装即可重试检查。
+- 新装时脚本会取消 Lamco 安装包给所有用户设置的默认自启，停止并禁用当前用户的 `app-io.lamco.rdp-server.service` 和 `app-io.lamco.rdp-server.socket`，逐项检查已加载、未运行、未启用。不会屏蔽单元或修改监听地址、登录密码。防火墙单独选择，默认保留现状。若安装在这一步中断，重新运行完整安装即可重试检查。
 - [官方发布包](https://github.com/lamco-admin/lamco-rdp-server/releases/tag/v1.4.6)固定为 1.4.6，支持 x86_64 和 ARM64，下载后校验 SHA-256。AUR 路径校验固定版本的构建文件并通过 makepkg 校验源码，编译需要较多内存和磁盘空间。直接安装 DEB/RPM 不添加 Lamco 更新源，后续请自行关注版本更新。
 - [Lamco 原生包](https://lamco.ai/products/lamco-rdp-server/docs/v1/installation/)使用系统用户认证。DEB 和 RPM 安装脚本可能在 `/etc/fuse.conf` 开启 `user_allow_other`，供剪贴板文件传输使用。恢复桌面配置不会撤销系统软件包的改动。
 - 地址由本机监听端口和网卡动态生成，优先显示 Tailscale。能否连接还取决于路由及防火墙。显示「监听所有接口」时，其他网络也可能访问该端口。
 - 组件管理当前用户的 `app-io.lamco.rdp-server.service`。检测到已有连接或连接数未知时，关闭前需在 8 秒内再次点击。按需启动的 socket 处于活动状态时，控制中心禁用服务开关，顶栏仍可单独断开连接。
 - 如果只需读状态，可运行 `python3 -I ~/.config/dms/plugins/remoteDesktop/rdp.py status`。在 [dms-plugins](https://github.com/JinhuaXiao02/dms-plugins) 中运行 `python3 -B tests/test_rdp.py` 可执行隔离测试，测试不会操作真实服务。
+
+### 远程桌面防火墙
+
+完整安装在实体机和虚拟机上都会检测已启用的 [firewalld](https://firewalld.org/documentation/man-pages/firewall-cmd.html) 或 [UFW](https://ubuntu.com/server/docs/how-to/security/firewalls/)。安装器显示现有规则，提示选择 **TCP 3389** 的入站来源。直接回车或非交互安装均保留原规则。已安装的设备可以在当前桌面用普通用户运行 `./install.sh --rdp-firewall` 单独配置，不需要退出 Niri。
+
+| 选项 | 允许的来源 | 非交互参数 |
+| --- | --- | --- |
+| 1（默认） | 保留现状，不增删规则 | `--source keep` |
+| 2 | 指定客户端 IP 或 CIDR，支持 IPv4 和 IPv6 | `--source 192.168.56.1` |
+| 3 | 当前默认路由网卡上的 IPv4 私有网段，多个网卡可能对应多个网段 | `--source lan` |
+| 4 | 已连接的 Tailscale 网络 | `--source tailscale` |
+| 5 | 所有可达来源，可能包括公网 | `--source all` |
+
+例如，仅允许 VMware 宿主机时，选 2 并输入宿主机虚拟网卡的 IP，勿填虚拟机自身 IP 或 NAT 网关。通过 Tailscale 连接时，选 4 并用目标设备的 Tailscale 地址连接。UFW 匹配 `tailscale0`，firewalld 匹配该接口所在区域、Tailscale 来源范围及本机的 Tailscale 目标地址。网段或地址发生变化后需重新检查。
+
+- 选择放行只会追加规则，不能收窄此前的广泛放行。firewalld 分别写入当前和永久配置，不重载其他规则。指定 IP 和所有来源使用默认区域，可用 `--zone 区域名` 指定其他区域。UFW 按其当前的 IPv6 设置处理。
+- 脚本不启动防火墙、不修改其他防火墙后端、不做路由器端口转发。使用自定义端口时请保留现状并单独配置。防火墙规则不属于桌面快照，恢复桌面配置不会撤销放行。
+- **放行端口不会启动服务**。新装后请登录 Niri，在控制中心开启远程桌面。只安装配置、插件或 VMware 工具，以及检查、升级和恢复，都不会修改防火墙。
 
 ## 日常维护
 

@@ -54,7 +54,6 @@
       "showOnLastDisplay": true,
       "leftWidgets": [
         "launcherButton",
-        "remoteDesktop",
         "workspaceSwitcher",
         "focusedWindow"
       ],
@@ -65,6 +64,10 @@
       ],
       "rightWidgets": [
         "systemTray",
+        {
+          "id": "remoteDesktop",
+          "enabled": true
+        },
         "clipboard",
         {
           "id": "sysmon",
