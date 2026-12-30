@@ -25,6 +25,12 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 安装时将 Ctrl + Alt + T、Niri 的 `TERMINAL` 和 DMS 终端设为 Kitty，并把 `kitty.desktop` 放到 `~/.config/xdg-terminals.list` 首位，保留其他候选项。这份列表也可能影响同一账户的其他桌面。
 
+## VMware 虚拟机
+
+完整安装会自动检测 VMware，实体机和其他虚拟化环境会跳过。已安装桌面的客户机可运行 `./install.sh --vmware-only` 单独适配，不覆盖桌面设置。Fedora 45 x86_64、Tools 13.1.10 和 Niri 的组合支持原生剪贴板插件，首次构建需要编译依赖。其他版本使用发行版代理。
+
+[VMware 模块说明](modules/vmware/README.md)包含检查、撤销、共享文件夹、自动分辨率和 Linux 宿主机可选剪贴板助手。部分原生 Wayland 应用复制后需要在宿主机使用该助手以免粘贴到上一次复制的内容。
+
 ## 插件安装和旧版迁移
 
 [显示器切换和远程桌面](https://github.com/JinhuaXiao02/dms-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](.config/dms/plugins.lock.json) 指定两个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
