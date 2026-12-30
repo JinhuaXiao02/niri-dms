@@ -24,7 +24,7 @@ m3ElevationEnabled barElevationEnabled popoutElevationEnabled barConfigs control
 controlCenterWidgets controlCenterColumns controlCenterRows screenCornersEnabled screenCornerRadius
 screenCornersOverFullscreen settingsWindowLayout floatingWindowSyncGlobal motionDuration springBounce
 motionEffect compositorAnimationPreset switchStateIcons frameEnabled keybindsModifierStyle
-widgetColorMode widgetBackgroundColor dockConfigs launcherStyle notificationPopupPosition
+widgetColorMode widgetBackgroundColor launcherStyle notificationPopupPosition
 osdAlwaysShowValue osdPosition audioShowStreamDevices useSystemSoundTheme keyboardNumlock
 focusFollowsMouse mouseNaturalScroll mouseAccelProfile mouseMiddleEmulation touchpadNaturalScroll
 touchpadAccelProfile clockFormat showSeconds showWeekNumber clockDateFormat lockDateFormat
@@ -63,6 +63,20 @@ def portable_niri(text):
                         'spawn-sh-at-startup "exec ~/.local/bin/niri-dms-start"')
 
 
+def portable_docks(docks, defaults):
+    # Live pin slots include personal app IDs and folders. Only publish the
+    # repository's slots, immediately before the running-apps widget.
+    pins = {dock["id"]: [x for x in dock.get("order", []) if x.startswith("pin:")]
+            for dock in defaults}
+    for dock in docks:
+        widgets = {item["id"]: item["widgetId"] for item in dock.get("widgets", [])}
+        order = [x for x in dock.get("order", []) if not x.startswith("pin:") and x in widgets]
+        index = next((i for i, x in enumerate(order) if widgets[x] == "appsDock"), len(order))
+        order[index:index] = pins.get(dock["id"], [])
+        dock["order"] = order
+    return docks
+
+
 def changes(home, repo):
     result = {}
     names = [NIRI, DMS, PLUGINS] + [f".config/niri/dms/{x}.kdl" for x in FRAGMENTS]
@@ -76,6 +90,8 @@ def changes(home, repo):
             if not isinstance(values, dict):
                 raise ValueError(f"{name} 应是 JSON 对象")
             if name == DMS:
+                if "dockConfigs" in values:
+                    base["dockConfigs"] = portable_docks(values["dockConfigs"], base.get("dockConfigs", []))
                 for key in PREFERENCES:
                     if key in values:
                         base[key] = values[key]

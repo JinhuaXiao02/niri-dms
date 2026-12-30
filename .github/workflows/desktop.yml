@@ -37,7 +37,7 @@ jobs:
       - name: Test current Arch packages and Qt 6 in a temporary home
         run: |
           docker run --rm -v "$PWD:/repo:ro" -w /repo -e NIRI_TAG -e DMS_TAG archlinux:base bash -euc '
-            pacman -Syu --needed --noconfirm niri dux-shell ptyxis python qt6-declarative >/dev/null
+            pacman -Syu --needed --noconfirm niri dux-shell kitty python qt6-declarative >/dev/null
             pacman -Q niri dux-shell qt6-declarative
             for pair in "niri:$NIRI_TAG" "dux-shell:$DMS_TAG"; do
               tag=${pair#*:}

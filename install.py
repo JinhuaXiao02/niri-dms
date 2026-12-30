@@ -27,14 +27,15 @@ LEGACY_TARGETS = (
     ".local/bin/dms-open-cheatsheet", ".local/bin/niri-workspace-tab",
     ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
 )
-TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
-
-
-UPDATE_TARGETS = TARGETS + (
+PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
+TERMINALS = ".config/xdg-terminals.list"
+TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
+UPDATE_EXTRAS = (
     ".config/dms/monitors.json",
     ".local/bin/niri-select-gpu",
     ".config/systemd/user/niri.service.d/30-render-device.conf",
 )
+UPDATE_TARGETS = TARGETS + UPDATE_EXTRAS
 
 
 def exists(p):
@@ -69,8 +70,15 @@ def current(name):
 
 
 def prepare(stage):
-    for name in TARGETS:
+    for name in PRE_KITTY_TARGETS:
         copy(ROOT / EXTRAS.get(name, name), stage / name)
+    # DMS Default Apps uses the XDG list. Keep other terminals as fallbacks.
+    terminals = HOME / TERMINALS
+    if terminals.is_symlink():
+        raise ValueError(f"拒绝覆盖终端配置链接 {terminals}")
+    lines = terminals.read_text(encoding="utf-8").splitlines() if terminals.exists() else []
+    choices = ["kitty.desktop"] + [line for line in lines if line.strip() != "kitty.desktop"]
+    (stage / TERMINALS).write_text("\n".join(choices) + "\n", encoding="utf-8")
     config = stage / ".config/niri/config.kdl"
     text = config.read_text().replace(
         'spawn-at-startup "/home/geshaw/.local/bin/dms-open-cheatsheet"',
@@ -107,12 +115,19 @@ def prepare(stage):
     # Don't replace personal data, wallpaper or monitor IDs on the destination.
     data = current(SESSION)
     source = read(stage / SESSION)
-    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins"):
+    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins", "terminalOverride"):
         data[key] = source[key]
     data.setdefault("configVersion", source["configVersion"])
-    write(stage / SESSION, data)
     settings = stage / ".config/dms/settings.json"
     prefs = read(settings)
+    # Nautilus is optional on Fedora and Debian-based systems.
+    if not shutil.which("nautilus"):
+        pins = data["dockPins"]["dock"]
+        data["dockPins"]["dock"] = [app for app in pins if app != "org.gnome.Nautilus"]
+        for dock in prefs.get("dockConfigs", []):
+            if "order" in dock:
+                dock["order"] = [item for item in dock["order"] if item != "pin:org.gnome.Nautilus"]
+    write(stage / SESSION, data)
     prefs["screenshotDir"] = current(".config/dms/settings.json").get("screenshotDir", "~/Pictures/Screenshots")
     write(settings, prefs)
     for path in (stage / ".local/bin").iterdir():
@@ -171,7 +186,8 @@ def backup_targets(backup):
         if manifest["entries"] != inventory(backup):
             raise ValueError("备份文件有缺失或改动，已停止恢复")
         manifest = manifest["targets"]
-    for targets in (LEGACY_TARGETS, TARGETS, UPDATE_TARGETS):
+    for targets in (LEGACY_TARGETS, PRE_KITTY_TARGETS, PRE_KITTY_TARGETS + UPDATE_EXTRAS,
+                    TARGETS, UPDATE_TARGETS):
         if set(manifest) == set(targets) and all(
                 exists(backup / name) is manifest[name] for name in targets):
             return targets
@@ -237,7 +253,7 @@ def main(args):
         return
     if args not in ([], ["--config-only"], ["--check"]):
         raise ValueError("请运行 ./install.sh --help")
-    for cmd in ("dms", "niri", "ptyxis"):
+    for cmd in ("dms", "niri", "kitty"):
         if not shutil.which(cmd):
             raise ValueError(f"缺少 {cmd}，请先安装依赖")
     with tempfile.TemporaryDirectory() as tmp:

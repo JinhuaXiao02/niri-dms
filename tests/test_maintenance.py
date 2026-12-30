@@ -33,7 +33,8 @@ class Lifecycle(unittest.TestCase):
         for name, body in {
             "niri": 'if [ "$1" = --version ]; then echo "niri 26.04"; else test -s "$3"; fi',
             "dms": 'echo "dms v2.2.1"',
-            "ptyxis": "exit 0",
+            "kitty": "exit 0",
+            "nautilus": "exit 0",
             "pgrep": "exit 1",
             "sudo": 'if [ "$1" = dnf ]; then test "$(umask)" = 0022 || exit 1; fi; '
                     'test -f "$HOME/update-ok" || exit 32; echo "$@" >> "$HOME/transactions"',
@@ -59,6 +60,41 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             maintenance.package_commands("fedora", atomic=True)
 
+    def test_kitty_and_default_pins(self):
+        config = (self.home / sync.NIRI).read_text()
+        self.assertIn('TERMINAL "kitty"', config)
+        self.assertRegex(config, r'Ctrl\+Alt\+T .*spawn "kitty";')
+        session = install.read(self.home / install.SESSION)
+        self.assertEqual(session["terminalOverride"], "kitty")
+        pins = ["dms_notepad", "dms_sysmon", "dms_colorpicker", "dms_qr_generator",
+                "dms_settings", "org.gnome.Nautilus"]
+        self.assertEqual(session["dockPins"]["dock"], pins)
+        dock = install.read(self.home / sync.DMS)["dockConfigs"][0]
+        self.assertEqual(dock["order"], ["dock_launcher", *["pin:" + x for x in pins],
+                                         "dock_apps", "dock_trash"])
+        prefs = self.home / install.TERMINALS
+        self.assertEqual(prefs.read_text(), "kitty.desktop\n")
+        previous = "# preferences\nother.desktop\nkitty.desktop\n"
+        prefs.write_text(previous)
+        self.cmd("./install.sh", "--config-only")
+        self.assertEqual(prefs.read_text(), "kitty.desktop\n# preferences\nother.desktop\n")
+        self.cmd("./restore.sh", "--latest")
+        self.assertEqual(prefs.read_text(), previous)
+
+    def test_sync_keeps_personal_dock_pins_local(self):
+        path = self.home / sync.DMS
+        data = install.read(path)
+        dock = data["dockConfigs"][0]
+        dock["order"] = ["dock_launcher", "pin:private.app", "pin:folder:personal",
+                         "dock_apps", "orphan", "dock_trash"]
+        dock["iconSize"] = 52
+        install.write(path, data)
+        exported = json.loads(sync.changes(self.home, self.repo)[sync.DMS][1])
+        public = exported["dockConfigs"][0]
+        self.assertEqual(public["order"], install.read(self.repo / sync.DMS)["dockConfigs"][0]["order"])
+        self.assertEqual(public["iconSize"], 52)
+        self.assertEqual(install.read(path), data)
+
     def test_snapshot_integrity_and_recovery(self):
         cfg = self.home / sync.NIRI
         original = cfg.read_bytes()
@@ -77,8 +113,10 @@ class Lifecycle(unittest.TestCase):
     def test_legacy_backup(self):
         path = self.temp / "legacy"
         path.mkdir()
-        install.write(path / "manifest.json", dict.fromkeys(install.LEGACY_TARGETS, False))
-        self.assertEqual(install.backup_targets(path), install.LEGACY_TARGETS)
+        for targets in (install.LEGACY_TARGETS, install.PRE_KITTY_TARGETS,
+                        install.PRE_KITTY_TARGETS + install.UPDATE_EXTRAS):
+            install.write(path / "manifest.json", dict.fromkeys(targets, False))
+            self.assertEqual(install.backup_targets(path), targets)
 
     def test_update_never_redeploys(self):
         cfg = self.home / sync.NIRI

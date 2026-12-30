@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Sourced by install.sh. Leave dependency and conflict decisions to the package manager.
-common=(niri ptyxis nautilus wl-clipboard cliphist wtype brightnessctl playerctl wireplumber
+common=(niri kitty nautilus wl-clipboard cliphist wtype brightnessctl playerctl wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome fcitx5 fcitx5-rime ddcutil)
 companions=(xwayland-satellite matugen)
 
@@ -34,7 +34,7 @@ install_fedora() {
     for repo in duxlabs/dux-repo duxlabs/dms yalter/niri; do
         system_dnf copr enable "$repo"
     done
-    local packages=(niri dms python3 ptyxis wl-clipboard fcitx5 wireplumber
+    local packages=(niri dms python3 kitty wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
     local available
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${companions[@]}" \
@@ -91,7 +91,7 @@ install_apt() {
         return 1
     fi
     sudo apt-get update
-    local packages=(niri dms python3 ptyxis wl-clipboard fcitx5 wireplumber
+    local packages=(niri dms python3 kitty wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute2 curl ca-certificates)
     local pkg candidates
     local optional=(nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}"

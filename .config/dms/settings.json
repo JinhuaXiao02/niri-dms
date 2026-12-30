@@ -501,11 +501,8 @@
         "pin:dms_colorpicker",
         "pin:dms_qr_generator",
         "pin:dms_settings",
-        "pin:moekoemusic",
-        "pin:clash-verge",
-        "pin:microsoft-edge",
+        "pin:org.gnome.Nautilus",
         "dock_apps",
-        "dock_1798473009217",
         "dock_trash"
       ],
       "widgets": [

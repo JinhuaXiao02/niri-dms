@@ -294,6 +294,7 @@ spawn-at-startup "fcitx5" "-d"
 spawn-sh-at-startup "wl-paste --watch cliphist store"
 
 environment {
+    TERMINAL "kitty"
     QT_IM_MODULE "fcitx"
     XMODIFIERS "@im=fcitx"
     GTK_IM_MODULE "fcitx"
@@ -398,7 +399,7 @@ binds {
     Mod+Shift+Slash hotkey-overlay-title="DMS Shortcuts" { spawn "dms" "ipc" "call" "keybinds" "toggle" "niri"; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
-    Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: ptyxis" { spawn "ptyxis" "--new-window"; }
+    Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Kitty" { spawn "kitty"; }
     Mod+D hotkey-overlay-title="Open Launcher: DMS" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.

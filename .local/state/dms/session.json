@@ -40,6 +40,7 @@
     }
   ],
   "themeModeAutoMode": "location",
+  "terminalOverride": "kitty",
   "dockPins": {
     "dock": [
       "dms_notepad",
@@ -47,10 +48,7 @@
       "dms_colorpicker",
       "dms_qr_generator",
       "dms_settings",
-      "org.gnome.Nautilus",
-      "moekoemusic",
-      "clash-verge",
-      "microsoft-edge"
+      "org.gnome.Nautilus"
     ]
   },
   "niriOutputSettings": {

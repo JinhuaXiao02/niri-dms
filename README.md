@@ -10,7 +10,7 @@
 git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./install.sh
 ```
 
-已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Ptyxis，Super + Shift + / 查看快捷键。
+已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Kitty，Super + Shift + / 查看快捷键。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |
 | --- | --- | --- |
@@ -19,7 +19,11 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 | Ubuntu 26.04 起 | APT 使用 duxlabs/dux-repo 和 duxlabs/dms 两个 PPA，已核对 26.04 | APT 安装 Lamco 官方 DEB |
 | Debian 13 Trixie | APT 使用 Dux Labs 的两个 OBS 仓库，分别限定签名密钥并核对指纹 | APT 安装 Lamco 官方 DEB |
 
-默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Ptyxis。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动或 Dock 中固定的第三方应用。
+默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Kitty。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动。
+
+默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
+
+安装时将 Ctrl + Alt + T、Niri 的 `TERMINAL` 和 DMS 终端设为 Kitty，并把 `kitty.desktop` 放到 `~/.config/xdg-terminals.list` 首位，保留其他候选项。这份列表也可能影响同一账户的其他桌面。
 
 ## 图形登录
 
@@ -66,7 +70,7 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 ### 公开同步边界
 
-`sync.sh` 只同步 niri 主配置和指定的 DMS KDL 片段、DMS 外观、布局、输入偏好，以及两个插件的部分开关。它跳过输出布局、显卡路径、壁纸、会话、剪贴板、认证文件、第三方插件数据和插件代码。具体字段见 [sync_config.py](sync_config.py)。DMS 恢复默认值后省略的偏好字段也可能从仓库中移除。
+`sync.sh` 只同步 niri 主配置和指定的 DMS KDL 片段、DMS 外观、布局、输入偏好，以及两个插件的部分开关。Dock 同步保留仓库默认固定项，不导出个人固定的应用和文件夹。它跳过输出布局、显卡路径、壁纸、会话、剪贴板、认证文件、第三方插件数据和插件代码。具体字段见 [sync_config.py](sync_config.py)。DMS 恢复默认值后省略的偏好字段也可能从仓库中移除。
 
 推送需要干净的 main 分支、与 origin/main 一致的提交，以及仓库写权限。匿名克隆可以预览，推送需要 Git 身份和 GitHub 授权。脚本拒绝部分可疑值和越界路径，但无法识别所有隐私内容。请特别核对自定义快捷键里的命令、应用名和文本。推送失败时检查 `git status` 和 `git log -1`，不会强制改写远端。
 

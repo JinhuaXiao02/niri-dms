@@ -13,6 +13,11 @@ test ! -e "$HOME/.config/niri/config.kdl"
 install_config --config-only
 niri validate
 test -x "$HOME/.local/bin/niri-dms-start"
+grep -Fxq kitty.desktop "$HOME/.config/xdg-terminals.list"
+grep -q 'spawn "kitty"' "$HOME/.config/niri/config.kdl"
+if ! command -v nautilus >/dev/null; then
+    if grep -q 'org.gnome.Nautilus' "$HOME"/{.config/dms/settings.json,.local/state/dms/session.json}; then exit 1; fi
+fi
 test -f "$HOME/.config/dms/plugins/remoteDesktop/rdp.py"
 grep -q 'plugin_remoteDesktop' "$HOME/.config/dms/settings.json"
 grep -q '"remoteDesktop"' "$HOME/.config/dms/plugin_settings.json"
@@ -24,6 +29,7 @@ backup="$HOME/.local/state/niri-dms-backups"
 install_config --restore "$backup"/*
 test ! -e "$HOME/.config/niri/config.kdl"
 test ! -e "$HOME/.config/dms/plugins/remoteDesktop"
+test ! -e "$HOME/.config/xdg-terminals.list"
 printf 'old\n' > "$HOME/.config/niri/config.kdl"
 echo '{"wallpaperPath":"/new.png","launcherQueryHistory":["local"]}' > "$HOME/.local/state/dms/session.json"
 echo '{"existing":{"enabled":true}}' > "$HOME/.config/dms/plugin_settings.json"
