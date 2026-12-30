@@ -246,7 +246,11 @@ def main(args):
         if args != ["--check"]:
             deploy(stage, TARGETS)
             reload_units()
-            print("安装完成。请在登录界面选择 Niri。")
+            if (shutil.which("kmscon-launch-gui") and shutil.which("niri-session")
+                    and not Path("/etc/systemd/system/display-manager.service").exists()):
+                print("安装完成。在本地 kmscon 终端运行 kmscon-launch-gui niri-session 启动桌面。")
+            else:
+                print("安装完成。请在登录界面选择 Niri。")
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ lamco_binary() {
     chmod 0711 .
     chmod 0644 "$file"
     if [[ $ID == fedora ]]; then
-        sudo dnf install "$PWD/$file"
+        system_dnf install "$PWD/$file"
     else
         sudo apt-get --no-remove install "$PWD/$file"
     fi
@@ -68,9 +68,9 @@ lamco_install_package() (
             base=${XDG_CACHE_HOME:-"$HOME/.cache"}
             mkdir -p "$base" ;;
         fedora)
-            if ! command -v curl >/dev/null; then sudo dnf install /usr/bin/curl; fi
+            if ! command -v curl >/dev/null; then system_dnf install /usr/bin/curl; fi
             if dnf -q repoquery --available --queryformat '%{name}\n' 'lamco-rdp-server >= 1.4.6' | grep -Fx lamco-rdp-server >/dev/null; then
-                sudo dnf install lamco-rdp-server
+                system_dnf install lamco-rdp-server
                 return
             fi ;;
         ubuntu|debian) ;;

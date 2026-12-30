@@ -14,6 +14,13 @@ install_arch() {
     sudo pacman -S --needed "${packages[@]}"
 }
 
+# DNF5 rewrites vendor policies and system state using the inherited umask.
+# Keep those readable by repoquery without relaxing permissions on user files.
+system_dnf() (
+    umask 022
+    sudo dnf "$@"
+)
+
 install_fedora() {
     if [[ -e /run/ostree-booted ]]; then
         echo '请在系统镜像中准备依赖，重启后使用 --config-only。' >&2
@@ -21,11 +28,11 @@ install_fedora() {
     fi
     echo '将使用 Fedora COPR 仓库 duxlabs/dux-repo、duxlabs/dms 和 yalter/niri。'
     if ! dnf copr --help >/dev/null 2>&1; then
-        sudo dnf install 'dnf-command(copr)'
+        system_dnf install 'dnf-command(copr)'
     fi
     local repo pkg
     for repo in duxlabs/dux-repo duxlabs/dms yalter/niri; do
-        sudo dnf copr enable "$repo"
+        system_dnf copr enable "$repo"
     done
     local packages=(niri dms python3 ptyxis wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
@@ -36,7 +43,7 @@ install_fedora() {
                fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts; do
         if grep -Fxq "$pkg" <<<"$available"; then packages+=("$pkg"); else echo "可选包不可用，跳过 $pkg"; fi
     done
-    sudo dnf install "${packages[@]}"
+    system_dnf install "${packages[@]}"
 }
 
 debian_repos() (

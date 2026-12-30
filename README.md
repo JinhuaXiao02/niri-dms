@@ -4,13 +4,15 @@
 
 ## 在新设备上安装
 
-在有图形登录管理器的 Linux 系统上，用普通用户登录其他桌面或 TTY，退出当前 niri 和 DMS 会话。确认已安装 Git，然后运行下面的命令。公开仓库允许匿名克隆，无需登录 GitHub。
+在 Linux 系统上，用普通用户登录其他桌面或 TTY，退出当前 niri 和 DMS 会话。确认已安装 Git，然后运行下面的命令。公开仓库允许匿名克隆，无需登录 GitHub。
 
 ```bash
 git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./install.sh
 ```
 
 已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。配置安装结束后，注销，在登录界面选择 **Niri**。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Ptyxis，Super + Shift + / 查看快捷键。
+
+Fedora 使用 kmscon 且未安装图形登录管理器时，在本机控制台运行 `kmscon-launch-gui niri-session` 启动桌面。通过 SSH 安装后，请回到本机或虚拟机窗口执行这条命令。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |
 | --- | --- | --- |

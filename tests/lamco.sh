@@ -3,7 +3,9 @@
 # Run with a private PATH and no real package manager, network or systemd.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
+source ./packages.sh
 source ./lamco.sh
+umask 077
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 export HOME="$sandbox/home" XDG_STATE_HOME="$sandbox/state" XDG_CACHE_HOME="$sandbox/cache"
@@ -29,6 +31,7 @@ installed() {
     chmod 700 "$sandbox/bin/lamco-rdp-server"
 }
 sudo() {
+    if [[ $1 == dnf && $(umask) != 0022 ]]; then exit 1; fi
     echo "sudo $*" >>"$log"
     case "$1 $2" in
         'systemctl --global') [[ $fail != global ]] ;;

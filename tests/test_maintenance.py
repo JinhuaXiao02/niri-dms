@@ -35,7 +35,8 @@ class Lifecycle(unittest.TestCase):
             "dms": 'echo "dms v2.2.1"',
             "ptyxis": "exit 0",
             "pgrep": "exit 1",
-            "sudo": 'test -f "$HOME/update-ok" || exit 32; echo "$@" >> "$HOME/transactions"',
+            "sudo": 'if [ "$1" = dnf ]; then test "$(umask)" = 0022 || exit 1; fi; '
+                    'test -f "$HOME/update-ok" || exit 32; echo "$@" >> "$HOME/transactions"',
             "qmlformat": "exit 0",
         }.items():
             path = tools / name

@@ -96,7 +96,8 @@ def update(args):
     backup = install.snapshot(install.UPDATE_TARGETS, "更新前", before)
     try:
         for cmd in commands:
-            subprocess.run(["sudo", *cmd], check=True)
+            # DNF5 rewrites shared system state during upgrades (see system_dnf).
+            subprocess.run(["sudo", *cmd], check=True, umask=0o022 if cmd[0] == "dnf" else -1)
         check_desktop(install.HOME)
     except (Exception, KeyboardInterrupt):
         print(f"更新未通过，请检查包管理器输出。配置备份 {backup}", file=sys.stderr)
