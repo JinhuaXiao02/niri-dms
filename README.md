@@ -10,9 +10,7 @@
 git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./install.sh
 ```
 
-已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。配置安装结束后，注销，在登录界面选择 **Niri**。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Ptyxis，Super + Shift + / 查看快捷键。
-
-Fedora 使用 kmscon 且未安装图形登录管理器时，在本机控制台运行 `kmscon-launch-gui niri-session` 启动桌面。通过 SSH 安装后，请回到本机或虚拟机窗口执行这条命令。
+已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Ptyxis，Super + Shift + / 查看快捷键。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |
 | --- | --- | --- |
@@ -21,7 +19,15 @@ Fedora 使用 kmscon 且未安装图形登录管理器时，在本机控制台�
 | Ubuntu 26.04 起 | APT 使用 duxlabs/dux-repo 和 duxlabs/dms 两个 PPA，已核对 26.04 | APT 安装 Lamco 官方 DEB |
 | Debian 13 Trixie | APT 使用 Dux Labs 的两个 OBS 仓库，分别限定签名密钥并核对指纹 | APT 安装 Lamco 官方 DEB |
 
-默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Ptyxis。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动、登录管理器或 Dock 中固定的第三方应用。
+默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Ptyxis。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动或 Dock 中固定的第三方应用。
+
+## 图形登录
+
+完整安装会在桌面配置通过验证并部署后检查 systemd 登录管理器。检测到已有的 display-manager 服务、GDM、SDDM、LightDM、greetd、Ly 等常见服务或现有 greetd 配置时，保留原有设置，包括已禁用或屏蔽的服务。无法查询 systemd 时停止该步骤。
+
+没有登录管理器时，脚本安装 [DMS Greeter](https://duxlabs.dev/docs/dms-greeter/installation) 和 greetd，启用开机图形登录，保留当前终端。Fedora、Ubuntu 和 Debian 使用 dux-greeter 包。Arch 系优先使用现有仓库，缺包时使用固定版本的 AUR dux-greeter-bin 2.2.2 构建文件。重启后选择用户名和 Niri 会话，输入系统密码。脚本不开启自动登录，不同步个人主题，也不修改家目录访问权限。
+
+`--config-only`、`--check`、配置恢复和日常升级不会配置登录管理器。桌面配置备份不包含系统级登录设置。在 Fedora 的本地 kmscon 终端仍可使用 `kmscon-launch-gui niri-session` 手动启动桌面。
 
 ## 远程桌面
 

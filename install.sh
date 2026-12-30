@@ -6,7 +6,7 @@ umask 077
 case "${1:-}" in
     -h|--help)
         echo '用法: ./install.sh [--check | --config-only | --restore 备份目录]'
-        echo '默认安装依赖、Lamco 服务端及配置，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
+        echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         exit 0 ;;
     --restore) [[ $# == 2 ]] || exit 2 ;;
     --config-only|--check) [[ $# == 1 ]] || exit 2 ;;
@@ -27,5 +27,9 @@ if (( $# == 0 )); then
     install_packages
     . ./lamco.sh
     install_lamco
+    python3 -I install.py
+    . ./greeter.sh
+    install_greeter
+    exit 0
 fi
 exec python3 -I install.py "$@"

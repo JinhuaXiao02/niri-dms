@@ -20,6 +20,7 @@ jobs:
         run: |
           shellcheck -x ./*.sh tests/*.sh
           bash tests/fedora.sh
+          bash tests/greeter.sh
           bash tests/lamco.sh
           python3 -B tests/test_rdp.py
           python3 -B tests/test_maintenance.py
