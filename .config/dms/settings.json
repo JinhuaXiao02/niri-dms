@@ -54,6 +54,7 @@
       "showOnLastDisplay": true,
       "leftWidgets": [
         "launcherButton",
+        "remoteDesktop",
         "workspaceSwitcher",
         "focusedWindow",
         {
@@ -66,7 +67,9 @@
           "mediaAdaptiveLyricsWidth": true,
           "mediaSmoothLyrics": true,
           "mediaScrollLyrics": true,
-          "mediaShowCoverArt": true
+          "mediaShowCoverArt": true,
+          "mediaShowLyrics": true,
+          "mediaAdaptiveWidthEnabled": true
         }
       ],
       "centerWidgets": [
@@ -76,10 +79,6 @@
       ],
       "rightWidgets": [
         "systemTray",
-        {
-          "id": "remoteDesktop",
-          "enabled": true
-        },
         "clipboard",
         {
           "id": "sysmon",
@@ -261,10 +260,14 @@
       "islandRouteDash": "island",
       "islandRouteWeather": "island",
       "islandRouteWallpaper": "island",
-      "islandMediaAutoSwitch": true,
+      "islandMediaAutoSwitch": false,
       "islandActivitiesEnabled": true,
       "islandScrollEmptyStrip": true,
-      "rightOverflowMode": "auto"
+      "rightOverflowMode": "auto",
+      "islandHoverOpenDelay": 150,
+      "islandNotch": false,
+      "islandMediaClockVisible": true,
+      "islandMediaControls": true
     },
     {
       "id": "dot1798475708361",
@@ -593,10 +596,10 @@
   "mouseMiddleEmulation": false,
   "touchpadNaturalScroll": true,
   "touchpadAccelProfile": "adaptive",
-  "acPostLockMonitorTimeout": 900,
+  "acPostLockMonitorTimeout": 0,
   "lockBeforeSuspend": true,
   "batterySuspendTimeout": 900,
-  "batteryPostLockMonitorTimeout": 900,
+  "batteryPostLockMonitorTimeout": 15,
   "powerMenuGridLayout": false,
   "powerMenuActions": [
     "reboot",
@@ -630,13 +633,14 @@
         "transparency": 0,
         "weight": 0,
         "twoTone": true,
-        "showDate": false,
-        "showDigitalSeconds": false,
+        "showDate": true,
+        "showDigitalSeconds": true,
         "showAnalogNumbers": false,
         "showAnalogSeconds": true,
         "autoPosition": false,
         "colorMode": "default",
-        "customColor": "#ffffff"
+        "customColor": "#ffffff",
+        "fontFamily": ""
       }
     },
     {
@@ -680,31 +684,15 @@
       }
     },
     {
-      "id": "lw_1798474721325_zaai02ss2",
-      "widgetType": "lockDate",
-      "name": "Date",
-      "enabled": true,
-      "config": {
-        "syncPositionAcrossScreens": true,
-        "displayPreferences": [
-          "all"
-        ],
-        "format": "short",
-        "colorMode": "default",
-        "customColor": "#ffffff"
-      }
-    },
-    {
-      "id": "lw_1798474746147_4kcwwx98v",
+      "id": "lock_power",
       "widgetType": "lockPower",
-      "name": "Power",
       "enabled": true,
       "config": {
-        "syncPositionAcrossScreens": true,
         "displayPreferences": [
           "all"
         ],
-        "shape": "round"
+        "syncPositionAcrossScreens": true,
+        "shape": "cookie9"
       }
     }
   ],
@@ -722,13 +710,14 @@
         "transparency": 0,
         "weight": 0,
         "twoTone": true,
-        "showDate": false,
-        "showDigitalSeconds": false,
+        "showDate": true,
+        "showDigitalSeconds": true,
         "showAnalogNumbers": false,
         "showAnalogSeconds": true,
         "autoPosition": false,
         "colorMode": "default",
-        "customColor": "#ffffff"
+        "customColor": "#ffffff",
+        "fontFamily": ""
       }
     },
     {
@@ -760,31 +749,15 @@
       }
     },
     {
-      "id": "lw_1798474721325_zaai02ss2",
-      "widgetType": "lockDate",
-      "name": "Date",
-      "enabled": true,
-      "config": {
-        "syncPositionAcrossScreens": true,
-        "displayPreferences": [
-          "all"
-        ],
-        "format": "short",
-        "colorMode": "default",
-        "customColor": "#ffffff"
-      }
-    },
-    {
-      "id": "lw_1798474746147_4kcwwx98v",
+      "id": "lock_power",
       "widgetType": "lockPower",
-      "name": "Power",
       "enabled": true,
       "config": {
-        "syncPositionAcrossScreens": true,
         "displayPreferences": [
           "all"
         ],
-        "shape": "round"
+        "syncPositionAcrossScreens": true,
+        "shape": "cookie9"
       }
     },
     {
@@ -1019,5 +992,10 @@
   ],
   "audioVisualizerEnabled": true,
   "scrollTitleEnabled": true,
-  "reduceMotion": false
+  "reduceMotion": false,
+  "lockScreenShowWeather": true,
+  "acLockTimeout": 900,
+  "acMonitorTimeout": 0,
+  "batteryLockTimeout": 900,
+  "batteryMonitorTimeout": 900
 }

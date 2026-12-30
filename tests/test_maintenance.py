@@ -139,12 +139,26 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(public["iconSize"], 52)
         self.assertEqual(install.read(path), data)
 
+    def test_lock_screen_layout(self):
+        prefs = install.read(self.home / sync.DMS)
+        positions = install.read(self.home / install.SESSION)["desktopWidgetInstancePositions"]
+        for key in ("lockScreenWidgetInstances", "greeterWidgetInstances"):
+            widgets = {item["id"]: item for item in prefs[key]}
+            self.assertIn("lock_auth", widgets)
+            self.assertTrue(widgets["lock_clock"]["config"]["showDigitalSeconds"])
+            self.assertTrue(widgets["lock_clock"]["config"]["showDate"])
+            self.assertEqual(widgets["lock_power"]["config"]["shape"], "cookie9")
+            self.assertLessEqual(positions.keys(), widgets.keys())
+        template = install.read(self.repo / install.SESSION)
+        self.assertEqual(set(template), {"desktopWidgetInstancePositions", "themeModeAutoMode",
+                                        "terminalOverride", "dockPins", "configVersion"})
+
     def test_plugins_only_and_recovery(self):
         self.assertEqual(plugins.verify(self.home), self.revision)
         bars = install.read(self.home / sync.DMS)["barConfigs"]
         main = next(bar for bar in bars if bar["id"] == "default")
-        self.assertEqual(main["rightWidgets"][:3],
-                         ["systemTray", {"id": "remoteDesktop", "enabled": True}, "clipboard"])
+        self.assertEqual(main["leftWidgets"][:3],
+                         ["launcherButton", "remoteDesktop", "workspaceSwitcher"])
         self.assertEqual(json.dumps(bars).count('"remoteDesktop"'), 1)
         widgets = install.read(self.home / sync.DMS)["controlCenterWidgets"]
         self.assertEqual([w["id"] for w in widgets].count("plugin_remoteDesktop"), 1)
