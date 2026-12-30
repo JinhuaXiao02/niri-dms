@@ -19,6 +19,12 @@ if ! command -v nautilus >/dev/null; then
     if grep -q 'org.gnome.Nautilus' "$HOME"/{.config/dms/settings.json,.local/state/dms/session.json}; then exit 1; fi
 fi
 test -f "$HOME/.config/dms/plugins/remoteDesktop/rdp.py"
+for plugin in displayOutput remoteDesktop; do
+    test -L "$HOME/.config/dms/plugins/$plugin"
+    test -f "$HOME/.config/dms/plugins/$plugin.meta"
+done
+python3 -B -c 'from pathlib import Path; import plugin_sources; print(plugin_sources.verify(Path.home()))'
+
 grep -q 'plugin_remoteDesktop' "$HOME/.config/dms/settings.json"
 grep -q '"remoteDesktop"' "$HOME/.config/dms/plugin_settings.json"
 test -L "$HOME/.icons/Bibata-Modern-Ice/cursors/default"
@@ -29,6 +35,8 @@ backup="$HOME/.local/state/niri-dms-backups"
 install_config --restore "$backup"/*
 test ! -e "$HOME/.config/niri/config.kdl"
 test ! -e "$HOME/.config/dms/plugins/remoteDesktop"
+test ! -L "$HOME/.config/dms/plugins/remoteDesktop"
+test ! -e "$HOME/.config/dms/plugins/displayOutput.meta"
 test ! -e "$HOME/.config/xdg-terminals.list"
 printf 'old\n' > "$HOME/.config/niri/config.kdl"
 echo '{"wallpaperPath":"/new.png","launcherQueryHistory":["local"]}' > "$HOME/.local/state/dms/session.json"

@@ -11,6 +11,9 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import plugin_sources
+
 HOME = Path.home().resolve()
 BACKUPS = HOME / ".local/state/niri-dms-backups"
 SESSION = ".local/state/dms/session.json"
@@ -29,7 +32,9 @@ LEGACY_TARGETS = (
 )
 PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
 TERMINALS = ".config/xdg-terminals.list"
-TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
+PRE_SPLIT_TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
+CONFIG_FILES = tuple(name for name in PRE_KITTY_TARGETS if name not in plugin_sources.TARGETS)
+TARGETS = CONFIG_FILES + (TERMINALS,) + plugin_sources.TARGETS
 UPDATE_EXTRAS = (
     ".config/dms/monitors.json",
     ".local/bin/niri-select-gpu",
@@ -70,7 +75,8 @@ def current(name):
 
 
 def prepare(stage):
-    for name in PRE_KITTY_TARGETS:
+    plugin_sources.stage_plugins(ROOT, HOME, stage)
+    for name in CONFIG_FILES:
         copy(ROOT / EXTRAS.get(name, name), stage / name)
     # DMS Default Apps uses the XDG list. Keep other terminals as fallbacks.
     terminals = HOME / TERMINALS
@@ -97,20 +103,17 @@ def prepare(stage):
         (stage / layout).write_bytes((HOME / layout).read_bytes())
     else:
         (stage / layout).write_text("// Use niri output discovery until DMS saves a layout.\n")
-    for name in (".config/dms/plugin_settings.json", ".config/dms/plugins.lock.json"):
-        path = stage / name
-        data = read(path)
-        old = current(name)
-        if name.endswith("lock.json"):
-            data["plugins"] = {**old.get("plugins", {}), **data["plugins"]}
-        else:
-            plugin = data["displayOutput"]
-            for key in ("workspaceHome", "layoutHome"):
-                plugin.pop(key, None)
-            # Keep unrelated plugin settings and respect an explicit opt-out.
-            data["remoteDesktop"].update(old.get("remoteDesktop", {}))
-            data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
-        write(path, data)
+    name = ".config/dms/plugin_settings.json"
+    path = stage / name
+    data = read(path)
+    old = current(name)
+    plugin = data["displayOutput"]
+    for key in ("workspaceHome", "layoutHome"):
+        plugin.pop(key, None)
+    # Keep unrelated plugin settings and respect an explicit opt-out.
+    data["remoteDesktop"].update(old.get("remoteDesktop", {}))
+    data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
+    write(path, data)
 
     # Don't replace personal data, wallpaper or monitor IDs on the destination.
     data = current(SESSION)
@@ -187,7 +190,8 @@ def backup_targets(backup):
             raise ValueError("备份文件有缺失或改动，已停止恢复")
         manifest = manifest["targets"]
     for targets in (LEGACY_TARGETS, PRE_KITTY_TARGETS, PRE_KITTY_TARGETS + UPDATE_EXTRAS,
-                    TARGETS, UPDATE_TARGETS):
+                    PRE_SPLIT_TARGETS, PRE_SPLIT_TARGETS + UPDATE_EXTRAS,
+                    plugin_sources.TARGETS, TARGETS, UPDATE_TARGETS):
         if set(manifest) == set(targets) and all(
                 exists(backup / name) is manifest[name] for name in targets):
             return targets
@@ -250,6 +254,13 @@ def main(args):
         deploy(backup, backup_targets(backup), "恢复前")
         reload_units()
         print("已恢复备份。")
+        return
+    if args == ["--plugins-only"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            plugin_sources.stage_plugins(ROOT, HOME, stage)
+            deploy(stage, plugin_sources.TARGETS, "插件迁移前")
+        print("两个插件已部署，保留桌面和插件设置。请在 DMS 中重新检查更新。")
         return
     if args not in ([], ["--config-only"], ["--check"]):
         raise ValueError("请运行 ./install.sh --help")

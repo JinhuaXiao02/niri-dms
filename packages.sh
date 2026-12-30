@@ -4,6 +4,13 @@ common=(niri kitty nautilus wl-clipboard cliphist wtype brightnessctl playerctl 
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome fcitx5 fcitx5-rime ddcutil)
 companions=(xwayland-satellite matugen)
 
+download_verified() {
+    local url=$1 path=$2 sha=$3
+    curl -q -fsSL --retry 2 --connect-timeout 20 --proto '=https' --proto-redir '=https' \
+        -o "$path" "$url"
+    printf '%s  %s\n' "$sha" "$path" | sha256sum --check --strict -
+}
+
 install_arch() {
     local packages=("${common[@]}" "${companions[@]}" dux-shell python qt6-multimedia curl iproute2
         fcitx5-gtk fcitx5-qt fcitx5-configtool noto-fonts noto-fonts-cjk noto-fonts-emoji adwaita-fonts)

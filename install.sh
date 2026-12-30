@@ -5,11 +5,12 @@ umask 077
 
 case "${1:-}" in
     -h|--help)
-        echo '用法: ./install.sh [--check | --config-only | --restore 备份目录]'
+        echo '用法: ./install.sh [--check | --plugins-only | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
+        echo '--plugins-only 仅迁移两个插件到项目锁定版本，保留设置，不安装软件或切换服务。'
         exit 0 ;;
     --restore) [[ $# == 2 ]] || exit 2 ;;
-    --config-only|--check) [[ $# == 1 ]] || exit 2 ;;
+    --plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
     '') [[ $# == 0 ]] || exit 2 ;;
     *) echo '参数错误，请运行 ./install.sh --help' >&2; exit 2 ;;
 esac
@@ -17,7 +18,7 @@ if (( EUID == 0 )); then
     echo '请用普通用户执行，安装软件包时才会调用 sudo。' >&2
     exit 1
 fi
-if [[ ${1:-} != --check ]] && { [[ -n ${NIRI_SOCKET:-} ]] || pgrep -u "$UID" -x 'niri|dms' >/dev/null; }; then
+if [[ ${1:-} != --check && ${1:-} != --plugins-only ]] && { [[ -n ${NIRI_SOCKET:-} ]] || pgrep -u "$UID" -x 'niri|dms' >/dev/null; }; then
     echo '请退出 niri 和 DMS，在其他桌面或 TTY 中执行，避免热重载和并发写入。' >&2
     exit 1
 fi

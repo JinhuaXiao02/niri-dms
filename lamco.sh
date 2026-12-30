@@ -4,13 +4,6 @@ lamco_service=app-io.lamco.rdp-server.service
 lamco_socket=app-io.lamco.rdp-server.socket
 lamco_release=https://github.com/lamco-admin/lamco-rdp-server/releases/download/v1.4.6
 
-lamco_download() {
-    local url=$1 path=$2 sha=$3
-    curl -q -fsSL --retry 2 --connect-timeout 20 --proto '=https' --proto-redir '=https' \
-        -o "$path" "$url"
-    printf '%s  %s\n' "$sha" "$path" | sha256sum --check --strict -
-}
-
 lamco_binary() {
     # GitHub v1.4.6 SHA256SUMS. Never use an RPM for a different Fedora release.
     local arch file sha
@@ -30,7 +23,7 @@ lamco_binary() {
         *.fc45.aarch64.rpm) sha=98e1d55d9201f84c4e94f24ce81111bb6bafc3c56896225c0805def1d7a66d1a ;;
         *) echo "没有匹配 $ID $VERSION_ID $arch 的 Lamco 安装包，请检查软件源。" >&2; return 1 ;;
     esac
-    lamco_download "$lamco_release/$file" "$file" "$sha"
+    download_verified "$lamco_release/$file" "$file" "$sha"
     # Allow apt's _apt user to read the verified public package.
     chmod 0711 .
     chmod 0644 "$file"
@@ -52,9 +45,9 @@ lamco_arch() {
     local rev=7bb2e09d2c0933aa6c871c2c7230e0a4f4ac4425
     local query="h=lamco-rdp-server&id=$rev"
     echo '将以普通用户从 AUR 编译 Lamco 1.4.6，首次构建需要较多时间和磁盘空间。'
-    lamco_download "$aur/PKGBUILD?$query" PKGBUILD \
+    download_verified "$aur/PKGBUILD?$query" PKGBUILD \
         d4399a9504490e25a4eb2a147767c4626b4d48edaea87c0473d2510c271fbe5f
-    lamco_download "$aur/lamco-rdp-server.install?$query" lamco-rdp-server.install \
+    download_verified "$aur/lamco-rdp-server.install?$query" lamco-rdp-server.install \
         149da4dcf2bbc3f22734a0e152165da60605a8fceea0918c1a1924f7e3b89639
     sudo pacman -S --needed base-devel
     (umask 022; makepkg --syncdeps --install --needed)

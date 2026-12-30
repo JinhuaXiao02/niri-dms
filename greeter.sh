@@ -39,9 +39,9 @@ greeter_arch() (
     temp=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-greeter.XXXXXXXX")
     trap 'rm -rf -- "$temp"' EXIT
     cd "$temp" || exit 1
-    lamco_download "$aur/PKGBUILD?$query" PKGBUILD \
+    download_verified "$aur/PKGBUILD?$query" PKGBUILD \
         69de087cf372181aedc667ef73d909de7649eefef0b0ea895d63fb5d420353d2
-    lamco_download "$aur/dux-greeter.install?$query" dux-greeter.install \
+    download_verified "$aur/dux-greeter.install?$query" dux-greeter.install \
         6257b12fd8216843714dbc13389d0d7ceced5dc96ef08d184794415b98fa2622
     sudo pacman -S --needed base-devel
     makepkg --syncdeps --install --needed

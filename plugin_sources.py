@@ -1,0 +1,101 @@
+"""Stage the two DMS plugins as one ordinary, independently updatable Git checkout."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+URL = "https://github.com/JinhuaXiao02/dms-plugins"
+IDS = ("displayOutput", "remoteDesktop")
+LOCK = ".config/dms/plugins.lock.json"
+DIRECTORY = ".config/dms/plugins"
+# DMS 2.2 Manager.getRepoName uses the first 16 hex digits of SHA-256(repo URL).
+REPO_ID = hashlib.sha256(URL.encode()).hexdigest()[:16]
+CHECKOUT = f"{DIRECTORY}/.repos/{REPO_ID}"
+TARGETS = (CHECKOUT, *(f"{DIRECTORY}/{name}{suffix}" for name in IDS
+                        for suffix in (".meta", "")), LOCK)
+
+
+def git(*args):
+    return subprocess.check_output(
+        ["git", "-c", "core.hooksPath=/dev/null", *args], text=True,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).strip()
+
+
+def revision(lock):
+    pins = lock["plugins"]
+    commit = pins[IDS[0]]["commit"]
+    if (lock.get("lockfileVersion") != 1 or not re.fullmatch("[0-9a-f]{40}", commit)
+            or any(pins[name] != {"repo": URL, "path": name, "commit": commit} for name in IDS)):
+        raise ValueError("插件来源、目录或锁定版本不一致")
+    return commit
+
+
+def verify(root):
+    lock = json.loads((root / LOCK).read_text(encoding="utf-8"))
+    if any(name not in lock["plugins"] or not lock["plugins"][name].get("path") for name in IDS):
+        raise ValueError("请先运行 ./install.sh --plugins-only 迁移旧版插件")
+    commit = revision(lock)
+    repo = root / CHECKOUT
+    if (not (repo / ".git").is_dir() or git("-C", repo, "rev-parse", "HEAD") != commit
+            or git("-C", repo, "config", "--get", "remote.origin.url") != URL):
+        raise ValueError("插件仓库与锁文件不匹配，请运行 ./install.sh --plugins-only")
+    for name in IDS:
+        link = root / DIRECTORY / name
+        folder = repo / name
+        if not link.is_symlink() or link.resolve() != folder.resolve() or folder.is_symlink():
+            raise ValueError(f"{name} 插件目录指向错误")
+        meta = dict(line.split("=", 1) for line in link.with_suffix(".meta").read_text().splitlines())
+        if meta != {"repo": URL, "path": name, "repodir": REPO_ID}:
+            raise ValueError(f"{name} 更新来源不匹配")
+        manifest = json.loads((folder / "plugin.json").read_text(encoding="utf-8"))
+        if manifest["id"] != name:
+            raise ValueError(f"{name} 插件 ID 不匹配")
+        for key in ("component", "settings", "startupCheck"):
+            if key == "startupCheck" and key not in manifest:
+                continue
+            entry = (folder / manifest[key]).resolve()
+            if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
+                raise ValueError(f"{name} 缺少入口 {key}")
+    compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
+    return commit
+
+
+def stage_plugins(root, home, stage):
+    lock = json.loads((root / LOCK).read_text(encoding="utf-8"))
+    commit = revision(lock)
+    if set(lock["plugins"]) != set(IDS):
+        raise ValueError("项目锁文件包含未知插件")
+    live = home / LOCK
+    merged = json.loads(live.read_text(encoding="utf-8")) if live.exists() else {"lockfileVersion": 1}
+    if merged.get("lockfileVersion", 1) != 1 or merged.get("app"):
+        raise ValueError("无法合并此版本的 DMS 锁文件")
+    merged["lockfileVersion"] = 1
+    plugins = merged.setdefault("plugins", {})
+    for name, pin in plugins.items():
+        if name not in IDS and pin.get("repo") == URL and pin.get("commit") != commit:
+            raise ValueError("同一仓库有额外插件使用不同版本，请先检查插件锁文件")
+    plugins.update(lock["plugins"])
+
+    repo = stage / CHECKOUT
+    repo.parent.mkdir(parents=True, exist_ok=True)
+    existing = home / CHECKOUT
+    source = URL
+    if existing.exists() or existing.is_symlink():
+        if (existing.is_symlink() or not (existing / ".git").is_dir()
+                or git("-C", existing, "config", "--get", "remote.origin.url") != URL
+                or git("-C", existing, "status", "--porcelain")):
+            raise ValueError(f"已有仓库来源异常或存在未提交的改动，未覆盖 {existing}")
+        if git("-C", existing, "rev-parse", "HEAD") == commit:
+            source = str(existing)
+    # Clone without alternates or hardlinks so backups remain self-contained.
+    git("clone", "--quiet", "--no-local", "--no-checkout", "--branch", "main", source, repo)
+    git("-C", repo, "remote", "set-url", "origin", URL)
+    git("-C", repo, "checkout", "--quiet", "-B", "main", commit)
+    for name in IDS:
+        link = stage / DIRECTORY / name
+        link.symlink_to(Path(".repos") / REPO_ID / name, target_is_directory=True)
+        link.with_suffix(".meta").write_text(f"repo={URL}\npath={name}\nrepodir={REPO_ID}", encoding="utf-8")
+    (stage / LOCK).write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print("插件仓库已验证", verify(stage)[:12])

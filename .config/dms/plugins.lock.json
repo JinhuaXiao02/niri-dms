@@ -2,8 +2,14 @@
   "lockfileVersion": 1,
   "plugins": {
     "displayOutput": {
-      "repo": "https://github.com/xyzsteven/dms-displayoutput",
-      "commit": "a25e911aabf9c036abe540d007cf9f88164f4046"
+      "repo": "https://github.com/JinhuaXiao02/dms-plugins",
+      "path": "displayOutput",
+      "commit": "c8db93bb7701beaa5565696acadbd3327d0fdd80"
+    },
+    "remoteDesktop": {
+      "repo": "https://github.com/JinhuaXiao02/dms-plugins",
+      "path": "remoteDesktop",
+      "commit": "c8db93bb7701beaa5565696acadbd3327d0fdd80"
     }
   }
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install
 
-PLUGINS = ("displayOutput", "remoteDesktop")
+PLUGINS = install.plugin_sources.IDS
 
 
 def package_commands(distro, atomic=False):
@@ -47,6 +47,7 @@ def check_desktop(home, required=False):
         if path.exists() or required or name == "settings.json":
             if not isinstance(install.read(path), dict):
                 raise ValueError(f"{path} 应是 JSON 对象")
+    print("插件来源与锁定版本一致", install.plugin_sources.verify(home)[:12])
     formatter = shutil.which("qmlformat")
     if not formatter:
         formatter = next((s for s in ("/usr/lib/qt6/bin/qmlformat", "/usr/lib64/qt6/bin/qmlformat")

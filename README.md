@@ -25,6 +25,24 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 安装时将 Ctrl + Alt + T、Niri 的 `TERMINAL` 和 DMS 终端设为 Kitty，并把 `kitty.desktop` 放到 `~/.config/xdg-terminals.list` 首位，保留其他候选项。这份列表也可能影响同一账户的其他桌面。
 
+## 插件安装和旧版迁移
+
+[显示器切换和远程桌面](https://github.com/JinhuaXiao02/dms-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](.config/dms/plugins.lock.json) 指定两个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
+
+如果旧版出现 `repository does not exist`，可在主项目目录单独迁移。请先结束 DMS 插件更新或安装操作。
+
+```bash
+git pull --ff-only
+./install.sh --plugins-only
+```
+
+此命令以普通用户运行。它会先在临时目录校验插件，再备份和替换两个插件、共享 Git 仓库、来源记录及锁文件。它保留其他插件、已有开关、显示器布局、快捷键和远程桌面服务状态。旧的同名插件目录会进入备份，手动修改过的源文件不会自动合并。新共享仓库有未提交改动时停止。安装后在 DMS 设置中重新检查更新，必要时重新加载插件。
+
+- 两个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
+- DMS 界面对未列入注册表的插件可能跳过更新检查。可分别运行 `dms plugins update --check displayOutput` 和 `dms plugins update --check remoteDesktop`，只检查版本。
+- 使用 `git pull --ff-only` 后再执行 `./install.sh --plugins-only`，可将两者统一到主项目验证过的版本。如果已经在 DMS 中更新到更高版本，这一步可能回退插件。
+- 插件迁移备份也可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。
+
 ## 图形登录
 
 完整安装会在桌面配置通过验证并部署后检查 systemd 登录管理器。检测到已有的 display-manager 服务、GDM、SDDM、LightDM、greetd、Ly 等常见服务或现有 greetd 配置时，保留原有设置，包括已禁用或屏蔽的服务。无法查询 systemd 时停止该步骤。
@@ -44,7 +62,7 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 - [Lamco 原生包](https://lamco.ai/products/lamco-rdp-server/docs/v1/installation/)使用系统用户认证。DEB 和 RPM 安装脚本可能在 `/etc/fuse.conf` 开启 `user_allow_other`，供剪贴板文件传输使用。恢复桌面配置不会撤销系统软件包的改动。
 - 地址由本机监听端口和网卡动态生成，优先显示 Tailscale。能否连接还取决于路由及防火墙。显示「监听所有接口」时，其他网络也可能访问该端口。
 - 组件管理当前用户的 `app-io.lamco.rdp-server.service`。检测到已有连接或连接数未知时，关闭前需在 8 秒内再次点击。按需启动的 socket 处于活动状态时，组件只显示状态，避免错误地显示已关闭。
-- 如果只需读状态，可运行 `python3 -I ~/.config/dms/plugins/remoteDesktop/rdp.py status`。运行 `python3 tests/test_rdp.py` 可执行隔离测试，测试不会操作真实服务。
+- 如果只需读状态，可运行 `python3 -I ~/.config/dms/plugins/remoteDesktop/rdp.py status`。在 [dms-plugins](https://github.com/JinhuaXiao02/dms-plugins) 中运行 `python3 -B tests/test_rdp.py` 可执行隔离测试，测试不会操作真实服务。
 
 ## 日常维护
 
@@ -52,6 +70,7 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 
 | 目的 | 命令 | 行为 |
 | --- | --- | --- |
+| 单独部署插件 | `./install.sh --plugins-only` | 备份并部署主项目指定的两个插件版本 |
 | 预览升级 | `./update.sh --dry-run` | 只显示本机将使用的包管理器命令 |
 | 检查本机 | `./update.sh --check` | 检查正在使用的配置、版本和两套插件 |
 | 备份配置 | `./update.sh --backup-only` | 即使当前配置无法解析也能单独备份 |
@@ -91,7 +110,7 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 - 仓库保留原机的显卡选择脚本、服务配置及显示器快照。安装器跳过这些机器专属设置，用当前用户的家目录启动脚本，由 niri 选择渲染设备。新设备没有既有布局时自动识别屏幕，已有的输出布局会保留。
 - 安装器会替换 niri 主配置和 dms 子目录、DMS 主设置、显示器插件、远程桌面插件、光标主题及配套启动脚本。它合并插件注册信息和会话偏好，保留目标机其他插件、壁纸和显示器设置。原壁纸图片、搜索历史、剪贴板、认证数据、笔记和另一套桌面主题均未打包。
 - DMS 优先使用系统已有的用户服务，附加 `90-niri-only.conf` 限定在有 NIRI_SOCKET 时启动。没有服务时直接运行 `dms run`。如果需要在其他桌面使用同一 DMS 服务，请先检查该限制。
-- [Display Output](https://github.com/xyzsteven/dms-displayoutput) 的本地修改版随仓库提供，更新上游插件可能覆盖修改。[Bibata Modern Ice 2.0.6](https://github.com/ful1e5/Bibata_Cursor/tree/v2.0.6) 的文件和许可证位于 `.icons/Bibata-Modern-Ice/`。
+- [Display Output](https://github.com/xyzsteven/dms-displayoutput) 的修改版在 [dms-plugins/displayOutput](https://github.com/JinhuaXiao02/dms-plugins/tree/main/displayOutput) 维护，保留原作者和 MIT 许可证。[Bibata Modern Ice 2.0.6](https://github.com/ful1e5/Bibata_Cursor/tree/v2.0.6) 的文件和许可证位于 `.icons/Bibata-Modern-Ice/`。
 
 ## 验证
 

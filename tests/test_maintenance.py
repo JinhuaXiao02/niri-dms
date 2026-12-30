@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import install
 import maintenance
+import plugin_sources as plugins
 import sync_config as sync
 
 
@@ -22,7 +23,8 @@ class Lifecycle(unittest.TestCase):
         self.temp = Path(td.name)
         self.home = self.temp / "sample home"
         self.home.mkdir()
-        self.repo = ROOT
+        self.repo = self.temp / "desktop"
+        shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns(".git", "__pycache__"))
         self.backups = self.home / ".local/state/niri-dms-backups"
         tools = self.temp / "bin"
         tools.mkdir()
@@ -43,7 +45,30 @@ class Lifecycle(unittest.TestCase):
             path = tools / name
             path.write_text("#!/bin/sh\n" + body + "\n")
             path.chmod(0o755)
+        self.prepare_plugin_repo()
         self.cmd("./install.sh", "--config-only")
+
+    def prepare_plugin_repo(self):
+        # Use a real Git checkout with a local URL rewrite, never fetch from GitHub.
+        repo = self.temp / "plugins"
+        self.cmd("git", "init", "-b", "main", str(repo))
+        for name in plugins.IDS:
+            folder = repo / name
+            folder.mkdir()
+            install.write(folder / "plugin.json", {"id": name, "requires_dms": ">=2.1.0",
+                                                   "component": "./X.qml", "settings": "./X.qml"})
+            (folder / "X.qml").write_text("import QtQuick\nItem {}\n")
+        (repo / "remoteDesktop/rdp.py").write_text("# mock\n")
+        self.cmd("git", "-C", str(repo), "add", ".")
+        self.cmd("git", "-C", str(repo), "commit", "-m", "test plugins")
+        self.revision = self.cmd("git", "-C", str(repo), "rev-parse", "HEAD").strip()
+        lock = install.read(self.repo / plugins.LOCK)
+        plugins.revision(lock)
+        for pin in lock["plugins"].values():
+            pin["commit"] = self.revision
+        install.write(self.repo / plugins.LOCK, lock)
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{repo.as_uri()}.insteadOf",
+                        GIT_CONFIG_VALUE_0=plugins.URL, GIT_ALLOW_PROTOCOL="file")
 
     def cmd(self, *args, ok=True, answer=""):
         result = subprocess.run(args, text=True, cwd=self.repo, env=self.env, input=answer,
@@ -95,6 +120,43 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(public["iconSize"], 52)
         self.assertEqual(install.read(path), data)
 
+    def test_plugins_only_and_recovery(self):
+        self.assertEqual(plugins.verify(self.home), self.revision)
+        self.assertNotIn("remoteDesktop", json.dumps(install.read(self.home / sync.DMS)["barConfigs"]))
+        widgets = install.read(self.home / sync.DMS)["controlCenterWidgets"]
+        self.assertEqual([w["id"] for w in widgets].count("plugin_remoteDesktop"), 1)
+        self.cmd("./restore.sh", "--latest")
+        old = self.home / plugins.DIRECTORY / "displayOutput"
+        old.mkdir(parents=True, exist_ok=True)
+        (old / "old.qml").write_text("old")
+        original = {"lockfileVersion": 1, "plugins": {"other": {"repo": "keep"},
+                    "displayOutput": {"repo": "upstream"}}}
+        install.write(self.home / plugins.LOCK, original)
+        prefs = self.home / sync.PLUGINS
+        prefs.write_text('{"displayOutput":{"enabled":false}}')
+        self.cmd("./install.sh", "--plugins-only")
+        self.assertEqual(plugins.verify(self.home), self.revision)
+        self.assertEqual(install.read(self.home / plugins.LOCK)["plugins"]["other"], {"repo": "keep"})
+        self.assertFalse(install.read(prefs)["displayOutput"]["enabled"])
+        self.assertFalse((self.home / sync.NIRI).exists())
+        self.cmd("./restore.sh", "--latest")
+        self.assertTrue((old / "old.qml").is_file())
+        self.assertEqual(install.read(self.home / plugins.LOCK), original)
+        self.assertFalse((self.home / plugins.CHECKOUT).exists())
+        self.cmd("./restore.sh", "--latest")
+        self.assertEqual(plugins.verify(self.home), self.revision)
+
+    def test_refuse_changed_checkout_and_bad_pin(self):
+        local = self.home / plugins.CHECKOUT / "displayOutput/X.qml"
+        local.write_text("local modification")
+        self.cmd("./install.sh", "--plugins-only", ok=False)
+        self.assertEqual(local.read_text(), "local modification")
+        lock = install.read(self.repo / plugins.LOCK)
+        lock["plugins"]["displayOutput"]["commit"] = "a" * 40
+        install.write(self.repo / plugins.LOCK, lock)
+        self.assertIn("锁定版本不一致", self.cmd("./install.sh", "--plugins-only", ok=False))
+        self.assertEqual(plugins.verify(self.home), self.revision)
+
     def test_snapshot_integrity_and_recovery(self):
         cfg = self.home / sync.NIRI
         original = cfg.read_bytes()
@@ -114,7 +176,8 @@ class Lifecycle(unittest.TestCase):
         path = self.temp / "legacy"
         path.mkdir()
         for targets in (install.LEGACY_TARGETS, install.PRE_KITTY_TARGETS,
-                        install.PRE_KITTY_TARGETS + install.UPDATE_EXTRAS):
+                        install.PRE_KITTY_TARGETS + install.UPDATE_EXTRAS,
+                        install.PRE_SPLIT_TARGETS, install.PRE_SPLIT_TARGETS + install.UPDATE_EXTRAS):
             install.write(path / "manifest.json", dict.fromkeys(targets, False))
             self.assertEqual(install.backup_targets(path), targets)
 
@@ -156,7 +219,7 @@ class Lifecycle(unittest.TestCase):
     def test_preview_and_push(self):
         self.repo = self.temp / "copy"
         self.repo.mkdir()
-        for name in ("sync.sh", "sync_config.py", "install.py"):
+        for name in ("sync.sh", "sync_config.py", "install.py", "plugin_sources.py"):
             shutil.copy2(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / ".config", self.repo / ".config")
         origin = str(self.temp / "bare.git")
