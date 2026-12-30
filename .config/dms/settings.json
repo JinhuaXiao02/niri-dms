@@ -54,6 +54,7 @@
       "showOnLastDisplay": true,
       "leftWidgets": [
         "launcherButton",
+        "remoteDesktop",
         "workspaceSwitcher",
         "focusedWindow"
       ],

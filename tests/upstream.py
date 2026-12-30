@@ -5,6 +5,7 @@ from urllib.request import urlopen
 
 HOOKS = {
     "Modules/Plugins/PluginComponent.qml": (
+        "setVisibilityOverride", "horizontalBarPill", "verticalBarPill", "widgetThickness",
         "ccWidgetPrimaryText", "ccWidgetSecondaryText", "ccWidgetIsActive",
         "ccWidgetToggled", "ccWidgetExpanded", "ccDetailHeight", "ccDetailContent",
     ),

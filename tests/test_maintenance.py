@@ -122,7 +122,10 @@ class Lifecycle(unittest.TestCase):
 
     def test_plugins_only_and_recovery(self):
         self.assertEqual(plugins.verify(self.home), self.revision)
-        self.assertNotIn("remoteDesktop", json.dumps(install.read(self.home / sync.DMS)["barConfigs"]))
+        bars = install.read(self.home / sync.DMS)["barConfigs"]
+        main = next(bar for bar in bars if bar["id"] == "default")
+        self.assertEqual(main["leftWidgets"][:2], ["launcherButton", "remoteDesktop"])
+        self.assertEqual(json.dumps(bars).count('"remoteDesktop"'), 1)
         widgets = install.read(self.home / sync.DMS)["controlCenterWidgets"]
         self.assertEqual([w["id"] for w in widgets].count("plugin_remoteDesktop"), 1)
         self.cmd("./restore.sh", "--latest")
