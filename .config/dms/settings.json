@@ -5,8 +5,8 @@
   "configVersion": 52,
   "lockScreenFontFamily": "",
   "currentThemeName": "custom",
-  "currentThemeCategory": "registry",
-  "matugenSpec": "2021",
+  "currentThemeCategory": "custom",
+  "matugenSpec": "dms",
   "iconThemeDark": "System Default",
   "iconFolderRecolor": false,
   "cursorSettings": {
@@ -55,7 +55,18 @@
       "leftWidgets": [
         "launcherButton",
         "workspaceSwitcher",
-        "focusedWindow"
+        "focusedWindow",
+        {
+          "id": "music",
+          "enabled": true,
+          "mediaStyle": "controls",
+          "audioScrollMode": "nothing",
+          "overflowMode": "section",
+          "mediaSize": 1,
+          "mediaAdaptiveLyricsWidth": true,
+          "mediaSmoothLyrics": false,
+          "mediaScrollLyrics": false
+        }
       ],
       "centerWidgets": [
         "music",
@@ -178,8 +189,8 @@
       "islandOuterGap": 4,
       "islandAlongOffset": 0,
       "islandRouteLauncher": "follow",
-      "islandDashTabs": false,
-      "islandDashDefaultTab": "overview",
+      "islandDashTabs": true,
+      "islandDashDefaultTab": "wallpaper",
       "islandHighContrast": false,
       "islandHomeClockDisplay": "both",
       "islandHomeCompactTight": false,
@@ -231,7 +242,28 @@
           "id": "tray",
           "enabled": false
         }
-      ]
+      ],
+      "islandPillShape": false,
+      "islandActivityColors": false,
+      "islandMediaLyrics": true,
+      "islandMediaScrollLyrics": true,
+      "islandFloating": false,
+      "islandPlacement": "free",
+      "islandInteractionMode": "hybrid",
+      "islandSystemOsd": true,
+      "islandNotificationExpand": false,
+      "islandRouteMedia": "island",
+      "islandRouteControlCenter": "follow",
+      "islandRouteNotificationCenter": "follow",
+      "islandRouteClipboard": "follow",
+      "islandRoutePowerMenu": "follow",
+      "islandRouteDash": "island",
+      "islandRouteWeather": "island",
+      "islandRouteWallpaper": "island",
+      "islandMediaAutoSwitch": true,
+      "islandActivitiesEnabled": true,
+      "islandScrollEmptyStrip": true,
+      "rightOverflowMode": "auto"
     },
     {
       "id": "dot1798475708361",
@@ -419,7 +451,7 @@
   "screenCornersEnabled": true,
   "screenCornerRadius": 20,
   "screenCornersOverFullscreen": true,
-  "settingsWindowLayout": "handle",
+  "settingsWindowLayout": "integrated",
   "floatingWindowSyncGlobal": true,
   "motionDuration": 2,
   "springBounce": 1,
@@ -788,14 +820,14 @@
     },
     {
       "id": "media",
+      "enabled": false
+    },
+    {
+      "id": "weather",
       "enabled": true
     },
     {
       "id": "wallpaper",
-      "enabled": true
-    },
-    {
-      "id": "weather",
       "enabled": true
     },
     {
@@ -812,7 +844,7 @@
     },
     {
       "id": "settings",
-      "enabled": false
+      "enabled": true
     }
   ],
   "controlCenterWidgets": [
@@ -944,5 +976,47 @@
       "h": 1,
       "small": true
     }
-  ]
+  ],
+  "dashOptions": {},
+  "matugenSurfaceTint": "default",
+  "dashCards": [
+    {
+      "id": "clock",
+      "w": 2,
+      "h": 1,
+      "col": 0,
+      "row": 0
+    },
+    {
+      "id": "weather",
+      "w": 1,
+      "h": 1,
+      "col": 2,
+      "row": 0
+    },
+    {
+      "id": "notifications",
+      "w": 3,
+      "h": 5,
+      "col": 3,
+      "row": 0
+    },
+    {
+      "id": "calendar",
+      "w": 3,
+      "h": 3,
+      "col": 0,
+      "row": 1
+    },
+    {
+      "id": "media",
+      "w": 3,
+      "h": 1,
+      "col": 0,
+      "row": 4
+    }
+  ],
+  "audioVisualizerEnabled": true,
+  "scrollTitleEnabled": true,
+  "reduceMotion": false
 }

@@ -13,11 +13,12 @@ import install
 
 NIRI = ".config/niri/config.kdl"
 DMS = ".config/dms/settings.json"
+PALETTE = ".local/state/dms/dms-colors.json"
 PLUGINS = ".config/dms/plugin_settings.json"
 FRAGMENTS = ("alttab", "animations", "binds", "colors", "cursor", "input", "layout", "windowrules", "wpblur")
 # New DMS fields are private by default. Only these sections travel between machines.
 PREFERENCES = """
-currentThemeName currentThemeCategory matugenSpec iconThemeDark iconFolderRecolor
+currentThemeName currentThemeCategory matugenSpec matugenSurfaceTint iconThemeDark iconFolderRecolor
 cursorSettings fontFamily terminalOpacity terminalPalette darkSurfaceStyle popupTransparency
 niriLayoutRadiusOverride foregroundLayerTransparency blurLayerOutlineOpacity blurForegroundLayers
 m3ElevationEnabled barElevationEnabled popoutElevationEnabled barConfigs controlCenterEditLayout
@@ -29,6 +30,7 @@ osdAlwaysShowValue osdPosition audioShowStreamDevices useSystemSoundTheme keyboa
 focusFollowsMouse mouseNaturalScroll mouseAccelProfile mouseMiddleEmulation touchpadNaturalScroll
 touchpadAccelProfile clockFormat showSeconds showWeekNumber clockDateFormat lockDateFormat
 screenshotAnnotate screenshotHud niriLayoutGapsOverride niriLayoutBorderSize dashTabs
+audioVisualizerEnabled scrollTitleEnabled reduceMotion
 """.split()
 BLOCKED = re.compile(
     r"(?i)-----BEGIN [^-]*PRIVATE KEY|github_pat_|gh[pousr]_[a-z0-9]{20,}|sk-[a-z0-9_-]{16,}"
@@ -77,19 +79,54 @@ def portable_docks(docks, defaults):
     return docks
 
 
+def palette_matches(template, value):
+    # The state directory also contains private session data. Only allow the
+    # existing palette slots, hex colours and the light/dark mode selector.
+    if isinstance(template, dict):
+        return (isinstance(value, dict) and template.keys() == value.keys()
+                and all(palette_matches(template[key], value[key]) for key in template))
+    if template in ("light", "dark"):
+        return value in ("light", "dark")
+    return isinstance(value, str) and bool(re.fullmatch(r"#[0-9a-fA-F]{6}", value))
+
+
 def changes(home, repo):
     result = {}
     names = [NIRI, DMS, PLUGINS] + [f".config/niri/dms/{x}.kdl" for x in FRAGMENTS]
+    if (repo / PALETTE).is_file() and (home / PALETTE).is_file():
+        names.append(PALETTE)
     for name in names:
         old = load_text(repo, name)
         if name not in (NIRI, DMS) and not (home / name).exists():
             continue
         new = load_text(home, name)
-        if name in (DMS, PLUGINS):
+        if name == PALETTE:
+            baseline, palette = json.loads(old), json.loads(new)
+            if not palette_matches(baseline, palette):
+                raise ValueError("DMS 调色板包含未知字段或无效颜色，已停止同步")
+            if baseline == palette:
+                continue
+        elif name in (DMS, PLUGINS):
             base, values = json.loads(old), json.loads(new)
             if not isinstance(values, dict):
                 raise ValueError(f"{name} 应是 JSON 对象")
             if name == DMS:
+                # Export card positions, never free-form options from plugins.
+                if "dashCards" in values:
+                    cards = values["dashCards"]
+                    if not isinstance(cards, list) or not all(
+                        isinstance(card, dict) and isinstance(card.get("id"), str)
+                        and re.fullmatch(r"[a-zA-Z0-9_.-]+", card["id"])
+                        and all(k in ("w", "h", "col", "row") and type(v) is int
+                                for k, v in card.items() if k != "id")
+                        for card in cards
+                    ):
+                        raise ValueError("仪表盘卡片含有非布局数据，已停止同步")
+                    base["dashCards"] = cards
+                else:
+                    base.pop("dashCards", None)
+                if values.get("dashOptions") == {}:
+                    base["dashOptions"] = {}
                 if "dockConfigs" in values:
                     base["dockConfigs"] = portable_docks(values["dockConfigs"], base.get("dockConfigs", []))
                 for key in PREFERENCES:

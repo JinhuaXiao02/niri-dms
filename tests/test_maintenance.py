@@ -201,6 +201,34 @@ class Lifecycle(unittest.TestCase):
         (self.home / ".config/dms/plugins/remoteDesktop/plugin.json").write_text("{}")
         self.cmd("./update.sh", "--check", ok=False)
 
+    def test_dashboard_and_palette_sync(self):
+        path = self.home / sync.DMS
+        prefs = install.read(path)
+        prefs.update(dashCards=[{"id": "calendar", "w": 2}], reduceMotion=True,
+                     dashOptions={"personal": "local only"}, audioVisualizerEnabled=False)
+        install.write(path, prefs)
+        colors = self.home / sync.PALETTE
+        palette = install.read(colors)
+        palette["colors"]["dark"]["primary"] = "#123abc"
+        install.write(colors, palette)
+        delta = sync.changes(self.home, self.repo)
+        synced = json.loads(delta[sync.DMS][1])
+        self.assertEqual(synced["dashCards"], prefs["dashCards"])
+        self.assertTrue(synced["reduceMotion"])
+        self.assertFalse(synced["audioVisualizerEnabled"])
+        self.assertNotIn("local only", delta[sync.DMS][1])
+        self.assertEqual(json.loads(delta[sync.PALETTE][1]), palette)
+        prefs["dashCards"][0]["note"] = "private text"
+        install.write(path, prefs)
+        with self.assertRaises(ValueError):
+            sync.changes(self.home, self.repo)
+        del prefs["dashCards"][0]["note"]
+        install.write(path, prefs)
+        palette["colors"]["dark"]["primary"] = "arbitrary data"
+        install.write(colors, palette)
+        with self.assertRaises(ValueError):
+            sync.changes(self.home, self.repo)
+
     def test_private_data_and_links(self):
         path = self.home / sync.DMS
         prefs = json.loads(path.read_text())
