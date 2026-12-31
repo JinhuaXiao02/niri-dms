@@ -110,3 +110,58 @@ def candidates(distro, current):
             result.append(number(candidate[1].split(":")[-1]))
         return result
     raise ValueError(f"不支持 {distro} 的版本预检")
+
+
+def baselines():
+    policy = matrix()
+    result = {cmd: spec["version"] for cmd, spec in policy["components"].items()}
+    result.update(policy["assets"])
+    for key in ("niri", "dms"):
+        result[key] = max((row[key] for row in policy["tested"]),
+                          key=lambda v: tuple(map(int, v.split("."))))
+    return result
+
+
+def release_version(repo):
+    """Query release metadata only. It must never select a patch or a binary."""
+    from urllib.request import Request, urlopen
+
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise ValueError("无效上游仓库")
+    project = f"https://github.com/{repo}"
+    # Ghostty publishes version tags alongside separate vt-* library tags.
+    if repo == "ghostty-org/ghostty":
+        refs = subprocess.check_output(
+            ["git", "ls-remote", "--tags", "--refs", project + ".git", "v[0-9]*"],
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https"},
+            text=True, stderr=subprocess.DEVNULL, timeout=20)
+        versions = re.findall(r"refs/tags/v(\d+\.\d+\.\d+)$", refs, re.M)
+        return max(versions, key=lambda v: tuple(map(int, v.split("."))))
+    # Follow the public stable release redirect without requiring an API token.
+    with urlopen(Request(project + "/releases/latest", method="HEAD"), timeout=12) as response:
+        tag = response.geturl()
+    prefix = project + "/releases/tag/"
+    if not tag.startswith(prefix):
+        raise ValueError("没有找到正式发布")
+    return number(tag[len(prefix):].removeprefix("stable-"))
+
+
+def check_upstream():
+    from concurrent.futures import ThreadPoolExecutor
+
+    versions = baselines()
+
+    def check(item):
+        name, repo = item
+        base = versions[name]
+        try:
+            latest = release_version(repo)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return f"{name}  基线 {base}  无法读取上游版本", True
+        changed = tuple(map(int, latest.split("."))) > tuple(map(int, base.split(".")))
+        status = "有新版，需验证" if changed else "未发现更高版本"
+        return f"{name}  基线 {base}  上游 {latest}  {status}", changed
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for message, warn in pool.map(check, matrix()["upstream"].items()):
+            print(("::warning::" if warn and os.getenv("GITHUB_ACTIONS") else "") + message)

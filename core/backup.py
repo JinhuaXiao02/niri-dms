@@ -22,7 +22,7 @@ EXTRAS = {
     ".local/bin/niriflow-session": "modules/desktop/niriflow-session",
     DMS_UNIT: "modules/desktop/90-niri-only.conf",
 }
-SOURCES = {**EXTRAS, ".icons/Bibata-Modern-Ice": "assets/Bibata-Modern-Ice"}
+CURSOR = ".icons/Bibata-Modern-Ice"
 LEGACY_TARGETS = (
     ".local/bin/niri-dms-start", DMS_UNIT,
     ".config/niri/config.kdl", ".config/niri/dms",
@@ -30,7 +30,7 @@ LEGACY_TARGETS = (
     ".config/dms/plugins.lock.json", ".config/dms/plugins/displayOutput",
     ".config/dms/.firstlaunch", ".config/dms/.changelog-2.2",
     ".local/bin/dms-open-cheatsheet", ".local/bin/niri-workspace-tab",
-    ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
+    CURSOR, ".local/state/dms/dms-colors.json", SESSION,
 )
 PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
 TERMINALS = terminals.LIST

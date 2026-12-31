@@ -20,7 +20,7 @@ install_fedora() {
     for repo in duxlabs/dux-repo duxlabs/dms yalter/niri; do
         system_dnf copr enable "$repo"
     done
-    desktop_deps dms python3 iproute ca-certificates
+    desktop_deps dms python3 iproute ca-certificates /usr/bin/curl
     desktop_tools+=(fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${desktop_tools[@]}")
     install_available "$available"

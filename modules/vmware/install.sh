@@ -18,7 +18,9 @@ config="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit.d"
 override="$config/70-niri-dms-vmware.conf"
 root="$HOME/.local/lib/niri-dms/vmware"
 plugin="$root/plugins/libdndcp.so"
-expected=13.1.10
+# shellcheck source=core/resources.sh
+. ../../core/resources.sh
+expected=$(resource_version vmware-toolbox-cmd)
 service=vmtoolsd.service
 if [[ $ID == ubuntu || $ID == debian ]]; then service=open-vm-tools.service; fi
 
@@ -80,7 +82,7 @@ esac
 umask 022
 case "$ID" in
     fedora)
-        sudo dnf install open-vm-tools open-vm-tools-desktop fuse3 wl-clipboard xwayland-satellite
+        sudo dnf install open-vm-tools open-vm-tools-desktop fuse3 wl-clipboard xwayland-satellite /usr/bin/curl
         # Fedora 45's unit uses Type=fuse. mount.fuse3 does not handle that name.
         if ! command -v mount.fuse >/dev/null && grep -qx 'Type=fuse' "/usr/lib/systemd/system/$block"; then
             sudo dnf install fuse
@@ -97,7 +99,7 @@ if systemctl cat "$block" >/dev/null 2>&1; then sudo systemctl enable --now "$bl
 
 # Match the exact tested user-agent ABI. Other distributions keep their vendor agent.
 if [[ $ID != fedora || $(uname -m) != x86_64 || $(vmware-toolbox-cmd -v) != "$expected".* ]]; then
-    echo '已启用发行版 VMware Tools。原生 Wayland 剪贴板适配只针对 Fedora x86_64 的 13.1.10。'
+    echo "已启用发行版 VMware Tools。原生 Wayland 剪贴板适配只针对 Fedora x86_64 的 $expected。"
     refresh
     exit 0
 fi
@@ -111,7 +113,7 @@ if [[ -L $override || -L $root || -L $root/plugins ]]; then
 fi
 test -f /etc/xdg/autostart/vmware-user.desktop
 test -f /usr/lib64/open-vm-tools/plugins/vmusr/libdesktopEvents.so
-build_id=$(sha256sum build.sh | cut -d' ' -f1)
+build_id="$(sha256sum build.sh | cut -d' ' -f1):$(python3 -IB "$resource_cli" --fingerprint vmware-toolbox-cmd ovt-wayland)"
 if [[ ! -s $plugin || ! -f $root/build-id || $(cat "$root/build-id") != "$build_id" ]]; then
     echo '首次构建 Wayland 剪贴板插件，需要编译依赖。只在当前用户目录安装插件。'
     sudo dnf install --setopt=install_weak_deps=False gcc-c++ make autoconf automake libtool \

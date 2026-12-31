@@ -10,7 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from core import backup
+from core import backup, resources
 from core.installer import check_home
 
 BASE, RULE = backup.XWAYLAND
@@ -29,7 +29,8 @@ def sha(path):
 
 
 def revision():
-    return [sha(HERE / name) for name in ("build.sh", "theme.rs", "titlebar.patch", "launch")]
+    files = [sha(HERE / name) for name in ("build.sh", "theme.rs", "titlebar.patch", "launch")]
+    return files + [resources.fingerprint("xwayland-satellite")]
 
 
 def check_paths():

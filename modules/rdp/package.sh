@@ -2,28 +2,18 @@
 # Shared by full installation and --lamco-only. Keep the RDP server independent of DMS.
 lamco_service=app-io.lamco.rdp-server.service
 lamco_socket=app-io.lamco.rdp-server.socket
-lamco_release=https://github.com/lamco-admin/lamco-rdp-server/releases/download/v1.4.6
+lamco_version=$(resource_version lamco-rdp-server)
 
 lamco_binary() {
-    # GitHub v1.4.6 SHA256SUMS. Never use an RPM for a different Fedora release.
-    local arch file sha
+    local file target
     if [[ $ID == fedora ]]; then
-        arch=$(rpm --eval '%{_arch}')
-        file="lamco-rdp-server-1.4.6-7.fc${VERSION_ID}.${arch}.rpm"
+        target="fc${VERSION_ID}.$(rpm --eval '%{_arch}')"
+        file="lamco-rdp-server-$lamco_version-7.$target.rpm"
     else
-        arch=$(dpkg --print-architecture)
-        file="lamco-rdp-server_1.4.6-1_${arch}.deb"
+        target=$(dpkg --print-architecture)
+        file="lamco-rdp-server_${lamco_version}-1_${target}.deb"
     fi
-    case "$file" in
-        *_amd64.deb) sha=5fcf58db6fb0bd3d4716ef38b9fa369382351c2f3512d4da46f273aee5c70d28 ;;
-        *_arm64.deb) sha=d0ae05ca54afda686236ea2ef130d23fb2e69cc6196ccd34090d094cb763f75c ;;
-        *.fc44.x86_64.rpm) sha=5e193f8fbded0dc0e4dcf18d79311eadbac5b3d1222364a70b70656173fd1011 ;;
-        *.fc44.aarch64.rpm) sha=f5725681d4cf45a72c2545992cbb1a2f92c6a90990706980d014904f1184c490 ;;
-        *.fc45.x86_64.rpm) sha=93039c2afdd06e06d7c6799b6bc2f42599087520001af45b3958bb3b945e6103 ;;
-        *.fc45.aarch64.rpm) sha=98e1d55d9201f84c4e94f24ce81111bb6bafc3c56896225c0805def1d7a66d1a ;;
-        *) echo "没有匹配 $ID $VERSION_ID $arch 的 Lamco 安装包，请检查软件源。" >&2; return 1 ;;
-    esac
-    download_verified "$lamco_release/$file" "$file" "$sha"
+    download_verified "lamco-$target" "$file"
     # Allow apt's _apt user to read the verified public package.
     chmod 0711 .
     chmod 0644 "$file"
@@ -37,18 +27,13 @@ lamco_binary() {
 lamco_arch() {
     # Prefer a package from an already configured repository. On stock Arch,
     # build the pinned AUR recipe as the invoking user, without requiring yay.
-    if pacman -Sp --print-format '%n' 'lamco-rdp-server=1.4.6' >/dev/null 2>&1; then
-        sudo pacman -S --needed lamco-rdp-server=1.4.6
+    if pacman -Sp --print-format '%n' "lamco-rdp-server=$lamco_version" >/dev/null 2>&1; then
+        sudo pacman -S --needed "lamco-rdp-server=$lamco_version"
         return
     fi
-    local aur=https://aur.archlinux.org/cgit/aur.git/plain
-    local rev=7bb2e09d2c0933aa6c871c2c7230e0a4f4ac4425
-    local query="h=lamco-rdp-server&id=$rev"
-    echo '将以普通用户从 AUR 编译 Lamco 1.4.6，首次构建需要较多时间和磁盘空间。'
-    download_verified "$aur/PKGBUILD?$query" PKGBUILD \
-        d4399a9504490e25a4eb2a147767c4626b4d48edaea87c0473d2510c271fbe5f
-    download_verified "$aur/lamco-rdp-server.install?$query" lamco-rdp-server.install \
-        149da4dcf2bbc3f22734a0e152165da60605a8fceea0918c1a1924f7e3b89639
+    echo "将以普通用户从 AUR 编译 Lamco $lamco_version，首次构建需要较多时间和磁盘空间。"
+    download_verified lamco-aur/PKGBUILD PKGBUILD
+    download_verified lamco-aur/lamco-rdp-server.install lamco-rdp-server.install
     sudo pacman -S --needed base-devel
     (umask 022; makepkg --syncdeps --install --needed)
 }
@@ -62,8 +47,8 @@ lamco_install_package() (
             mkdir -p "$base" ;;
         fedora)
             if ! command -v curl >/dev/null; then system_dnf install /usr/bin/curl; fi
-            if dnf -q repoquery --available --queryformat '%{name}\n' 'lamco-rdp-server-1.4.6' | grep -Fx lamco-rdp-server >/dev/null; then
-                system_dnf install lamco-rdp-server-1.4.6
+            if dnf -q repoquery --available --queryformat '%{name}\n' "lamco-rdp-server-$lamco_version" | grep -Fx lamco-rdp-server >/dev/null; then
+                system_dnf install "lamco-rdp-server-$lamco_version"
                 return
             fi ;;
         ubuntu|debian)

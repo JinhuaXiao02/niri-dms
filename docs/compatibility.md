@@ -2,6 +2,12 @@
 
 NiriFlow 的版本与上游独立。兼容基线以 [versions.json](../compatibility/versions.json) 为准。项目版本、插件集合版本及每个插件自身的版本号可以不同。安装器按[插件锁文件](../.config/dms/plugins.lock.json)选择共同提交。
 
+## 上游检测
+
+`./niriflow deps --upstream` 对比 Niri、DMS、Bibata、Kitty、Ghostty、Lamco、XWayland Satellite 和 open-vm-tools 的发布版本与项目基线。Ghostty 按正式版本标签筛选，其他项目读取 GitHub 稳定发布页。检查不需要令牌，不会切换下载来源，也不会安装软件。网络故障显示为无法读取，已验证的缓存仍然可用。
+
+CI 会报告新版本。使用原生软件源的组件随系统维护。需要补丁或外部文件的组件在验证后再更新版本、提交和 SHA-256。旧版资源仍可按各版本的清单复用。具体操作见[外部资源](install.md#外部资源)。
+
 ## 通道
 
 | 操作 | stable（默认） | experimental |

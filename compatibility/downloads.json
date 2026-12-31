@@ -1,0 +1,160 @@
+{
+  "bibata": {
+    "base": "https://github.com/ful1e5/Bibata_Cursor/releases/download/v{version}/",
+    "files": {
+      "bibata": {
+        "path": "Bibata-Modern-Ice.tar.xz",
+        "sha256": "a68cae60c4dc706350e194ebc91c5fe48bc7bc9d59e119555834a2a7ee5078ef"
+      }
+    }
+  },
+  "kitty": {
+    "base": "https://github.com/kovidgoyal/kitty/releases/download/v{version}/",
+    "files": {
+      "kitty-x86_64": {
+        "path": "kitty-{version}-x86_64.txz",
+        "sha256": "d309be978f017dbdcccae175d281092fefe7c8bc64478fa620581604ab0b53c0"
+      },
+      "kitty-arm64": {
+        "path": "kitty-{version}-arm64.txz",
+        "sha256": "9c3e8e38a5068c511e3a94e065cbd2c5af4922d76d2d205d5084018e8572648d"
+      },
+      "kitty-source": {
+        "path": "kitty-{version}.tar.xz",
+        "sha256": "d10050949feed8bfa584eb28c2a458996aa6e96d9c6b199f8f03980e37c42312"
+      }
+    }
+  },
+  "lamco-rdp-server": {
+    "base": "https://github.com/lamco-admin/lamco-rdp-server/releases/download/v{version}/",
+    "files": {
+      "lamco-amd64": {
+        "path": "lamco-rdp-server_{version}-1_amd64.deb",
+        "sha256": "5fcf58db6fb0bd3d4716ef38b9fa369382351c2f3512d4da46f273aee5c70d28"
+      },
+      "lamco-arm64": {
+        "path": "lamco-rdp-server_{version}-1_arm64.deb",
+        "sha256": "d0ae05ca54afda686236ea2ef130d23fb2e69cc6196ccd34090d094cb763f75c"
+      },
+      "lamco-fc44.x86_64": {
+        "path": "lamco-rdp-server-{version}-7.fc44.x86_64.rpm",
+        "sha256": "5e193f8fbded0dc0e4dcf18d79311eadbac5b3d1222364a70b70656173fd1011"
+      },
+      "lamco-fc44.aarch64": {
+        "path": "lamco-rdp-server-{version}-7.fc44.aarch64.rpm",
+        "sha256": "f5725681d4cf45a72c2545992cbb1a2f92c6a90990706980d014904f1184c490"
+      },
+      "lamco-fc45.x86_64": {
+        "path": "lamco-rdp-server-{version}-7.fc45.x86_64.rpm",
+        "sha256": "93039c2afdd06e06d7c6799b6bc2f42599087520001af45b3958bb3b945e6103"
+      },
+      "lamco-fc45.aarch64": {
+        "path": "lamco-rdp-server-{version}-7.fc45.aarch64.rpm",
+        "sha256": "98e1d55d9201f84c4e94f24ce81111bb6bafc3c56896225c0805def1d7a66d1a"
+      },
+      "lamco-source": {
+        "path": "lamco-rdp-server-{version}.tar.xz",
+        "sha256": "cfd616713a2577c44e530fee3fb76ba4663bb4585e55021efd7aebc5795c6d6c"
+      }
+    }
+  },
+  "rustup": {
+    "base": "https://static.rust-lang.org/rustup/archive/{version}/",
+    "files": {
+      "rustup-x86_64": {
+        "path": "x86_64-unknown-linux-gnu/rustup-init",
+        "sha256": "20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c"
+      },
+      "rustup-aarch64": {
+        "path": "aarch64-unknown-linux-gnu/rustup-init",
+        "sha256": "e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c"
+      }
+    }
+  },
+  "plugin-tools": {
+    "base": "https://raw.githubusercontent.com/JinhuaXiao02/niriflow-plugins/{revision}/tools/",
+    "files": {
+      "tools/build-lamco-disconnect.sh": {
+        "path": "build-lamco-disconnect.sh",
+        "sha256": "cf5c6fdc89ef01b8105bb311903645115dbc66674abab6b348a301b324926ff1"
+      },
+      "tools/lamco-capture.py": {
+        "path": "lamco-capture.py",
+        "sha256": "9f3e0e4d8f0aad50f7971039307224f54bc11a359b2f19576c2474ccbf559e91"
+      },
+      "tools/capture_gate.rs": {
+        "path": "capture_gate.rs",
+        "sha256": "3bbddf5a3fd4cdedef47a683cb8c5c19bd8a6ee3336f51df1d7066f3d309e40a"
+      },
+      "tools/use-lamco-disconnect.sh": {
+        "path": "use-lamco-disconnect.sh",
+        "sha256": "f56cdf974c232df964197e3000a5518eb08bdd18151e85d5f6be5e03770cd49d"
+      }
+    }
+  },
+  "lamco-aur": {
+    "revision": "7bb2e09d2c0933aa6c871c2c7230e0a4f4ac4425",
+    "base": "https://aur.archlinux.org/cgit/aur.git/plain/",
+    "files": {
+      "lamco-aur/PKGBUILD": {
+        "path": "PKGBUILD?h=lamco-rdp-server&id={revision}",
+        "sha256": "d4399a9504490e25a4eb2a147767c4626b4d48edaea87c0473d2510c271fbe5f"
+      },
+      "lamco-aur/lamco-rdp-server.install": {
+        "path": "lamco-rdp-server.install?h=lamco-rdp-server&id={revision}",
+        "sha256": "149da4dcf2bbc3f22734a0e152165da60605a8fceea0918c1a1924f7e3b89639"
+      }
+    }
+  },
+  "greeter-aur": {
+    "revision": "3bfa87e9e0dc4b71d6062b995bbeda7815ba4c36",
+    "base": "https://aur.archlinux.org/cgit/aur.git/plain/",
+    "files": {
+      "greeter-aur/PKGBUILD": {
+        "path": "PKGBUILD?h=dux-greeter-bin&id={revision}",
+        "sha256": "69de087cf372181aedc667ef73d909de7649eefef0b0ea895d63fb5d420353d2"
+      },
+      "greeter-aur/dux-greeter.install": {
+        "path": "dux-greeter.install?h=dux-greeter-bin&id={revision}",
+        "sha256": "6257b12fd8216843714dbc13389d0d7ceced5dc96ef08d184794415b98fa2622"
+      }
+    }
+  },
+  "xwayland-satellite": {
+    "revision": "b83eab900644e4c7c77982ce3d44cb490f0c5e1d",
+    "base": "https://codeload.github.com/Supreeeme/xwayland-satellite/tar.gz/",
+    "files": {
+      "xwayland-source": {
+        "path": "{revision}",
+        "sha256": "45f06d0c7017d793fa20c85a6fa7e8b26ad3c681c579d455f697faddf3c57bdf"
+      }
+    }
+  },
+  "vmware-toolbox-cmd": {
+    "base": "https://github.com/vmware/open-vm-tools/releases/download/stable-{version}/",
+    "files": {
+      "vmware-source": {
+        "path": "open-vm-tools-{version}-25901045.tar.gz",
+        "sha256": "cfde6c8105fd533ed464480d3f7a53016989ae74aa5ee45ed36d626bd5b26e35"
+      }
+    }
+  },
+  "ovt-wayland": {
+    "revision": "4bdc2007879b28d5bbde67ab4e5f861cd32d5beb",
+    "base": "https://raw.githubusercontent.com/goproslowyo/ovt-wayland/{revision}/patches/",
+    "files": {
+      "vmware/0201-dndcp-wayland-configure": {
+        "path": "0201-dndcp-wayland-configure.patch",
+        "sha256": "b87aad993825da5b98a71484439cc8f8a068ca6d2fed8e50f3f7eff64cdfa169"
+      },
+      "vmware/0202-dndcp-data-control-client": {
+        "path": "0202-dndcp-data-control-client.patch",
+        "sha256": "ec12fcbcd1510a5973dc07560e8c638b0274658e9df9ab8365fd3a4552bf64d7"
+      },
+      "vmware/0203-dndcp-wayland-clipboard": {
+        "path": "0203-dndcp-wayland-clipboard.patch",
+        "sha256": "09e2d1bd1b057c0f34083f5222a962b168d6479c8cd4b594c12058fd8d253b3a"
+      }
+    }
+  }
+}

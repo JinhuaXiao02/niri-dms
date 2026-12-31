@@ -26,10 +26,9 @@ systemctl() {
 lamco_build_deps() { echo deps >>"$sandbox/events"; }
 lamco_rust() { :; }
 download_verified() {
-    [[ $1 == "$lamco_release/lamco-rdp-server-1.4.6.tar.xz" && ${#3} == 64 && $fail != hash ]]
+    [[ $1 == lamco-source && $2 == lamco-rdp-server-1.4.6.tar.xz && $fail != hash ]]
 }
 lamco_tool() {
-    [[ ${#2} == 64 ]]
     case "$1" in
         lamco-capture.py|capture_gate.rs) : ;;
         build-lamco-disconnect.sh)

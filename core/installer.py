@@ -7,8 +7,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core import plugins as plugin_sources, compatibility
-from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, SOURCES,
+from core import plugins as plugin_sources, compatibility, resources
+from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS, CURSOR,
                          PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
 from modules.terminals import config as terminals
 
@@ -39,7 +39,10 @@ def stage_search_binding(stage):
 def prepare(stage, default):
     retire = plugin_sources.stage_plugins(ROOT, HOME, stage)
     for name in CONFIG_FILES:
-        copy(ROOT / SOURCES.get(name, name), stage / name)
+        if name == CURSOR:
+            resources.stage_cursor(stage / name)
+        else:
+            copy(ROOT / EXTRAS.get(name, name), stage / name)
     config = stage / ".config/niri/config.kdl"
     xwayland = os.getenv("NIRIFLOW_XWAYLAND")
     if xwayland:
@@ -95,12 +98,6 @@ def prepare(stage, default):
         path.chmod(0o755)
     for p in stage.rglob("*.json"):
         read(p)
-    for p in (stage / ".icons/Bibata-Modern-Ice/cursors").iterdir():
-        if p.resolve(strict=True).parent != p.parent:
-            raise ValueError(f"光标链接指向主题目录之外: {p.name}")
-        with p.open("rb") as cursor:
-            if cursor.read(4) != b"Xcur":
-                raise ValueError(f"光标文件损坏，请使用 git clone 获取仓库: {p.name}")
     result = subprocess.check_output(["dms", "version"], text=True, stderr=subprocess.STDOUT)
     niri = subprocess.check_output(["niri", "--version"], text=True)
     # Older Niri versions support redaction, but not kind="hide" (since 26.12).

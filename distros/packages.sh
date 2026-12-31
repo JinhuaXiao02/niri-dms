@@ -70,13 +70,7 @@ install_available() {
     install_selected "${packages[@]}"
 }
 
-download_verified() {
-    local url=$1 path=$2 sha=$3
-    curl -q -fsSL --retry 2 --connect-timeout 20 --proto '=https' --proto-redir '=https' \
-        -o "$path" "$url"
-    printf '%s  %s\n' "$sha" "$path" | sha256sum --check --strict -
-}
-
+. ./core/resources.sh
 . ./distros/arch.sh
 . ./distros/fedora.sh
 . ./distros/debian.sh

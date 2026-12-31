@@ -6,6 +6,7 @@ action=${1:---help}
 if (( $# )); then shift; fi
 case "$action" in
     install|restore|update|sync) exec "./$action.sh" "$@" ;;
+    deps) exec python3 -IB core/resources.py "$@" ;;
     doctor) exec ./update.sh --check "$@" ;;
     upgrade) exec ./update.sh --project "$@" ;;
     search)
@@ -26,6 +27,7 @@ case "$action" in
   install    初次安装                 terminal   终端选择
   search     search open 打开搜索，search install 安装，search status 查看索引
   xwayland   安装 X11 动态标题栏，用 --rollback 回退
+  deps       查看资源缓存，--upstream 检查上游，--fetch bibata 预下载光标
   doctor     检查本机版本和配置       rdp        部署 Lamco
   update     升级系统包               upgrade    只更新项目仓库
   migrate    同步插件和仓库地址       restore    列出或恢复备份

@@ -1,5 +1,7 @@
 """Temporary homes, fake package manager and a local bare Git remote only."""
+import hashlib
 import json
+import tarfile
 import shutil
 import subprocess
 import sys
@@ -46,7 +48,28 @@ class Lifecycle(unittest.TestCase):
             path.write_text("#!/bin/sh\n" + body + "\n")
             path.chmod(0o755)
         self.prepare_plugin_repo()
+        self.prepare_cursor()
         self.cmd("./install.sh", "--config-only")
+
+    def prepare_cursor(self):
+        # Synthetic fixture: exercise the real archive/backup path without networking.
+        theme = self.temp / "Bibata-Modern-Ice"
+        (theme / "cursors").mkdir(parents=True)
+        (theme / "cursors/left_ptr").write_bytes(b"Xcur-test")
+        (theme / "cursors/default").symlink_to("left_ptr")
+        (theme / "index.theme").write_text("[Icon Theme]\n")
+        cache = self.home / ".cache/niriflow/downloads"
+        cache.mkdir(parents=True)
+        archive = cache / "test.tar.xz"
+        with tarfile.open(archive, "w:xz") as tar:
+            tar.add(theme, arcname=theme.name)
+        sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+        archive.rename(cache / sha)
+        manifest = self.repo / "compatibility/downloads.json"
+        data = install.read(manifest)
+        data["bibata"]["files"]["bibata"]["sha256"] = sha
+        install.write(manifest, data)
+        self.env["NIRIFLOW_DOWNLOADS_OFFLINE"] = "1"
 
     def prepare_plugin_repo(self):
         # Use a real Git checkout with a local URL rewrite, never fetch from GitHub.

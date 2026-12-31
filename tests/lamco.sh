@@ -61,15 +61,11 @@ systemctl() {
         *) exit 1 ;;
     esac
 }
-curl() {
-    echo "download ${!#}" >>"$log"
-    while [[ $1 != -o ]]; do shift; done
+curl() { return 91; }  # The downloader is mocked, but curl is present.
+download_verified() {
+    echo "download $1 $2" >>"$log"
+    [[ $fail != hash ]] || return 1
     printf 'test package\n' > "$2"
-}
-sha256sum() {
-    local hash file
-    read -r hash file
-    [[ $fail != hash && ${#hash} == 64 && -s $file ]]
 }
 
 check_new() {

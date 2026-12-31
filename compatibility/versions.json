@@ -12,5 +12,16 @@
     "lamco-rdp-server": {"version": "1.4.6", "policy": "exact", "feature": "主动断开与采集恢复"},
     "xwayland-satellite": {"version": "0.8.3", "policy": "exact", "feature": "X11 动态标题栏"},
     "vmware-toolbox-cmd": {"version": "13.1.10", "policy": "tested", "feature": "VMware 剪贴板"}
-  }
+  },
+  "upstream": {
+    "niri": "niri-wm/niri",
+    "dms": "duxlabs-dev/dux-shell",
+    "bibata": "ful1e5/Bibata_Cursor",
+    "kitty": "kovidgoyal/kitty",
+    "ghostty": "ghostty-org/ghostty",
+    "lamco-rdp-server": "lamco-admin/lamco-rdp-server",
+    "xwayland-satellite": "Supreeeme/xwayland-satellite",
+    "vmware-toolbox-cmd": "vmware/open-vm-tools"
+  },
+  "assets": {"bibata": "2.0.7", "rustup": "1.28.2"}
 }

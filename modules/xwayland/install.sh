@@ -13,9 +13,11 @@ if [[ ${1:-} == --auto && -f $HOME/.local/lib/niriflow/xwayland/disabled ]]; the
     echo '已保留 XWayland 回退选择。'
     exit 0
 fi
+. ./distros/packages.sh
 stock=/usr/bin/xwayland-satellite
-if [[ ! -x $stock ]] || [[ ! $("$stock" -version) =~ ^v?0\.8\.3$ ]]; then
-    echo 'XWayland 动态标题栏需要系统 xwayland-satellite 0.8.3，保留原设置。' >&2
+expected=$(resource_version xwayland-satellite)
+if [[ ! -x $stock ]] || ! actual=$("$stock" -version) || [[ ${actual#v} != "$expected" ]]; then
+    echo "XWayland 动态标题栏需要系统 xwayland-satellite $expected，保留原设置。" >&2
     [[ ${1:-} == --auto ]] && exit 0
     exit 1
 fi
@@ -25,7 +27,6 @@ if python3 -IB "$module/manage.py" cached; then
 fi
 if [[ ${1:-} != --auto ]]; then python3 -IB "$module/manage.py" preflight; fi
 . /etc/os-release
-. ./distros/packages.sh
 compiler=()
 if ! command -v cargo >/dev/null || ! command -v rustc >/dev/null; then
     compiler=(cargo)

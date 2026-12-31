@@ -9,10 +9,12 @@
 用普通账户退出 Niri 和 DMS，在其他桌面或 TTY 中执行。完整安装会添加发行版软件源、安装依赖、在本机编译部分组件、备份并替换受管配置。已有登录管理器会保留。首次安装的 RDP 默认关闭，防火墙默认维持原规则。
 
 ```bash
-git clone https://github.com/JinhuaXiao02/niriflow.git
+git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git
 cd niriflow
 ./install.sh
 ```
+
+浅克隆可避免下载历史版本中的光标文件。首次部署会按需获取并校验 [Bibata 等外部资源](docs/install.md#外部资源)。
 
 从菜单选择 Kitty、Ghostty 或两者都装。已准备依赖时可以使用 `./install.sh --config-only`。已有桌面可单独用 `./niriflow terminal` 切换默认终端。普通更新不需要重装。支持范围和影响见[安装指南](docs/install.md)。
 
@@ -20,6 +22,7 @@ cd niriflow
 
 | 命令 | 功能 |
 | --- | --- |
+| `./niriflow deps` | 查看本机组件和下载缓存。加 `--upstream` 对比上游正式版，`--fetch bibata` 预下载光标 |
 | `./niriflow search install` | [安装 Ctrl+空格独立搜索和 DMS 插件](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
 | `./niriflow xwayland` | [安装跟随 DMS 配色的 X11 标题栏](modules/xwayland/README.md)，加 `--rollback` 回退 |
 | `./niriflow doctor` | 检查当前桌面、插件与版本矩阵 |
