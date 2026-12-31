@@ -10,7 +10,7 @@
 git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./install.sh
 ```
 
-已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开 Kitty，Super + Shift + / 查看快捷键。
+已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开所选终端，Super + Shift + / 查看快捷键。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |
 | --- | --- | --- |
@@ -19,17 +19,33 @@ git clone https://github.com/JinhuaXiao02/niri-dms.git && cd niri-dms && ./insta
 | Ubuntu 26.04 起 | APT 使用 duxlabs/dux-repo 和 duxlabs/dms 两个 PPA，已核对 26.04 | APT 安装 Lamco 官方 DEB |
 | Debian 13 Trixie | APT 使用 Dux Labs 的两个 OBS 仓库，分别限定签名密钥并核对指纹 | APT 安装 Lamco 官方 DEB |
 
-默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和 Kitty。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动。
+默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和所选终端。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动。
 
 默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
 
-安装时将 Ctrl + Alt + T、Niri 的 `TERMINAL` 和 DMS 终端设为 Kitty，并把 `kitty.desktop` 放到 `~/.config/xdg-terminals.list` 首位，保留其他候选项。这份列表也可能影响同一账户的其他桌面。
+### 选择终端
 
-### Kitty 外观
+运行 `./install.sh` 时，先选终端再安装依赖。回车沿用上次选择。首次安装默认 Kitty，如果机器上只有 Ghostty 则优先沿用它。没有交互终端时使用同一默认值，也可直接传入参数。
 
-Kitty 使用 Adwaita Mono 12 pt、深蓝灰背景、浅蓝光标和选区。背景不透明度为 85%，Niri 为 Kitty 单独启用轻微模糊，并保持文字完全不透明。新开窗口生效，无需关闭原有终端。未安装 Adwaita Mono 时由系统选择回退字体。
+| 菜单 | 只安装所选终端及其配置 | 默认终端 |
+| --- | --- | --- |
+| 1 | `./install.sh --terminal-only --terminal kitty` | Kitty |
+| 2 | `./install.sh --terminal-only --terminal ghostty` | Ghostty |
+| 3 | `./install.sh --terminal-only --terminal both` | Kitty |
+| 4 | `./install.sh --terminal-only --terminal both --default-terminal ghostty` | Ghostty |
 
-安装器在 `~/.config/kitty/kitty.conf` 中引入 [niri-dms.conf](.config/kitty/niri-dms.conf)。个人设置写在 `include niri-dms.conf` 之后即可覆盖默认值。两个文件均纳入备份和恢复，个人配置不会随 `sync.sh` 公开。
+上表适用于已经装好本项目的桌面。退出 Niri 和 DMS 后，在 TTY 或其他桌面运行。也可直接运行 `./install.sh --terminal-only` 打开菜单。这个模式会保留其他桌面设置，不操作 Lamco、登录管理器和防火墙。**新装整个桌面时去掉 `--terminal-only`**，例如 `./install.sh --terminal ghostty`。
+
+安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
+
+### 终端外观
+
+两款终端都使用 Adwaita Mono 12 pt、深蓝灰背景、浅蓝色光标和选区。背景为 85% 不透明，Niri 负责轻微模糊，文字保持清晰。单个窗口保留可拖动的标题栏，第二个标签打开后再显示标签栏。新开窗口生效。
+
+- **Kitty** 加载 [niri-dms.conf](.config/kitty/niri-dms.conf)。完整安装和单独安装终端会用校验过的 0.51.1 源码，在本机编译 [Wayland 标题栏修正](modules/terminals/titlebar.patch)，使标题栏与主体同色、同透明度，切换焦点时文字和按钮亮度保持一致。编译需要 C 编译器、Wayland 开发库和网络。兼容的构建会复用。选择 Ghostty 单装时不会执行这一步。
+- 如果系统 Kitty 较旧，安装器会在 x86_64 或 ARM64 上额外安装校验过的官方 0.51.1 到 `~/.local/opt/kitty-0.51.1`，由 `~/.local/bin/kitty` 和 `kitten` 启动。请确保 `~/.local/bin` 优先于系统目录。系统软件包保持原样。遇到较新版本或模块校验不符时使用原生标题栏。移除 `kitty.conf` 中的 `geninclude titlebar-local/titlebar.py` 可以停用修正。
+- **Ghostty** 使用发行版或已启用软件源的 `ghostty` 包。请确认软件源可用。安装器在 `~/.config/ghostty/config.ghostty` 中引入 [niri-dms.conf](.config/ghostty/niri-dms.conf)，通过相对路径加载 [标题栏样式](.config/ghostty/niri-dms.css)。若只有旧版 `config`，继续使用该文件。保留个人 `gtk.css`。
+- 个人选项可写在主配置的引入行之后。部署时只备份并更新所选终端的配置。`--config-only` 不安装软件或编译标题栏。恢复配置不会卸载软件、删除用户级 Kitty 程序或移除编译依赖。
 
 ## VMware 虚拟机
 
@@ -161,6 +177,6 @@ git pull --ff-only
 
 ## 验证
 
-运行 `bash tests/lamco.sh` 和 `bash tests/lamco-fix.sh` 可在模拟环境中检查各发行版的安装分支、默认关闭、升级保护和中断恢复。装好依赖后可运行 `bash tests/smoke.sh`。它在临时 HOME 测试首次安装、重复安装、已有设置、恢复及损坏的 JSON，最后一次故意提供无效 JSON，应以 PASS 结束。该测试不启动图形会话。
+运行 `bash tests/terminals.sh` 检查交互选择与软件包清单。运行 `bash tests/lamco.sh` 和 `bash tests/lamco-fix.sh` 可在模拟环境中检查各发行版的安装分支、默认关闭、升级保护和中断恢复。装好依赖后可运行 `bash tests/smoke.sh`。它在临时 HOME 测试首次安装、重复安装、已有设置、恢复及损坏的 JSON，最后一次故意提供无效 JSON，应以 PASS 结束。该测试不启动图形会话。
 
 软件源参考 [DMS 安装指南](https://duxlabs.dev/docs/dms/installation)、[Dux 软件仓库](https://duxlabs.dev/docs/repo/) 和 [niri 快速开始](https://github.com/niri-wm/niri/blob/main/docs/wiki/Getting-Started.md)。

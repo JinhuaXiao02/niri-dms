@@ -1,0 +1,22 @@
+"""Load the user build only while both Kitty 0.51.1 modules still match."""
+from hashlib import sha256
+from pathlib import Path
+from kitty import constants
+
+
+def select_backend():
+    if tuple(constants.version) != (0, 51, 1):
+        return
+    from kitty import main
+    local = Path(__file__).with_name('glfw-wayland.so')
+    try:
+        if sha256(Path(constants.glfw_path('wayland')).read_bytes()).hexdigest() != '@STOCK@':
+            return
+        if sha256(local.read_bytes()).hexdigest() != '@LOCAL@':
+            return
+    except OSError:
+        return
+    main.glfw_path = lambda name: str(local) if name == 'wayland' else constants.glfw_path(name)
+
+
+select_backend()

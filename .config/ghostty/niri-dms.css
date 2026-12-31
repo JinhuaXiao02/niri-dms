@@ -1,0 +1,47 @@
+/* Ghostty 1.4 / Niri · 顶栏只画一层底色。校正 GTK 和终端渲染器的色差。 */
+@define-color terminal_bar #0d1a23;
+@define-color terminal_ink #edf5fa;
+.window, .window.csd, .window.solid-csd, .window.ssd,
+.window toolbarview > .top-bar, .window toolbarview > .top-bar:backdrop,
+.window headerbar, .window headerbar:backdrop,
+.window windowhandle, .window windowhandle:backdrop,
+.window tabbar, .window tabbar tabbox {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  opacity: 1;
+  filter: none;
+  transition: none;
+}
+.window toolbarview > .top-bar, .window toolbarview > .top-bar:backdrop {
+  background-color: alpha(@terminal_bar, 0.85);
+  color: @terminal_ink;
+}
+.window headerbar, .window headerbar:backdrop,
+.window headerbar label, .window headerbar label:backdrop,
+.window headerbar image, .window headerbar image:backdrop,
+.window headerbar button, .window headerbar button:backdrop {
+  color: @terminal_ink;
+  opacity: 1;
+  filter: none;
+  transition: none;
+}
+.window headerbar button, .window windowcontrols button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.window headerbar windowcontrols button > image,
+.window headerbar windowcontrols button:backdrop > image {
+  background: alpha(@terminal_ink, 0.09);
+  opacity: 1;
+  transition: none;
+}
+.window headerbar button:hover { background: alpha(@terminal_ink, 0.12); }
+.window tabbar tabbox tab { background: transparent; color: #b2cadb; }
+.window tabbar tabbox tab:selected {
+  background: #86cffa;
+  color: #002637;
+  font-weight: bold;
+}

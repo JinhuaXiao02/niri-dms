@@ -114,7 +114,7 @@ input {
     position x=1280 y=0
 }
 
-// 仅为 Kitty 的半透明背景启用轻微模糊。
+// 为终端的半透明背景启用轻微模糊。
 blur {
     passes 2
     offset 2.0
@@ -681,9 +681,10 @@ window-rule {
     draw-border-with-background false
 }
 
-// 由 Kitty 单独控制背景透明度，避免窗口透明度叠加后文字变淡。
+// 由终端单独控制背景透明度，避免窗口透明度叠加后文字变淡。
 window-rule {
     match app-id="^kitty$"
+    match app-id=r#"^com\.mitchellh\.ghostty$"#
     opacity 1.0
     background-effect { blur true; }
 }

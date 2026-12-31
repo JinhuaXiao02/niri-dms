@@ -1,0 +1,60 @@
+--- a/glfw/wl_client_side_decorations.c
++++ b/glfw/wl_client_side_decorations.c
+@@ -258,7 +258,7 @@
+ static uint32_t
+ coverage_pixel(uint32_t color, double coverage) {
+     unsigned a = (unsigned)(255 * fmax(0, fmin(1, coverage)));
+-    return ARGB(a, R(color) * a / 255, G(color) * a / 255, B(color) * a / 255);
++    return ARGB(A(color) * a / 255, R(color) * a / 255, G(color) * a / 255, B(color) * a / 255);
+ }
+
+ static double
+@@ -292,7 +292,7 @@
+         dark = .2126 * R(color) + .7152 * G(color) + .0722 * B(color) < 128;
+         ans.bg = decs.use_custom_titlebar_color ? color : (dark ? dark_bg : light_bg);
+     }
+-    const bool focused = window->id == _glfw.focusedWindowId;
++    const bool focused = true;
+     ans.fg = dark ? (focused ? 0xffeeeeee : 0xffaaaaaa) : (focused ? 0xff333333 : 0xff888888);
+     // Button backgrounds are tints of the titlebar background so that they
+     // fit in with custom titlebar colors as well.
+@@ -495,7 +495,6 @@
+     const int width = decs.titlebar.buffer.width, height = decs.titlebar.buffer.height;
+     if (width <= 0 || height <= 0) return;
+     const double scale = decs.for_window_state.fscale;
+-    const bool focused = window->id == _glfw.focusedWindowId;
+     const bool docked = window->wl.current.toplevel_states & TOPLEVEL_STATE_DOCKED;
+     const bool maximized = window->wl.current.toplevel_states & TOPLEVEL_STATE_MAXIMIZED;
+     const TitlebarColors colors = titlebar_colors(window);
+@@ -528,8 +527,21 @@
+     if (!decs.close.width) decs.close.hovered = false;
+     if (!decs.maximize.width) decs.maximize.hovered = false;
+     if (!decs.minimize.width) decs.minimize.hovered = false;
++    // Blend the flat title background like kitty's 85% premultiplied
++    // Wayland surface. Preserve the foreground of glyphs and controls.
++    if (window->wl.transparent && colors.bg == 0xff0d1821u) {
++        for (int i = 0; i < width * height; ++i) {
++            const uint32_t px = pixels[i];
++            const unsigned ink = R(px) > 13 ? MIN(225u, R(px) - 13u) : 0;
++            const unsigned clear = (38u * (225u - ink) + 112u) / 225u;
++            const unsigned r = R(px) - MIN(R(px), (13u * clear + 127u) / 255u);
++            const unsigned g = G(px) - MIN(G(px), (24u * clear + 127u) / 255u);
++            const unsigned b = B(px) - MIN(B(px), (33u * clear + 127u) / 255u);
++            pixels[i] = ARGB(255u - clear, r, g, b);
++        }
++    }
+     // The terminal owns the bottom corners, only the separate header is rounded
+-    if (!docked) render_titlebar_corners(window, pixels, width, height, scale, focused);
++    if (!docked) render_titlebar_corners(window, pixels, width, height, scale, false);
+ }
+
+ static bool
+@@ -828,7 +840,7 @@
+         if (focus_changed || state_changed) update_title_bar(window);
+         damage_csd(titlebar, decs.titlebar.buffer.front);
+     }
+-#define d(which) damage_csd(which, is_focused ? decs.which.buffer.front : decs.which.buffer.back);
++#define d(which) damage_csd(which, decs.which.buffer.back);
+     d(shadow_left);
+     d(shadow_right);
+     d(shadow_top);

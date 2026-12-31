@@ -36,6 +36,7 @@ class Lifecycle(unittest.TestCase):
             "niri": 'if [ "$1" = --version ]; then echo "niri 26.04"; else test -s "$3"; fi',
             "dms": 'echo "dms v2.2.1"',
             "kitty": "exit 0",
+            "ghostty": 'test "$1" = +validate-config',
             "nautilus": "exit 0",
             "pgrep": "exit 1",
             "sudo": 'if [ "$1" = dnf ]; then test "$(umask)" = 0022 || exit 1; fi; '
@@ -105,6 +106,70 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(prefs.read_text(), "kitty.desktop\n# preferences\nother.desktop\n")
         self.cmd("./restore.sh", "--latest")
         self.assertEqual(prefs.read_text(), previous)
+
+    def test_ghostty_only_and_restore(self):
+        kitty = self.home / install.KITTY_THEME
+        kitty.write_text("# user preference\n")
+        (self.temp / "bin/kitty").unlink()
+        self.cmd("./install.sh", "--terminal", "ghostty", "--config-only")
+        self.assertEqual(kitty.read_text(), "# user preference\n")
+        config = (self.home / sync.NIRI).read_text()
+        self.assertIn('TERMINAL "ghostty"', config)
+        self.assertRegex(config, r'Ctrl\+Alt\+T .*spawn "ghostty";')
+        self.assertEqual(install.read(self.home / install.SESSION)["terminalOverride"], "ghostty")
+        self.assertEqual((self.home / install.TERMINALS).read_text().splitlines()[0],
+                         "com.mitchellh.ghostty.desktop")
+        self.assertNotIn(sync.NIRI, sync.changes(self.home, self.repo))
+        ghost = self.home / ".config/ghostty"
+        self.assertIn("config-file = niri-dms.conf", (ghost / "config.ghostty").read_text())
+        self.assertIn("background-opacity = 0.85", (ghost / "niri-dms.conf").read_text())
+        self.assertIn("alpha(@terminal_bar, 0.85)", (ghost / "niri-dms.css").read_text())
+        self.assertIn("ghostty", self.cmd("./install.sh", "--check"))
+        self.cmd("./restore.sh", "--latest")
+        self.assertFalse((ghost / "config.ghostty").exists())
+        self.assertEqual(install.read(self.home / install.SESSION)["terminalOverride"], "kitty")
+        self.assertEqual(kitty.read_text(), "# user preference\n")
+
+    def test_both_reinstall_preserves_preferences(self):
+        ghost = self.home / ".config/ghostty"
+        ghost.mkdir()
+        (ghost / "config").write_text("font-size = 14\n")
+        (ghost / "gtk.css").write_text("/* personal */")
+        self.cmd("./install.sh", "--config-only", "--terminal", "both", "--default-terminal", "ghostty")
+        self.cmd("./install.sh", "--config-only")
+        self.assertFalse((ghost / "config.ghostty").exists())
+        self.assertEqual((ghost / "config").read_text(), "config-file = niri-dms.conf\nfont-size = 14\n")
+        self.assertEqual((ghost / "gtk.css").read_text(), "/* personal */")
+        self.assertEqual((self.home / install.TERMINALS).read_text().splitlines()[:2],
+                         ["com.mitchellh.ghostty.desktop", "kitty.desktop"])
+        self.cmd("./install.sh", "--config-only", "--terminal", "both")
+        self.assertEqual(install.read(self.home / install.SESSION)["terminalOverride"], "kitty")
+        (ghost / "niri-dms.css").unlink()
+        (ghost / "niri-dms.css").symlink_to(self.temp / "personal")
+        self.cmd("./install.sh", "--config-only", "--terminal", "ghostty", ok=False)
+        self.cmd("./install.sh", "--config-only", "--terminal", "kitty")
+        self.assertTrue((ghost / "niri-dms.css").is_symlink())
+
+    def test_terminal_arguments(self):
+        for args in (("--terminal", "unknown"), ("--terminal", "kitty", "--default-terminal", "ghostty"),
+                     ("--terminal",), ("--default-terminal", "ghostty"), ("--terminal", "both", "--lamco-only")):
+            self.cmd("./install.sh", *args, ok=False)
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+
+    def test_terminal_only(self):
+        (self.home / "update-ok").touch()
+        cfg = self.home / sync.NIRI
+        cfg.write_text(cfg.read_text() + "\n// keep my layout\n")
+        settings = self.home / sync.DMS
+        settings.write_text("{}")
+        self.cmd("./install.sh", "--terminal-only", "--terminal", "ghostty")
+        self.assertEqual(settings.read_text(), "{}")
+        self.assertIn("// keep my layout", cfg.read_text())
+        self.assertIn('TERMINAL "ghostty"', cfg.read_text())
+        self.assertIn("ghostty", (self.home / "transactions").read_text())
+        self.assertNotIn("kitty", (self.home / "transactions").read_text())
+        self.cmd("./restore.sh", "--latest")
+        self.assertIn('TERMINAL "kitty"', cfg.read_text())
 
     def test_kitty_style_and_restore(self):
         main = self.home / install.KITTY_CONFIG
@@ -215,7 +280,8 @@ class Lifecycle(unittest.TestCase):
         for targets in (install.LEGACY_TARGETS, install.PRE_KITTY_TARGETS,
                         install.PRE_KITTY_TARGETS + install.UPDATE_EXTRAS,
                         install.PRE_SPLIT_TARGETS, install.PRE_SPLIT_TARGETS + install.UPDATE_EXTRAS,
-                        install.PRE_STYLE_TARGETS, install.PRE_STYLE_TARGETS + install.UPDATE_EXTRAS):
+                        install.PRE_STYLE_TARGETS, install.PRE_STYLE_TARGETS + install.UPDATE_EXTRAS,
+                        install.PRE_CHOICE_TARGETS, install.PRE_CHOICE_TARGETS + install.UPDATE_EXTRAS):
             install.write(path / "manifest.json", dict.fromkeys(targets, False))
             self.assertEqual(install.backup_targets(path), targets)
 
@@ -288,6 +354,7 @@ class Lifecycle(unittest.TestCase):
         for name in ("sync.sh", "sync_config.py", "install.py", "plugin_sources.py"):
             shutil.copy2(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / ".config", self.repo / ".config")
+        shutil.copytree(ROOT / "modules/terminals", self.repo / "modules/terminals")
         origin = str(self.temp / "bare.git")
         self.cmd("git", "init", "-b", "main")
         self.cmd("git", "add", ".")

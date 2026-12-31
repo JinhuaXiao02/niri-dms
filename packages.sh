@@ -1,6 +1,22 @@
 # shellcheck shell=bash
 # Sourced by install.sh. Leave dependency and conflict decisions to the package manager.
-common=(niri kitty nautilus wl-clipboard cliphist wtype brightnessctl playerctl wireplumber
+case "${NIRI_DMS_TERMINALS:-kitty}" in
+    kitty) terminal_packages=(kitty) ;;
+    ghostty) terminal_packages=(ghostty) ;;
+    both) terminal_packages=(kitty ghostty) ;;
+    *) echo '终端参数无效' >&2; return 2 ;;
+esac
+
+install_terminal_packages() {
+    case "$ID" in
+        arch|cachyos|endeavouros) sudo pacman -S --needed "${terminal_packages[@]}" adwaita-fonts ;;
+        fedora) system_dnf install "${terminal_packages[@]}" adwaita-mono-fonts glibc-langpack-en ;;
+        ubuntu|debian) sudo apt-get --no-remove install "${terminal_packages[@]}" ;;
+        *) echo "不支持的系统 $ID" >&2; return 1 ;;
+    esac
+}
+
+common=(niri "${terminal_packages[@]}" nautilus wl-clipboard cliphist wtype brightnessctl playerctl wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome fcitx5 fcitx5-rime ddcutil)
 companions=(xwayland-satellite matugen)
 
@@ -41,8 +57,8 @@ install_fedora() {
     for repo in duxlabs/dux-repo duxlabs/dms yalter/niri; do
         system_dnf copr enable "$repo"
     done
-    local packages=(niri dms python3 kitty wl-clipboard fcitx5 wireplumber
-        xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
+    local packages=(niri dms python3 "${terminal_packages[@]}" wl-clipboard fcitx5 wireplumber
+        xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates adwaita-mono-fonts glibc-langpack-en)
     local available
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${companions[@]}" \
         fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
@@ -98,7 +114,7 @@ install_apt() {
         return 1
     fi
     sudo apt-get update
-    local packages=(niri dms python3 kitty wl-clipboard fcitx5 wireplumber
+    local packages=(niri dms python3 "${terminal_packages[@]}" wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute2 curl ca-certificates)
     local pkg candidates
     local optional=(nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}"

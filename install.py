@@ -13,10 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import plugin_sources
+from modules.terminals import config as terminals
 
 HOME = Path.home().resolve()
 BACKUPS = HOME / ".local/state/niri-dms-backups"
-SESSION = ".local/state/dms/session.json"
+SESSION = terminals.SESSION
 EXTRAS = {
     ".local/bin/niri-dms-start": "portable/niri-dms-start",
     ".config/systemd/user/dms.service.d/90-niri-only.conf": "portable/90-niri-only.conf",
@@ -31,13 +32,13 @@ LEGACY_TARGETS = (
     ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
 )
 PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
-TERMINALS = ".config/xdg-terminals.list"
+TERMINALS = terminals.LIST
 PRE_SPLIT_TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
 CONFIG_FILES = tuple(name for name in PRE_KITTY_TARGETS if name not in plugin_sources.TARGETS)
 PRE_STYLE_TARGETS = CONFIG_FILES + (TERMINALS,) + plugin_sources.TARGETS
-KITTY_THEME = ".config/kitty/niri-dms.conf"
-KITTY_CONFIG = ".config/kitty/kitty.conf"
-TARGETS = PRE_STYLE_TARGETS + (KITTY_THEME, KITTY_CONFIG)
+KITTY_THEME, KITTY_CONFIG = terminals.KITTY
+PRE_CHOICE_TARGETS = PRE_STYLE_TARGETS + terminals.KITTY
+TARGETS = PRE_CHOICE_TARGETS + (terminals.SELECTION, terminals.BAR) + terminals.GHOSTTY + terminals.MAINS
 UPDATE_EXTRAS = (
     ".config/dms/monitors.json",
     ".local/bin/niri-select-gpu",
@@ -77,30 +78,10 @@ def current(name):
     return data
 
 
-def prepare_kitty(stage):
-    # Load the installed style first so a personal setting can override it.
-    main = HOME / KITTY_CONFIG
-    if main.is_symlink() or (HOME / KITTY_THEME).is_symlink():
-        raise ValueError("请先检查 Kitty 配置符号链接，未覆盖个人文件")
-    text = main.read_text(encoding="utf-8") if main.exists() else ""
-    if not re.search(r"(?m)^[ \t]*include[ \t]+(?:\./)?niri-dms\.conf[ \t]*$", text):
-        text = "include niri-dms.conf\n" + text
-    copy(ROOT / KITTY_THEME, stage / KITTY_THEME)
-    (stage / KITTY_CONFIG).write_text(text, encoding="utf-8")
-
-
-def prepare(stage):
-    prepare_kitty(stage)
+def prepare(stage, default):
     plugin_sources.stage_plugins(ROOT, HOME, stage)
     for name in CONFIG_FILES:
         copy(ROOT / EXTRAS.get(name, name), stage / name)
-    # DMS Default Apps uses the XDG list. Keep other terminals as fallbacks.
-    terminals = HOME / TERMINALS
-    if terminals.is_symlink():
-        raise ValueError(f"拒绝覆盖终端配置链接 {terminals}")
-    lines = terminals.read_text(encoding="utf-8").splitlines() if terminals.exists() else []
-    choices = ["kitty.desktop"] + [line for line in lines if line.strip() != "kitty.desktop"]
-    (stage / TERMINALS).write_text("\n".join(choices) + "\n", encoding="utf-8")
     config = stage / ".config/niri/config.kdl"
     text = config.read_text().replace(
         'spawn-at-startup "/home/geshaw/.local/bin/dms-open-cheatsheet"',
@@ -112,7 +93,7 @@ def prepare(stage):
         text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')
     if '/home/geshaw' in text or 'render-drm-device' in text:
         raise ValueError("发现未处理的主机路径")
-    config.write_text(text)
+    config.write_text(terminals.configure_niri(text, default))
     # DMS may later regenerate this include. Keep the new machine's own layout.
     layout = ".config/niri/dms/outputs.kdl"
     if (HOME / layout).is_file():
@@ -134,8 +115,9 @@ def prepare(stage):
     # Don't replace personal data, wallpaper or monitor IDs on the destination.
     data = current(SESSION)
     source = read(stage / SESSION)
-    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins", "terminalOverride"):
+    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins"):
         data[key] = source[key]
+    data["terminalOverride"] = default
     data.setdefault("configVersion", source["configVersion"])
     settings = stage / ".config/dms/settings.json"
     prefs = read(settings)
@@ -205,7 +187,9 @@ def backup_targets(backup):
         if manifest["entries"] != inventory(backup):
             raise ValueError("备份文件有缺失或改动，已停止恢复")
         manifest = manifest["targets"]
-    for targets in (LEGACY_TARGETS, PRE_KITTY_TARGETS, PRE_KITTY_TARGETS + UPDATE_EXTRAS,
+    selected = [base + variant for base in (PRE_STYLE_TARGETS, terminals.ONLY)
+                for variant in terminals.variants()]
+    for targets in (*selected, PRE_CHOICE_TARGETS, PRE_CHOICE_TARGETS + UPDATE_EXTRAS, LEGACY_TARGETS, PRE_KITTY_TARGETS, PRE_KITTY_TARGETS + UPDATE_EXTRAS,
                     PRE_SPLIT_TARGETS, PRE_SPLIT_TARGETS + UPDATE_EXTRAS,
                     PRE_STYLE_TARGETS, PRE_STYLE_TARGETS + UPDATE_EXTRAS,
                     plugin_sources.TARGETS, TARGETS, UPDATE_TARGETS):
@@ -279,16 +263,35 @@ def main(args):
             deploy(stage, plugin_sources.TARGETS, "插件迁移前")
         print("两个插件已部署，保留桌面和插件设置。请在 DMS 中重新检查更新。")
         return
-    if args not in ([], ["--config-only"], ["--check"]):
+    if args not in ([], ["--config-only"], ["--check"], ["--terminal-only"]):
         raise ValueError("请运行 ./install.sh --help")
-    for cmd in ("dms", "niri", "kitty"):
+    apps, default = terminals.selection()
+    for cmd in ("dms", "niri", *apps):
         if not shutil.which(cmd):
             raise ValueError(f"缺少 {cmd}，请先安装依赖")
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp).resolve()
-        prepare(stage)
+        selected = terminals.prepare(ROOT, HOME, stage, apps, default)
+        if args == ["--terminal-only"]:
+            config = stage / terminals.NIRI
+            config.parent.mkdir(parents=True, exist_ok=True)
+            text = terminals.configure_niri((HOME / terminals.NIRI).read_text(), default)
+            rule = r'match app-id=r#"^com\.mitchellh\.ghostty$"#'
+            if rule not in text:
+                text += '\nwindow-rule {\n    ' + rule + '\n    opacity 1.0\n    background-effect { blur true; }\n}\n'
+            config.write_text(text)
+            (config.parent / "dms").symlink_to(HOME / ".config/niri/dms", target_is_directory=True)
+            subprocess.run(["niri", "validate", "-c", str(config)], check=True)
+            data = current(SESSION)
+            data["terminalOverride"] = default
+            (stage / SESSION).parent.mkdir(parents=True, exist_ok=True)
+            write(stage / SESSION, data)
+            deploy(stage, terminals.ONLY + selected, "切换终端前")
+            print("终端已配置，默认使用", default)
+            return
+        prepare(stage, default)
         if args != ["--check"]:
-            deploy(stage, TARGETS)
+            deploy(stage, PRE_STYLE_TARGETS + selected)
             reload_units()
             if not args:
                 print("桌面配置部署完成。")

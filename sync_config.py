@@ -57,6 +57,10 @@ def load_text(root, name):
 
 
 def portable_niri(text):
+    # Keep the machine's terminal selection out of the shared template.
+    text = text.replace('TERMINAL "ghostty"', 'TERMINAL "kitty"')
+    text = text.replace('Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Ghostty" { spawn "ghostty"; }',
+                        'Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Kitty" { spawn "kitty"; }')
     # Ignore transformations made by the installer on a new machine.
     text = re.sub(r'(?m)^ *render-drm-device .*\n', '', text)
     text = re.sub(r'(?m)^spawn-at-startup "/home/[^/]+/\.local/bin/dms-open-cheatsheet"$',

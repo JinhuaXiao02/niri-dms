@@ -66,6 +66,15 @@ grep -qx 'local' "$HOME/.config/dms/monitors.json"
 grep -qx 'private' "$HOME/.local/state/dms/appusage.json"
 install_config --restore "${orig%/.config/niri/config.kdl}"
 grep -qx old "$HOME/.config/niri/config.kdl"
+if command -v ghostty >/dev/null; then
+    NIRI_DMS_TERMINALS=both NIRI_DMS_DEFAULT=ghostty install_config --config-only
+    ghostty +validate-config
+    ghostty +show-config >"$sandbox/ghostty.out"
+    grep -Fxq 'background-opacity = 0.85' "$sandbox/ghostty.out"
+    grep -Fq 'niri-dms.css' "$sandbox/ghostty.out"
+    grep -q 'spawn "ghostty"' "$HOME/.config/niri/config.kdl"
+    install_config --restore "${orig%/.config/niri/config.kdl}"
+fi
 echo 'bad json' > "$HOME/.config/dms/plugin_settings.json"
 if install_config --config-only; then exit 1; fi
 grep -qx old "$HOME/.config/niri/config.kdl"
