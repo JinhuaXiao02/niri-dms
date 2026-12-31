@@ -599,8 +599,6 @@ binds {
     // Mod+Space       { switch-layout "next"; }
     // Mod+Shift+Space { switch-layout "prev"; }
 
-    Print { screenshot; }
-
     // Applications such as remote-desktop clients and software KVM switches may
     // request that niri stops processing the keyboard shortcuts defined here
     // so they may, for example, forward the key presses as-is to a remote machine.
@@ -665,9 +663,12 @@ binds {
     Mod+Shift+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+Shift+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
 
-    // 截图 / 退出
-    Mod+Print hotkey-overlay-title="Screenshot Screen" { screenshot-screen; }
-    Mod+Shift+Print hotkey-overlay-title="Screenshot Window" { screenshot-window; }
+    // DMS 截图：区域标注、当前屏幕、当前窗口
+    Print hotkey-overlay-title="DMS 截图：区域标注" { spawn "dms" "screenshot" "--annotate"; }
+    Super+Print hotkey-overlay-title="DMS 截图：当前屏幕" { spawn "dms" "screenshot" "full"; }
+    Super+Shift+Print hotkey-overlay-title="DMS 截图：当前窗口" { spawn "dms" "screenshot" "window"; }
+
+    // 退出
     Mod+Shift+Delete { quit; }
 }
 

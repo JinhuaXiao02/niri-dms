@@ -86,6 +86,18 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             maintenance.package_commands("fedora", atomic=True)
 
+    def test_dms_screenshot_shortcuts(self):
+        folder = self.home / ".config/niri"
+        bindings = [line.strip() for path in folder.rglob("*.kdl")
+                    for line in path.read_text().splitlines()
+                    if line.strip().split(" ", 1)[0].endswith("Print")]
+        self.assertEqual(len(bindings), 3)
+        for key, command in (("Print", "--annotate"), ("Super+Print", "full"),
+                             ("Super+Shift+Print", "window")):
+            self.assertTrue(any(line.startswith(key + " ") and
+                                f'spawn "dms" "screenshot" "{command}";' in line
+                                for line in bindings), key)
+
     def test_kitty_and_default_pins(self):
         config = (self.home / sync.NIRI).read_text()
         self.assertIn('TERMINAL "kitty"', config)

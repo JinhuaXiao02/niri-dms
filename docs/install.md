@@ -21,6 +21,16 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
 
+### DMS 截图
+
+| 快捷键 | 操作 |
+| --- | --- |
+| `Print` | 框选区域，在 DMS 工具栏中标注后保存，按 Esc 取消 |
+| `Super + Print` | 直接截取当前屏幕（多屏时为焦点所在屏幕） |
+| `Super + Shift + Print` | 直接截取当前聚焦窗口 |
+
+三个快捷键由 [Niri 主配置](../.config/niri/config.kdl) 调用 DMS。截图由 DMS 保存并复制到剪贴板。请勿在 `dms/binds.kdl` 中重复绑定。
+
 ### 选择终端
 
 运行 `./install.sh` 时，先选终端再安装依赖。回车沿用上次选择。首次安装默认 Kitty，如果机器上只有 Ghostty 则优先沿用它。没有交互终端时使用同一默认值，也可直接传入参数。
