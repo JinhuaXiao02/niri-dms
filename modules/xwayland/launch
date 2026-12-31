@@ -1,0 +1,11 @@
+#!/bin/sh
+# Niri keeps the listening descriptors open across exec.
+stock=/usr/bin/xwayland-satellite
+local_bin=$HOME/.local/lib/niriflow/xwayland/xwayland-satellite
+case "$("$stock" -version 2>/dev/null)" in
+    0.8.3|v0.8.3)
+        if [ -x "$local_bin" ] && "$local_bin" :0 --test-listenfd-support >/dev/null 2>&1; then
+            exec "$local_bin" "$@"
+        fi ;;
+esac
+exec "$stock" "$@"

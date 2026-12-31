@@ -29,16 +29,23 @@ case "${1:-}" in
 esac
 case "${1:-}" in
     -h|--help)
-        echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--check | --terminal-only | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
+        echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--check | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
+        echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
         echo '--lamco-only 仅安装或升级 Lamco 主动断开和采集恢复修正版，不改桌面和防火墙。'
         echo '--plugins-only 仅同步两个插件到项目锁定版本，保留设置，不安装软件或切换服务。'
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
         echo '--vmware-only 只检测和部署 VMware 客户机适配，保留桌面设置。'
         exit 0 ;;
     --restore) [[ $# == 2 ]] || exit 2 ;;
+    --xwayland-only)
+        shift
+        if (( $# == 0 )) || [[ $# == 1 && $1 == --rollback ]]; then
+            exec ./modules/xwayland/install.sh "$@"
+        fi
+        exit 2 ;;
     --vmware-only) [[ $# == 1 ]] || exit 2; exec ./modules/vmware/install.sh ;;
     --rdp-firewall) shift; exec python3 -I modules/rdp/firewall.py "$@" ;;
     --terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
@@ -53,6 +60,7 @@ if [[ ${1:-} != --lamco-only && ${1:-} != --check && ${1:-} != --plugins-only ]]
     echo '请退出 niri 和 DMS，在其他桌面或 TTY 中执行，避免热重载和并发写入。' >&2
     exit 1
 fi
+unset NIRIFLOW_XWAYLAND
 unset NIRI_DMS_TERMINALS NIRI_DMS_DEFAULT NIRI_DMS_TITLEBAR NIRI_DMS_REUSE_BAR
 case "${1:-}" in
     ''|--check|--config-only|--terminal-only)
@@ -74,12 +82,12 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         }
         install_terminal_packages
     fi
-    if [[ $NIRI_DMS_TERMINALS != ghostty ]]; then
+    if (( $# == 0 )) || [[ $NIRI_DMS_TERMINALS != ghostty ]]; then
         cache=${XDG_CACHE_HOME:-$HOME/.cache}
         mkdir -p "$cache"
         terminal_work=$(mktemp -d "$cache/niri-terminals.XXXXXXXX")
         trap 'rm -rf -- "$terminal_work"' EXIT
-        prepare_kitty_backend "$terminal_work"
+        if [[ $NIRI_DMS_TERMINALS != ghostty ]]; then prepare_kitty_backend "$terminal_work"; fi
     fi
     if (( $# )); then
         python3 -IB core/installer.py --terminal-only
@@ -96,6 +104,12 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     fi
     python3 -I modules/rdp/firewall.py
     ./modules/vmware/install.sh
+    xw_tmp=$terminal_work/xwayland
+    mkdir "$xw_tmp"
+    ./modules/xwayland/install.sh --auto "$xw_tmp"
+    if [[ -f $xw_tmp/cached ]]; then export NIRIFLOW_XWAYLAND=cached
+    elif [[ -f $xw_tmp/xwayland-satellite ]]; then export NIRIFLOW_XWAYLAND=$xw_tmp/xwayland-satellite
+    fi
     python3 -IB core/installer.py
     . ./modules/greeter/install.sh
     install_greeter

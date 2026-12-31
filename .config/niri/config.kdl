@@ -6,6 +6,7 @@
 // DMS (Dux Modular Shell) 配置片段
 // 放在用户自定义配置之前，后面的 layout / 键位 / 窗口规则优先
 // 快捷键由本文件维护，DMS 生成的片段在末尾加载。
+include optional=true "niriflow-xwayland.kdl"
 include optional=true "dms/colors.kdl"
 include optional=true "dms/layout.kdl"
 include optional=true "dms/alttab.kdl"

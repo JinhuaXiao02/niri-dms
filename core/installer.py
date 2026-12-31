@@ -18,6 +18,12 @@ def prepare(stage, default):
     for name in CONFIG_FILES:
         copy(ROOT / SOURCES.get(name, name), stage / name)
     config = stage / ".config/niri/config.kdl"
+    xwayland = os.getenv("NIRIFLOW_XWAYLAND")
+    if xwayland:
+        from modules.xwayland.manage import stage_files
+        from core.backup import XWAYLAND
+        stage_files(stage, None if xwayland == "cached" else Path(xwayland))
+        retire = XWAYLAND + retire
     text = config.read_text()
     if not (shutil.which("cliphist") and shutil.which("wl-paste")):
         text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')

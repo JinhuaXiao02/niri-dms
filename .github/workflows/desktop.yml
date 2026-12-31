@@ -21,7 +21,7 @@ jobs:
           shellcheck -x niriflow ./*.sh distros/*.sh modules/greeter/*.sh tests/*.sh modules/rdp/*.sh modules/terminals/*.sh
           bash tests/fedora.sh
           bash tests/terminals.sh
-          shellcheck -x modules/vmware/*.sh
+          shellcheck -x modules/vmware/*.sh modules/xwayland/*.sh modules/xwayland/launch
           bash tests/vmware.sh
           bash tests/greeter.sh
           bash tests/lamco.sh
@@ -61,6 +61,18 @@ jobs:
             runuser -u tester -- python3 -IB core/installer.py --config-only
             runuser -u tester -- ./update.sh --check --require-qml
           '
+  xwayland:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and test the pinned X11 titlebar module
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang libclang-dev libxcb1-dev libxcb-render0-dev libxcb-cursor-dev
+          NIRIFLOW_TEST_XWAYLAND=1 ./modules/xwayland/build.sh "$RUNNER_TEMP/xwayland-satellite"
   upstream-niri:
     runs-on: ubuntu-latest
     timeout-minutes: 15

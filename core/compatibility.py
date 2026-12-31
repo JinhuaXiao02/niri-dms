@@ -49,7 +49,8 @@ def probe_components():
         if not shutil.which(cmd):
             continue
         try:
-            result = subprocess.run([cmd, "+version" if cmd == "ghostty" else "--version"],
+            flag = {"ghostty": "+version", "xwayland-satellite": "-version"}.get(cmd, "--version")
+            result = subprocess.run([cmd, flag],
                                     capture_output=True, text=True, timeout=6, check=True)
             first = result.stdout.splitlines()[0]
             if cmd == "vmware-toolbox-cmd":

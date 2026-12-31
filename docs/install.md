@@ -55,6 +55,10 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 - **Ghostty** 使用发行版或已启用软件源的 `ghostty` 包。请确认软件源可用。安装器在 `~/.config/ghostty/config.ghostty` 中引入 [niri-dms.conf](../.config/ghostty/niri-dms.conf)，通过相对路径加载 [标题栏样式](../.config/ghostty/niri-dms.css)。若只有旧版 `config`，继续使用该文件。保留个人 `gtk.css`。
 - 个人选项可写在主配置的引入行之后。部署时只备份并更新所选终端的配置。`--config-only` 不安装软件或编译标题栏。恢复配置不会卸载软件、删除用户级 Kitty 程序或移除编译依赖。
 
+## X11 标题栏
+
+当系统提供 xwayland-satellite 0.8.3 时，完整安装会编译用户级标题栏模块，跟随 DMS 的明暗模式和配色。需要 Rust、Clang 和 XCB 开发库。已有桌面可单独运行 `./niriflow xwayland`，回退使用 `./niriflow xwayland --rollback`。下次登录生效。模块不替换系统程序，不改变原生 Wayland 或自行绘制标题栏的应用。详见[使用范围和测试方法](../modules/xwayland/README.md)。
+
 ## VMware 虚拟机
 
 完整安装会自动检测 VMware，实体机和其他虚拟化环境会跳过。已安装桌面的客户机可运行 `./install.sh --vmware-only` 单独适配，不覆盖桌面设置。Fedora 45 x86_64、Tools 13.1.10 和 Niri 的组合支持原生剪贴板插件，首次构建需要编译依赖。其他版本使用发行版代理。

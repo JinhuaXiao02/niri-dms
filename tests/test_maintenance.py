@@ -171,6 +171,38 @@ class Lifecycle(unittest.TestCase):
             self.cmd("./install.sh", *args, ok=False)
         self.assertEqual(len(list(self.backups.iterdir())), 1)
 
+    def test_xwayland_install_rollback_and_conflict(self):
+        tool = "modules/xwayland/manage.py"
+        exe = self.temp / "satellite"
+        exe.write_text("#!/bin/sh\ntest \"$2\" = --test-listenfd-support\n")
+        path = self.home / sync.NIRI
+        before = path.read_text()
+        self.cmd("python3", "-IB", tool, "enable", str(exe))
+        self.cmd("python3", "-IB", tool, "cached")
+        rule = self.home / install.XWAYLAND[1]
+        self.assertIn("xwayland/launch", rule.read_text())
+        count = len(list(self.backups.iterdir()))
+        self.cmd("python3", "-IB", tool, "enable")
+        self.assertEqual(len(list(self.backups.iterdir())), count)
+        self.cmd("./niriflow", "xwayland", "--rollback")
+        self.assertNotIn("xwayland/launch", rule.read_text())
+        self.cmd("./restore.sh", "--latest")
+        self.assertIn("xwayland/launch", rule.read_text())
+        self.assertEqual(before, path.read_text())
+        path.write_text(before + '\nxwayland-satellite { path "/personal"; }\n')
+        self.cmd("python3", "-IB", tool, "enable", str(exe), ok=False)
+        self.assertIn("/personal", path.read_text())
+
+    def test_xwayland_full_backup(self):
+        exe = self.temp / "satellite"
+        exe.write_text("#!/bin/sh\nexit 0\n")
+        self.env["NIRIFLOW_XWAYLAND"] = str(exe)
+        self.cmd("python3", "-IB", "core/installer.py")
+        self.assertTrue((self.home / install.XWAYLAND[1]).exists())
+        self.cmd("./restore.sh", "--latest")
+        for relative in install.XWAYLAND:
+            self.assertFalse((self.home / relative).exists())
+
     def test_terminal_only(self):
         (self.home / "update-ok").touch()
         cfg = self.home / sync.NIRI

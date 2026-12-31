@@ -1,0 +1,233 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -32,7 +32,8 @@
+
+ [dependencies]
+ bitflags = "2.5.0"
+-rustix = { workspace = true, features = ["event"] }
++serde_json = "=1.0.145"
++rustix = { workspace = true, features = ["event", "fs"] }
+ wayland-client.workspace = true
+ wayland-protocols = { workspace = true, features = ["client", "server", "staging", "unstable"] }
+ wayland-server.workspace = true
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -733,6 +733,12 @@
+ checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
+
+ [[package]]
++name = "ryu"
++version = "1.0.20"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "28d3b2b1366ec20994f1fd18c3c594f05c5dd4bc44d8bb0c1c632c8d6829481f"
++
++[[package]]
+ name = "sd-notify"
+ version = "0.4.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -771,6 +777,19 @@
+ ]
+
+ [[package]]
++name = "serde_json"
++version = "1.0.145"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "402a6f66d8c709116cf22f558eab210f5a50187f702eb4d7e5ef38d9a7f1c79c"
++dependencies = [
++ "itoa",
++ "memchr",
++ "ryu",
++ "serde",
++ "serde_core",
++]
++
++[[package]]
+ name = "shlex"
+ version = "1.3.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1278,6 +1297,7 @@
+  "pretty_env_logger",
+  "rustix",
+  "sd-notify",
++ "serde_json",
+  "smithay-client-toolkit",
+  "syslog",
+  "testwl",
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,4 +1,5 @@
+ mod server;
++mod theme;
+ pub mod xstate;
+
+ use crate::server::{NoConnection, PendingSurfaceState, ServerState};
+@@ -198,6 +199,11 @@
+         display.flush_clients().unwrap();
+     }
+
++    let watch = theme::init();
++    let mut fds = Vec::from(fds);
++    if let Some(fd) = &watch {
++        fds.push(PollFd::new(fd, PollFlags::IN));
++    }
+     let mut xstate = XState::new(xsock_wl.as_fd());
+     if let Some(bytes) = data.max_req_len_bytes() {
+         xstate.set_max_req_bytes(bytes);
+@@ -226,6 +232,11 @@
+     info!("Systemd support disabled.");
+
+     loop {
++        if let Some(fd) = &watch {
++            if fds.last().is_some_and(|fd| fd.revents().contains(PollFlags::IN)) && theme::changed(fd) {
++                server_state.repaint_titlebars();
++            }
++        }
+         xstate.handle_events(&mut server_state);
+
+         display.dispatch_clients(&mut *server_state).unwrap();
+--- a/src/server/mod.rs
++++ b/src/server/mod.rs
+@@ -623,6 +623,16 @@
+ }
+
+ impl<C: XConnection> ServerState<C> {
++    pub(crate) fn repaint_titlebars(&self) {
++        for (_, role) in self.world.query::<&mut SurfaceRole>().iter() {
++            if let SurfaceRole::Toplevel(Some(data)) = role {
++                if let Some(d) = data.decoration.satellite.as_deref_mut() {
++                    d.repaint_theme(&self.world);
++                }
++            }
++        }
++    }
++
+     pub fn run(&mut self) {
+         if let Some(r) = self.queue.prepare_read() {
+             let fd = r.connection_fd();
+--- a/src/server/decoration.rs
++++ b/src/server/decoration.rs
+@@ -19,6 +19,10 @@
+ use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1;
+ use wayland_protocols::xdg::shell::client::xdg_toplevel::XdgToplevel;
+ use xcb::x;
++use crate::theme::colors;
++fn rgb([r, g, b]: [u8; 3]) -> Color {
++    Color::from_rgba8(r, g, b, 255)
++}
+
+ #[derive(Debug)]
+ pub struct DecorationsData {
+@@ -38,6 +42,7 @@
+     pool: Entity,
+     viewport: WpViewport,
+     scale: f32,
++    logical_width: i32,
+     pixmap: Pixmap,
+     x_data: DecorationsBox,
+     title: Option<String>,
+@@ -100,6 +105,7 @@
+                 x_data: DecorationsBox::default(),
+                 pixmap: Pixmap::new(1, 1).unwrap(),
+                 scale: 1.0,
++                logical_width: 0,
+                 title: title.map(str::to_string),
+                 title_rect: Rect::from_ltrb(0.0, 0.0, 0.0, 0.0).unwrap(),
+                 should_draw: true,
+@@ -143,6 +149,16 @@
+         width > 0 && self.should_draw
+     }
+
++    pub(super) fn repaint_theme(&mut self, world: &World) {
++        if self.will_draw_decorations(self.logical_width) {
++            // Static X11 clients may never commit a new parent frame. Only
++            // uncouple the decoration during this same-size repaint.
++            self.subsurface.set_desync();
++            self.draw_decorations(world, self.logical_width, self.scale);
++            self.subsurface.set_sync();
++        }
++    }
++
+     pub fn draw_decorations(&mut self, world: &World, width: i32, parent_scale_factor: f32) {
+         if !self.will_draw_decorations(width) {
+             if self.remove_buffer {
+@@ -153,6 +169,7 @@
+             return;
+         }
+
++        self.logical_width = width;
+         self.scale = parent_scale_factor;
+         let mut drawn_width = (width as f32 * self.scale).ceil() as i32;
+         let drawn_height = (Self::TITLEBAR_HEIGHT as f32 * self.scale).ceil() as i32;
+@@ -173,7 +190,7 @@
+
+         // Draw the bar and its components
+         let mut bar = Pixmap::new(drawn_width as u32, drawn_height as u32).unwrap();
+-        bar.fill(Color::WHITE);
++        bar.fill(rgb(colors().0));
+
+         if let Some(title) = title {
+             bar.draw_pixmap(
+@@ -254,9 +271,9 @@
+
+         let last_title_rect = std::mem::replace(&mut self.title_rect, new_title_rect);
+
+-        // Clear last title with white
++        // Clear the old title using the current surface color
+         let mut paint = Paint::default();
+-        paint.set_color(Color::WHITE);
++        paint.set_color(rgb(colors().0));
+         self.pixmap
+             .fill_rect(last_title_rect, &paint, Transform::identity(), None);
+
+@@ -352,7 +369,7 @@
+     if hovered {
+         x.fill(Color::from_rgba(1.0, 0.0, 0.0, 0.8).unwrap());
+     } else {
+-        x.fill(Color::WHITE);
++        x.fill(rgb(colors().0));
+     }
+     let size = x.width() as f32;
+     let margin = 8.4 * scale;
+@@ -363,9 +380,11 @@
+     line.move_to(size - margin, margin);
+     line.line_to(margin, size - margin);
+     let line = line.finish().unwrap();
++    let mut paint = Paint::default();
++    paint.set_color(rgb(colors().1));
+     x.stroke_path(
+         &line,
+-        &Default::default(),
++        &paint,
+         &Stroke {
+             width: scale + 0.5,
+             ..Default::default()
+@@ -391,6 +410,7 @@
+
+     let mut pixmap = Pixmap::new(width, height).unwrap();
+     let data = pixmap.pixels_mut();
++    let [r,g,b] = colors().1;
+
+     for glyph in glyphs {
+         if let Some(og) = font.outline_glyph(glyph) {
+@@ -400,7 +420,7 @@
+                     ((bounds.min.x as u32 + x) + (bounds.min.y as u32 + y) * width) as usize;
+
+                 data[pixel_idx] =
+-                    ColorU8::from_rgba(0, 0, 0, (coverage * 255.0) as u8).premultiply();
++                    ColorU8::from_rgba(r, g, b, (coverage * 255.0) as u8).premultiply();
+             });
+         }
+     }
+--- a/src/server/tests.rs
++++ b/src/server/tests.rs
+@@ -951,8 +951,8 @@
+                 assert_eq!(win_data.attrs.dims, dims);
+
+                 let viewport = data.viewport.as_ref().expect("Missing viewport");
+-                assert_eq!(viewport.width, dims.width as _);
+-                assert_eq!(viewport.height, dims.height as _);
++                assert_eq!(viewport.width, dims.width as i32);
++                assert_eq!(viewport.height, dims.height as i32);
+             }
+             ref e => {
+                 panic!("tried to assert dimensions of something not a toplevel or popup: {e:?}",);

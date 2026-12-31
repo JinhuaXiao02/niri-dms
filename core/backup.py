@@ -45,6 +45,7 @@ UPDATE_EXTRAS = (
     ".local/bin/niri-select-gpu",
     ".config/systemd/user/niri.service.d/30-render-device.conf",
 )
+XWAYLAND = (".local/lib/niriflow/xwayland", ".config/niri/niriflow-xwayland.kdl")
 UPDATE_TARGETS = TARGETS + UPDATE_EXTRAS
 
 
@@ -132,6 +133,8 @@ def backup_targets(backup):
     for base in (PRE_CHOICE_TARGETS, PRE_STYLE_TARGETS, LEGACY_TARGETS,
                  PRE_KITTY_TARGETS, PRE_SPLIT_TARGETS):
         families.extend((base, base + UPDATE_EXTRAS))
+    families.extend(group + XWAYLAND for group in selected if plugin_sources.CHECKOUT in group)
+    families.append(XWAYLAND + (terminals.NIRI,))
     for group in families:
         legacy = tuple(legacy_path(path) for path in group)
         options = [group, legacy]
