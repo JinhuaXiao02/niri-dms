@@ -219,6 +219,20 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(public["iconSize"], 52)
         self.assertEqual(install.read(path), data)
 
+    def test_control_center_and_notification_privacy(self):
+        widgets = install.read(self.home / sync.DMS)["controlCenterWidgets"]
+        row = sorted((w["col"], w["w"], w["id"]) for w in widgets
+                     if w["enabled"] and w["row"] == 7)
+        self.assertEqual(row, [(0, 3.5, "plugin_remoteDesktop"), (3.5, 3.5, "screenshot")])
+        rules = self.home / ".config/niri/dms/layout.kdl"
+        self.assertIn('match namespace="^dms:notification-popup$"', rules.read_text())
+        self.assertIn('block-out-from "screencast" kind="hide"', rules.read_text())
+        niri = self.temp / "bin/niri"
+        niri.write_text(niri.read_text().replace("26.12", "26.04"))
+        self.cmd("./install.sh", "--config-only")
+        self.assertIn('block-out-from "screencast"', rules.read_text())
+        self.assertNotIn('kind="hide"', rules.read_text())
+
     def test_lock_screen_layout(self):
         prefs = install.read(self.home / sync.DMS)
         positions = install.read(self.home / install.SESSION)["desktopWidgetInstancePositions"]

@@ -69,9 +69,14 @@ def prepare(stage, default):
         if p.resolve(strict=True).parent != p.parent or p.read_bytes()[:4] != b"Xcur":
             raise ValueError(f"光标文件或链接损坏，请使用 git clone 获取仓库: {p.name}")
     result = subprocess.check_output(["dms", "version"], text=True, stderr=subprocess.STDOUT)
+    niri = subprocess.check_output(["niri", "--version"], text=True)
+    # Older Niri versions support redaction, but not kind="hide" (since 26.12).
+    if tuple(map(int, compatibility.number(niri).split(".")[:2])) < (26, 12):
+        rules = stage / ".config/niri/dms/layout.kdl"
+        rules.write_text(rules.read_text().replace('block-out-from "screencast" kind="hide"',
+                                                    'block-out-from "screencast"'))
     subprocess.run(["niri", "validate", "-c", str(config)], check=True)
-    compatibility.assess([subprocess.check_output(["niri", "--version"], text=True), result],
-                         "stable", enforce=False)
+    compatibility.assess([niri, result], "stable", enforce=False)
     print("配置检查通过。", result.strip())
     return retire
 
