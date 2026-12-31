@@ -23,13 +23,15 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 ### NiriFlow 搜索
 
-按 **Ctrl + 空格** 打开独立搜索，直接输入关键词即可混搜应用、文件、窗口和 DMS 设置。按 **Super + D** 或 **Super + 空格** 仍打开 DMS，原有 `nf` 前缀可用。Ubuntu 宿主机或输入法也可能占用 Ctrl + 空格，遇到冲突可先用 `niriflow search open` 打开，再调整 `~/.config/niri/dms/binds.kdl`。
+按 **Ctrl + 空格** 打开独立搜索，直接输入关键词即可混搜应用、文件、窗口和 DMS 设置。按 **Super + D** 或 **Super + 空格** 仍打开 DMS，原有 `nf` 前缀可用。Ubuntu 宿主机或输入法也可能占用 Ctrl + 空格，遇到冲突可先用 `niriflow search open` 打开，再点击搜索框齿轮录入新的快捷键。
 
 完整安装会部署插件和独立窗口，安装 PyGObject、GTK 4、gtk4-layer-shell、ICU、Poppler、antiword 等依赖。已有桌面运行 `./install.sh --search-only`，会备份并替换项目自带的 Ctrl + 空格绑定，保留自定义绑定。仅配置安装跳过依赖。项目默认不扫描任何目录。
 
 点击搜索框齿轮或进入 **DMS 设置 → 插件 → NiriFlow 搜索** 添加目录。可选「仅名称」「名称和正文」「排除」。默认包含隐藏文件和隐藏目录名称，可关闭。隐藏项始终不提取正文。配置 `~/.config/niriflow/search.json` 和明文索引 `~/.cache/niriflow/search/` 仅保存在本机，请避开敏感目录。
 
-选中文件后，Ctrl + Enter 打开所在目录，Alt + Enter 查看属性，Ctrl + C 复制文件引用，Ctrl + Shift + C 复制路径。命令需再次按 Enter 确认后台执行，也可按 Ctrl + Enter 在终端运行。可在设置关闭命令功能。
+按 Ctrl + 空格输入 `100人民币转美元` 或 `美元兑人民币` 可查看带日期的[欧洲央行参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)，回车复制结果。首次查询需要联网，金额在本机换算，可在搜索设置关闭汇率查询。也可运行 `niriflow search open 100人民币转美元`。
+
+选中目录按 Tab 补全路径。选中文件后，Ctrl + Enter 打开所在目录，Alt + Enter 查看属性，Ctrl + C 复制文件引用，Ctrl + Shift + C 复制路径。命令需再次按 Enter 确认后台执行，也可按 Ctrl + Enter 在终端运行。可在设置关闭命令功能。
 
 下表为 DMS 限定搜索示例。独立窗口中省略 `nf `，其余前缀也可按需省略。
 

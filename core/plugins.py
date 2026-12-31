@@ -69,7 +69,7 @@ def verify(root):
             if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
                 raise ValueError(f"{name} 缺少入口 {key}")
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
-    for name in ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py"):
+    for name in ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py"):
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit
 

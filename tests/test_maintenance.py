@@ -59,7 +59,7 @@ class Lifecycle(unittest.TestCase):
             install.write(folder / "plugin.json", {"id": name, "requires_dms": ">=2.1.0",
                                                    "component": "./X.qml", "settings": "./X.qml"})
             (folder / "X.qml").write_text("import QtQuick\nItem {}\n")
-        for filename in ("search.py", "quick.py", "documents.py", "palette.py", "launcher.py"):
+        for filename in ("search.py", "quick.py", "documents.py", "palette.py", "launcher.py", "rates.py", "binding.py"):
             (repo / "flowSearch" / filename).write_text("# mock\n")
         (repo / "remoteDesktop/rdp.py").write_text("# mock\n")
         self.cmd("git", "-C", str(repo), "add", ".")
