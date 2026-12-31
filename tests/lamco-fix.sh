@@ -37,7 +37,7 @@ lamco_tool() {
 set -eu
 bin=$XDG_CACHE_HOME/dms-lamco.test/target/release/lamco-rdp-server
 mkdir -p "$(dirname "$bin")"
-printf '%s\n' '#!/bin/bash' '# Desktop disconnect: Deactivate All queued' '# DMS capture: fresh frame sent' 'echo lamco-rdp-server 1.4.6' >"$bin"
+printf '%s\n' '#!/bin/bash' '# Desktop disconnect: Deactivate All queued' '# DMS capture: fresh frame sent' '# DMS capture: released idle stream' 'echo lamco-rdp-server 1.4.6' >"$bin"
 SH
             ;;
         use-lamco-disconnect.sh)
@@ -96,6 +96,13 @@ cmp "$sandbox/previous" "${XDG_STATE_HOME:-$HOME/.local/state}"/niri-dms/lamco-c
 grep -q 'DMS capture' "$target/lamco-rdp-server"
 install_lamco_fix
 test "$(cat "$sandbox/events")" = $'deps\ndeps'
+# An earlier hotplug build keeps a cast open even after the client leaves.
+: > "$sandbox/events"
+sed -i '/released idle stream/d' "$target/lamco-rdp-server"
+install_lamco_fix
+grep -q 'released idle stream' "$target/lamco-rdp-server"
+install_lamco_fix
+test "$(cat "$sandbox/events")" = deps
 : > "$sandbox/events"
 effective=no
 mv "$conf" "$target/disabled.conf"

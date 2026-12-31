@@ -84,6 +84,7 @@ lamco_replace_binary() (
     install -m700 "$1" "$tmp"
     grep -aFq 'Desktop disconnect: Deactivate All queued' "$tmp"
     grep -aFq 'DMS capture: fresh frame sent' "$tmp"
+    grep -aFq 'DMS capture: released idle stream' "$tmp"
     [[ $("$tmp" --version | head -1) == 'lamco-rdp-server 1.4.6' ]]
     mkdir -p "$state"
     backup=$(mktemp -d "$state/lamco-capture.XXXXXXXX")
@@ -96,17 +97,17 @@ lamco_build_fix() (
     set -euo pipefail
     umask 077
     local project=$PWD work archive=lamco-rdp-server-1.4.6.tar.xz
-    echo '构建 Lamco 主动断开与采集恢复修正版，需要下载源码并占用数 GB 临时空间。'
+    echo '构建 Lamco 主动断开、采集恢复和空闲释放修正版，需要下载源码并占用数 GB 临时空间。'
     lamco_build_deps
     mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
     work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
     trap 'if (( $? != 0 )); then echo "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" >&2; fi
           rm -rf -- "$work"' EXIT
     cd "$work"
-    lamco_tool build-lamco-disconnect.sh 576f69da8764c46aaa03957e154bf6fc70d985d4931a9708848681b0f55dfcb0
-    lamco_tool lamco-capture.py 88a56af4a708839193f040693cd0c15ceaa9f9788aa2002662f2e5c6488c0202
-    lamco_tool capture_gate.rs cfaedb0466faca0bcd051123fc4b598f19a6c444d429726a657f2bca8487b831
-    lamco_tool use-lamco-disconnect.sh 8dc94a337ab18bb090f7400bf8672c175afcbca8a320ad8b8fbb88cc8acc085b
+    lamco_tool build-lamco-disconnect.sh cf5c6fdc89ef01b8105bb311903645115dbc66674abab6b348a301b324926ff1
+    lamco_tool lamco-capture.py 9f3e0e4d8f0aad50f7971039307224f54bc11a359b2f19576c2474ccbf559e91
+    lamco_tool capture_gate.rs 3bbddf5a3fd4cdedef47a683cb8c5c19bd8a6ee3336f51df1d7066f3d309e40a
+    lamco_tool use-lamco-disconnect.sh f56cdf974c232df964197e3000a5518eb08bdd18151e85d5f6be5e03770cd49d
     download_verified "$lamco_release/$archive" "$archive" cfd616713a2577c44e530fee3fb76ba4663bb4585e55021efd7aebc5795c6d6c
     lamco_rust
     XDG_CACHE_HOME="$work" CARGO_TARGET_DIR=target bash build-lamco-disconnect.sh "$work/$archive"
@@ -118,8 +119,10 @@ lamco_build_fix() (
 )
 
 lamco_ensure_capture() {
-    if grep -aFq 'DMS capture: fresh frame sent' "$HOME/.local/lib/dms-lamco-1.4.6/lamco-rdp-server"; then
-        echo '已确认 Lamco 主动断开和采集恢复修正，跳过构建。'
+    local binary=$HOME/.local/lib/dms-lamco-1.4.6/lamco-rdp-server
+    if grep -aFq 'DMS capture: fresh frame sent' "$binary" &&
+       grep -aFq 'DMS capture: released idle stream' "$binary"; then
+        echo '已确认 Lamco 主动断开、采集恢复和空闲释放修正，跳过构建。'
     else
         lamco_build_fix upgrade
     fi
@@ -172,5 +175,6 @@ install_lamco_fix() (
     lamco_build_fix install
     lamco_verify_fix || { echo '未确认 Lamco 修正版配置生效。' >&2; exit 1; }
     grep -aFq 'DMS capture: fresh frame sent' "$base/lamco-rdp-server"
-    echo 'Lamco 主动断开和采集恢复修正版已配置。'
+    grep -aFq 'DMS capture: released idle stream' "$base/lamco-rdp-server"
+    echo 'Lamco 主动断开、采集恢复和空闲释放修正版已配置。'
 )

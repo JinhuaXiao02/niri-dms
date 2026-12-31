@@ -4,12 +4,12 @@
     "displayOutput": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "displayOutput",
-      "commit": "48347ebefd3f416e9ea4773a598ccf8077192ee1"
+      "commit": "8b784689f80abcf8847a72c2d81922e50ec780a8"
     },
     "remoteDesktop": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "remoteDesktop",
-      "commit": "48347ebefd3f416e9ea4773a598ccf8077192ee1"
+      "commit": "8b784689f80abcf8847a72c2d81922e50ec780a8"
     }
   }
 }
