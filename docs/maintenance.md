@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 单独部署插件 | `./install.sh --plugins-only` | 备份并部署主项目指定的三个插件版本 |
 | 预览升级 | `./update.sh --dry-run` | 只显示本机将使用的包管理器命令 |
-| 检查本机 | `./update.sh --check` | 检查正在使用的配置、版本和两套插件 |
+| 检查本机 | `./update.sh --check` | 检查正在使用的配置、版本和锁定的插件 |
 | 备份配置 | `./update.sh --backup-only` | 即使当前配置无法解析也能单独备份 |
 | 升级桌面 | `./update.sh` | 预检、备份、更新软件包、复检 |
 | 预览同步 | `./sync.sh` | 在本机显示可公开的变更，不提交、不联网 |
@@ -23,7 +23,7 @@
 - **CachyOS / Arch** 使用 `pacman -Syu` 做完整系统升级，可能更新内核、驱动和其他软件。请核对 pacman 的事务清单。这条命令不重建 AUR 软件。
 - **Fedora Workstation** 使用 `dnf upgrade --refresh niri dms`。**Ubuntu / Debian** 刷新 APT 索引后仅升级已安装的 niri、dms 及必要依赖，不允许移除软件包。以上操作沿用现有软件源。
 - 更新不会重装插件、拉取 Git 配置、自动重启桌面或操作 Lamco 的启停开关。直接安装的 Lamco DEB/RPM 没有专用更新源。升级后重新登录，并检查显示器切换和远程桌面面板。若 DMS 在首次启动时迁移了设置，再运行一次 `./update.sh --check`。
-- 本机检查使用 `niri validate`，解析 DMS 配置、插件清单和入口，检查最低版本与 RDP 辅助程序语法。安装 Qt 6 的 `qmlformat` 后还会检查 QML 语法。使用 `--check --require-qml` 要求该检查必须执行。`./install.sh --check` 则在临时目录检查即将部署的仓库配置。
+- 本机检查使用 `niri validate`，解析 DMS 配置、插件清单和入口，检查最低版本以及远程桌面和搜索辅助程序的语法。安装 Qt 6 的 `qmlformat` 后还会检查 QML 语法。使用 `--check --require-qml` 要求该检查必须执行。`./install.sh --check` 则在临时目录检查即将部署的仓库配置。
 
 ### 公开同步边界
 

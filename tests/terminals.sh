@@ -13,7 +13,7 @@ pacman() { :; }
 dnf() {
     case "$*" in
         'copr --help') return 0 ;;
-        '-q repoquery '*) printf '%s\n' "${common[@]}" "${companions[@]}" ;;
+        '-q repoquery '*) printf '%s\n' "${@:5}" ;;
         *) exit 1 ;;
     esac
 }

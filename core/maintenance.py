@@ -1,7 +1,6 @@
 """Update installed packages in place, check the live desktop or recover a snapshot."""
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -10,13 +9,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import backup as install
 from core.installer import check_home
-from core import compatibility, release
-
-PLUGINS = install.plugin_sources.IDS
+from core import compatibility, plugins, release
 
 
 def package_commands(distro, atomic=False):
-    if distro in ("arch", "cachyos", "endeavouros"):
+    if distro in compatibility.ARCH:
         # Arch does not support partial upgrades.
         return [["pacman", "-Syu"]]
     if distro == "fedora" and not atomic:
@@ -41,12 +38,12 @@ def check_desktop(home, required=False):
     subprocess.run(["niri", "validate", "-c", str(home / ".config/niri/config.kdl")], check=True)
     version = tuple(map(int, compatibility.validate_dms(current[1]).split(".")))
     dms = home / ".config/dms"
-    for name in ("settings.json", "plugin_settings.json", "plugins.lock.json"):
+    for name in ("settings.json", "plugin_settings.json"):
         path = dms / name
         if path.exists() or required or name == "settings.json":
             if not isinstance(install.read(path), dict):
                 raise ValueError(f"{path} 应是 JSON 对象")
-    print("插件来源与锁定版本一致", install.plugin_sources.verify(home)[:12])
+    print("插件来源与锁定版本一致", plugins.verify(home, version)[:12])
     formatter = shutil.which("qmlformat")
     if not formatter:
         formatter = next((s for s in ("/usr/lib/qt6/bin/qmlformat", "/usr/lib64/qt6/bin/qmlformat")
@@ -55,25 +52,10 @@ def check_desktop(home, required=False):
         if required:
             raise ValueError("缺少 Qt 6 qmlformat")
         print("未安装 Qt 6 qmlformat，跳过 QML 语法检查。")
-    for plugin in PLUGINS:
-        directory = dms / "plugins" / plugin
-        meta = install.read(directory / "plugin.json")
-        if meta["id"] != plugin:
-            raise ValueError(f"{plugin} 插件标识不匹配")
-        constraint = re.fullmatch(r">=\s*(\d+)\.(\d+)\.(\d+)", meta["requires_dms"])
-        if not constraint or version < tuple(map(int, constraint.groups())):
-            raise ValueError(f"{plugin} 要求 DMS {meta['requires_dms']}")
-        for key in ("component", "settings", "startupCheck"):
-            if key == "startupCheck" and key not in meta:
-                continue
-            entry = (directory / meta[key]).resolve()
-            if not entry.is_relative_to(directory.resolve()) or not entry.is_file():
-                raise ValueError(f"{plugin} 缺少有效入口 {key}")
-        if formatter:
-            for path in sorted(directory.rglob("*.qml")):
+    else:
+        for plugin in plugins.IDS:
+            for path in sorted((home / plugins.DIRECTORY / plugin).rglob("*.qml")):
                 subprocess.run([formatter, str(path)], check=True, stdout=subprocess.DEVNULL)
-    helper = dms / "plugins/remoteDesktop/rdp.py"
-    compile(helper.read_bytes(), str(helper), "exec")
     print("niri 配置与 DMS 插件静态检查通过。")
     return current
 

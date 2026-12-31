@@ -22,7 +22,7 @@ dnf() {
     for name in duxlabs:dux-repo duxlabs:dms yalter:niri; do
         [[ $(stat -c %a "$sandbox/$name.conf") == 644 ]] || return 1
     done
-    printf '%s\n' "${common[@]}" "${companions[@]}"
+    printf '%s\n' "${@:5}"
 }
 
 ID=fedora install_fedora

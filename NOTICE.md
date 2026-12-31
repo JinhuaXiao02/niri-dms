@@ -6,7 +6,7 @@ Copyright © 2026 NiriFlow contributors. 本仓库中有权独立授权的原创
 
 | 组件 | NiriFlow 使用的内容与来源 |
 | --- | --- |
-| [Niri](https://github.com/niri-wm/niri) | [主配置](.config/niri/config.kdl) 基于上游默认示例及本机配置调整，保留上游配置注释。改动包括 DMS 启动、快捷键、窗口与模糊规则。参见[上游许可](https://github.com/niri-wm/niri/blob/main/LICENSE)。 |
+| [Niri](https://github.com/niri-wm/niri) | [主配置](.config/niri/config.kdl) 基于上游默认示例及本机配置调整。精简了示例和注释，改动包括 DMS 启动、快捷键、窗口与模糊规则。参见[上游许可](https://github.com/niri-wm/niri/blob/main/LICENSE)。 |
 | [Dux Modular Shell](https://github.com/duxlabs-dev/dux-shell) | DMS 的设置格式、生成的 KDL 片段、主题和插件接口来自上游。附 [MIT 许可及版权](docs/DMS-LICENSE.txt)。默认布局及集成调整由本项目维护。 |
 | [Bibata Modern Ice 2.0.6](https://github.com/ful1e5/Bibata_Cursor/releases/tag/v2.0.6) | 光标文件保留[原 GPL-3.0 许可](assets/Bibata-Modern-Ice/LICENSE)。参见该版本的[源文件与构建说明](https://github.com/ful1e5/Bibata_Cursor/tree/v2.0.6)和[对应源码归档](https://github.com/ful1e5/Bibata_Cursor/archive/refs/tags/v2.0.6.tar.gz)。 |
 | [xwayland-satellite 0.8.3](https://github.com/Supreeeme/xwayland-satellite/tree/b83eab900644e4c7c77982ce3d44cb490f0c5e1d) | [X11 标题栏模块](modules/xwayland/README.md) 修改上游事件循环与窗口装饰。上游补丁及主题模块采用 [MPL-2.0](modules/xwayland/LICENSE)。 |

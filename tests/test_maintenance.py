@@ -1,6 +1,5 @@
 """Temporary homes, fake package manager and a local bare Git remote only."""
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -87,6 +86,21 @@ class Lifecycle(unittest.TestCase):
             self.assertIn("--only-upgrade", maintenance.package_commands(distro)[1])
         with self.assertRaises(ValueError):
             maintenance.package_commands("fedora", atomic=True)
+
+    def test_niri_fragments_and_old_template(self):
+        config = self.home / sync.NIRI
+        template = config.read_text()
+        fragments = {p.stem for p in (config.parent / "dms").glob("*.kdl")}
+        self.assertEqual(fragments, {*sync.FRAGMENTS, "outputs"})
+        for fragment in fragments:
+            self.assertEqual(template.count(f'"dms/{fragment}.kdl"'), 1)
+        legacy = ('// This config is in the KDL format\n'
+                  '// https://example.org/default-example\n'
+                  '/-output "example" {\n    scale 2\n}\n' + template)
+        self.assertTrue(sync.matches_old_template(legacy, template))
+        self.assertFalse(sync.matches_old_template(legacy.replace("gaps 16", "gaps 8"), template))
+        config.write_text(legacy)
+        self.assertNotIn(sync.NIRI, sync.changes(self.home, self.repo))
 
     def test_dms_screenshot_shortcuts(self):
         folder = self.home / ".config/niri"
@@ -320,6 +334,20 @@ class Lifecycle(unittest.TestCase):
             old = tuple(p for p in layout if p not in plugins.SEARCH_TARGETS)
             install.write(folder / "manifest.json", dict.fromkeys(old,False))
             self.assertEqual(install.backup_targets(folder),old)
+
+    def test_plugin_checks_cover_all_entry_points(self):
+        folder = self.home / plugins.DIRECTORY / "flowSearch"
+        path = folder / "plugin.json"
+        manifest = install.read(path)
+        manifest["components"] = {"launcher": "X.qml", "widget": "../displayOutput/X.qml"}
+        install.write(path, manifest)
+        with self.assertRaisesRegex(ValueError, "components.widget"):
+            plugins.verify(self.home)
+        self.assertIn("components.widget", self.cmd("./update.sh", "--check", ok=False))
+        manifest["components"]["widget"] = "X.qml"
+        manifest["requires_dms"] = ">=9.0.0"
+        install.write(path, manifest)
+        self.assertIn("要求 DMS", self.cmd("./update.sh", "--check", ok=False))
 
     def test_plugins_only_and_recovery(self):
         self.assertEqual(plugins.verify(self.home), self.revision)

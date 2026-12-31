@@ -16,7 +16,7 @@ NIRI = ".config/niri/config.kdl"
 DMS = ".config/dms/settings.json"
 PALETTE = ".local/state/dms/dms-colors.json"
 PLUGINS = ".config/dms/plugin_settings.json"
-FRAGMENTS = ("alttab", "animations", "binds", "colors", "cursor", "input", "layout", "windowrules", "wpblur")
+FRAGMENTS = ("alttab", "animations", "binds", "colors", "cursor", "input", "layout", "windowrules")
 # New DMS fields are private by default. Only these sections travel between machines.
 PREFERENCES = """
 currentThemeName currentThemeCategory matugenSpec matugenSurfaceTint iconThemeDark iconFolderRecolor
@@ -70,6 +70,28 @@ def portable_niri(text):
                   'spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"', text)
     return text.replace('spawn-at-startup "dms" "run"',
                         'spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"')
+
+
+def matches_old_template(live, template):
+    """Compare old example-heavy installs without exporting their sample blocks."""
+    if not live.startswith("// This config is in the KDL format"):
+        return False
+
+    def directives(text):
+        text = re.sub(r"(?ms)^/-(?:output|window-rule) [^\n]*?\{.*?^\}", "", text)
+        lines = [s.strip() for s in text.splitlines() if s.strip() and not s.strip().startswith("//")]
+        # The standalone XWayland installer appended the include at the end.
+        include = 'include optional=true "niriflow-xwayland.kdl"'
+        if lines and lines[-1] == include:
+            lines.insert(0, lines.pop())
+        return "\n".join(lines).replace(" {\n}", " {}")
+
+    old = directives(live)
+    # Early installations had one identical opacity/blur rule per terminal.
+    shared = 'opacity 1.0\nbackground-effect { blur true; }'
+    ghostty = r'match app-id=r#"^com\.mitchellh\.ghostty$"#'
+    old = old.replace(f'{shared}\n}}\nwindow-rule {{\n{ghostty}', ghostty)
+    return old == directives(template)
 
 
 def portable_docks(docks, defaults):
@@ -155,7 +177,9 @@ def changes(home, repo):
             new = portable_niri(new)
             previous = portable_niri(old)
             clipboard = 'spawn-sh-at-startup "wl-paste --watch cliphist store"'
-            if new == previous or new == previous.replace(clipboard, ""):
+            if clipboard not in new:
+                previous = previous.replace(clipboard, "")
+            if new == previous or matches_old_template(new, previous):
                 continue
         if old != new:
             protect(name, old, new)

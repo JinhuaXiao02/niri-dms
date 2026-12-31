@@ -16,16 +16,21 @@ search_deps() {
     esac
 }
 
+install_selected() {
+    case "$ID" in
+        arch|cachyos|endeavouros) sudo pacman -S --needed "$@" ;;
+        fedora) system_dnf install "$@" ;;
+        ubuntu|debian) sudo apt-get --no-remove install "$@" ;;
+        *) echo "不支持的系统 $ID" >&2; return 1 ;;
+    esac
+}
+
 install_search_packages() {
     search_deps
     if command -v uconv >/dev/null && command -v pdftotext >/dev/null &&
        command -v antiword >/dev/null && command -v wl-copy >/dev/null &&
        python3 -IB -c 'import gi; gi.require_version("Gtk4LayerShell","1.0"); gi.require_version("Gtk","4.0"); from gi.repository import Gtk4LayerShell, Gtk' 2>/dev/null; then return; fi
-    case "$ID" in
-        arch|cachyos|endeavouros) sudo pacman -S --needed "${search_packages[@]}" wl-clipboard ;;
-        fedora) system_dnf install "${search_packages[@]}" wl-clipboard ;;
-        ubuntu|debian) sudo apt-get --no-remove install "${search_packages[@]}" wl-clipboard ;;
-    esac
+    install_selected "${search_packages[@]}" wl-clipboard
 }
 
 terminal_deps() {
@@ -39,17 +44,31 @@ terminal_deps() {
 
 install_terminal_packages() {
     terminal_deps
-    case "$ID" in
-        arch|cachyos|endeavouros) sudo pacman -S --needed "${term_deps[@]}" ;;
-        fedora) system_dnf install "${term_deps[@]}" ;;
-        ubuntu|debian) sudo apt-get --no-remove install "${term_deps[@]}" ;;
-        *) echo "不支持的系统 $ID" >&2; return 1 ;;
-    esac
+    install_selected "${term_deps[@]}"
 }
 
-common=(niri nautilus wl-clipboard cliphist wtype brightnessctl wireplumber
-        xdg-desktop-portal-gtk xdg-desktop-portal-gnome fcitx5 fcitx5-rime ddcutil)
-companions=(xwayland-satellite matugen)
+# Keep the shared desktop list separate from the optional Fedora/APT tools.
+desktop_deps() {
+    terminal_deps
+    search_deps
+    desktop_packages=(niri "$@" "${term_deps[@]}" "${search_packages[@]}"
+        wl-clipboard fcitx5 wireplumber xdg-desktop-portal-gtk xdg-desktop-portal-gnome)
+    desktop_tools=(nautilus cliphist wtype brightnessctl "${media_packages[@]}"
+        fcitx5-rime ddcutil xwayland-satellite matugen)
+}
+
+install_available() {
+    local available=$1 pkg
+    local packages=("${desktop_packages[@]}")
+    for pkg in "${desktop_tools[@]}"; do
+        if grep -Fxq "$pkg" <<<"$available"; then
+            packages+=("$pkg")
+        else
+            echo "可选包不可用，跳过 $pkg"
+        fi
+    done
+    install_selected "${packages[@]}"
+}
 
 download_verified() {
     local url=$1 path=$2 sha=$3

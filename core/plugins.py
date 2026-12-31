@@ -26,7 +26,6 @@ SEARCH_BIND = ".config/niri/dms/binds.kdl"
 OLD_BIND = 'Ctrl+space hotkey-overlay-title="Open Launcher: DMS" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }'
 
 
-
 def git(*args):
     return subprocess.check_output(
         ["git", "-c", "core.hooksPath=/dev/null", *args], text=True,
@@ -42,8 +41,34 @@ def revision(lock):
     return commit
 
 
-def verify(root):
+def verify_manifest(folder, version):
+    manifest = json.loads((folder / "plugin.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("id") != folder.name:
+        raise ValueError(f"{folder.name} 插件 ID 不匹配")
+    if version is not None:
+        requirement = manifest.get("requires_dms", "")
+        constraint = re.fullmatch(r">=\s*(\d+)\.(\d+)\.(\d+)", requirement)
+        if not constraint or version < tuple(map(int, constraint.groups())):
+            raise ValueError(f"{folder.name} 要求 DMS {requirement}")
+
+    entries = {key: manifest[key] for key in ("component", "settings")}
+    if "startupCheck" in manifest:
+        entries["startupCheck"] = manifest["startupCheck"]
+    components = manifest.get("components", {})
+    if not isinstance(components, dict):
+        raise ValueError(f"{folder.name} 的 components 应是 JSON 对象")
+    for surface, path in components.items():
+        entries[f"components.{surface}"] = path
+    for key, path in entries.items():
+        entry = (folder / path).resolve()
+        if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
+            raise ValueError(f"{folder.name} 缺少入口 {key}")
+
+
+def verify(root, version=None):
     lock = json.loads((root / LOCK).read_text(encoding="utf-8"))
+    if not isinstance(lock, dict):
+        raise ValueError(f"{root / LOCK} 应是 JSON 对象")
     if any(name not in lock["plugins"] or not lock["plugins"][name].get("path") for name in IDS):
         raise ValueError("请先运行 ./install.sh --plugins-only 迁移旧版插件")
     commit = revision(lock)
@@ -59,15 +84,7 @@ def verify(root):
         meta = dict(line.split("=", 1) for line in link.with_suffix(".meta").read_text().splitlines())
         if meta != {"repo": URL, "path": name, "repodir": REPO_ID}:
             raise ValueError(f"{name} 更新来源不匹配")
-        manifest = json.loads((folder / "plugin.json").read_text(encoding="utf-8"))
-        if manifest["id"] != name:
-            raise ValueError(f"{name} 插件 ID 不匹配")
-        for key in ("component", "settings", "startupCheck"):
-            if key == "startupCheck" and key not in manifest:
-                continue
-            entry = (folder / manifest[key]).resolve()
-            if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
-                raise ValueError(f"{name} 缺少入口 {key}")
+        verify_manifest(folder, version)
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
     for name in ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py"):
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")

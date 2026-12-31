@@ -59,8 +59,6 @@ def prepare(stage, default):
     layout = ".config/niri/dms/outputs.kdl"
     if (HOME / layout).is_file():
         (stage / layout).write_bytes((HOME / layout).read_bytes())
-    else:
-        (stage / layout).write_text("// Use niri output discovery until DMS saves a layout.\n")
     name = ".config/dms/plugin_settings.json"
     path = stage / name
     data = read(path)
@@ -98,8 +96,11 @@ def prepare(stage, default):
     for p in stage.rglob("*.json"):
         read(p)
     for p in (stage / ".icons/Bibata-Modern-Ice/cursors").iterdir():
-        if p.resolve(strict=True).parent != p.parent or p.read_bytes()[:4] != b"Xcur":
-            raise ValueError(f"光标文件或链接损坏，请使用 git clone 获取仓库: {p.name}")
+        if p.resolve(strict=True).parent != p.parent:
+            raise ValueError(f"光标链接指向主题目录之外: {p.name}")
+        with p.open("rb") as cursor:
+            if cursor.read(4) != b"Xcur":
+                raise ValueError(f"光标文件损坏，请使用 git clone 获取仓库: {p.name}")
     result = subprocess.check_output(["dms", "version"], text=True, stderr=subprocess.STDOUT)
     niri = subprocess.check_output(["niri", "--version"], text=True)
     # Older Niri versions support redaction, but not kind="hide" (since 26.12).
