@@ -5,7 +5,7 @@
 
 // DMS (Dux Modular Shell) 配置片段
 // 放在用户自定义配置之前，后面的 layout / 键位 / 窗口规则优先
-// 注意：不 include dms/binds.kdl，热键由本文件维护，避免冲突
+// 快捷键由本文件维护，DMS 生成的片段在末尾加载。
 include optional=true "dms/colors.kdl"
 include optional=true "dms/layout.kdl"
 include optional=true "dms/alttab.kdl"
@@ -292,8 +292,8 @@ layout {
 // This line starts waybar, a commonly used bar for Wayland compositors.
 //spawn-at-startup "waybar"
 
-spawn-at-startup "dms" "run"
-spawn-at-startup "/home/geshaw/.local/bin/dms-open-cheatsheet"
+spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"
+spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"
 spawn-at-startup "fcitx5" "-d"
 spawn-sh-at-startup "wl-paste --watch cliphist store"
 
@@ -715,7 +715,6 @@ window-rule {
 debug {
     honor-xdg-activation-with-invalid-serial
     emulate-zero-presentation-time
-    render-drm-device "/run/user/1000/niri-render-device"
 }
 include "dms/cursor.kdl"
 include "dms/animations.kdl"

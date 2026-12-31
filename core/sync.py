@@ -8,8 +8,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import install
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core import backup as install
+from core.installer import check_home
 
 NIRI = ".config/niri/config.kdl"
 DMS = ".config/dms/settings.json"
@@ -57,6 +58,8 @@ def load_text(root, name):
 
 
 def portable_niri(text):
+    text = text.replace('spawn-sh-at-startup "exec ~/.local/bin/niri-dms-start"',
+                        'spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"')
     # Keep the machine's terminal selection out of the shared template.
     text = text.replace('TERMINAL "ghostty"', 'TERMINAL "kitty"')
     text = text.replace('Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Ghostty" { spawn "ghostty"; }',
@@ -66,7 +69,7 @@ def portable_niri(text):
     text = re.sub(r'(?m)^spawn-at-startup "/home/[^/]+/\.local/bin/dms-open-cheatsheet"$',
                   'spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"', text)
     return text.replace('spawn-at-startup "dms" "run"',
-                        'spawn-sh-at-startup "exec ~/.local/bin/niri-dms-start"')
+                        'spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"')
 
 
 def portable_docks(docks, defaults):
@@ -194,7 +197,7 @@ def main():
     parser = argparse.ArgumentParser(prog="./sync.sh", description="默认只预览，不修改仓库或上传文件。")
     parser.add_argument("--push", action="store_true", help="预览并确认后提交到 origin/main")
     args = parser.parse_args()
-    install.check_home()
+    check_home()
     delta = changes(install.HOME, install.ROOT)
     if not delta:
         print("可同步配置没有变化。")

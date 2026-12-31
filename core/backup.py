@@ -1,0 +1,175 @@
+"""Transactional deployment and validated NiriFlow / niri-dms snapshots."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+from datetime import datetime
+
+from core import plugins as plugin_sources
+from modules.terminals import config as terminals
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME = Path.home().resolve()
+BACKUPS = HOME / ".local/state/niriflow/backups"
+LEGACY_BACKUPS = HOME / ".local/state/niri-dms-backups"
+BACKUP_ROOTS = (BACKUPS, LEGACY_BACKUPS)
+SESSION = terminals.SESSION
+DMS_UNIT = ".config/systemd/user/dms.service.d/90-niri-only.conf"
+EXTRAS = {
+    ".local/bin/niriflow-session": "modules/desktop/niriflow-session",
+    DMS_UNIT: "modules/desktop/90-niri-only.conf",
+}
+SOURCES = {**EXTRAS, ".icons/Bibata-Modern-Ice": "assets/Bibata-Modern-Ice"}
+LEGACY_TARGETS = (
+    ".local/bin/niri-dms-start", DMS_UNIT,
+    ".config/niri/config.kdl", ".config/niri/dms",
+    ".config/dms/settings.json", ".config/dms/plugin_settings.json",
+    ".config/dms/plugins.lock.json", ".config/dms/plugins/displayOutput",
+    ".config/dms/.firstlaunch", ".config/dms/.changelog-2.2",
+    ".local/bin/dms-open-cheatsheet", ".local/bin/niri-workspace-tab",
+    ".icons/Bibata-Modern-Ice", ".local/state/dms/dms-colors.json", SESSION,
+)
+PRE_KITTY_TARGETS = LEGACY_TARGETS + (".config/dms/plugins/remoteDesktop",)
+TERMINALS = terminals.LIST
+PRE_SPLIT_TARGETS = PRE_KITTY_TARGETS + (TERMINALS,)
+CONFIG_FILES = (*EXTRAS, *(name for name in PRE_KITTY_TARGETS[2:] if name not in plugin_sources.TARGETS))
+PRE_STYLE_TARGETS = CONFIG_FILES + (TERMINALS,) + plugin_sources.TARGETS
+KITTY_THEME, KITTY_CONFIG = terminals.KITTY
+PRE_CHOICE_TARGETS = PRE_STYLE_TARGETS + terminals.KITTY
+TARGETS = PRE_CHOICE_TARGETS + (terminals.SELECTION, terminals.BAR) + terminals.GHOSTTY + terminals.MAINS
+UPDATE_EXTRAS = (
+    ".config/dms/monitors.json",
+    ".local/bin/niri-select-gpu",
+    ".config/systemd/user/niri.service.d/30-render-device.conf",
+)
+UPDATE_TARGETS = TARGETS + UPDATE_EXTRAS
+
+
+def exists(p):
+    return p.is_symlink() or p.exists()
+
+
+def copy(src, dst):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_symlink():
+        dst.symlink_to(os.readlink(src))
+    elif src.is_dir():
+        shutil.copytree(src, dst, symlinks=True)
+    else:
+        shutil.copy2(src, dst)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.chmod(0o600)
+
+
+def current(name):
+    path = HOME / name
+    data = read(path) if path.is_file() else {}
+    if not isinstance(data, dict):
+        raise ValueError(f"已有文件格式异常，未覆盖 {path}")
+    return data
+
+
+def inventory(directory):
+    # Check the complete tree, including links, before replacing any live files.
+    entries = {}
+    for path in directory.rglob("*"):
+        key = str(path.relative_to(directory))
+        if key == "manifest.json":
+            continue
+        if path.is_symlink():
+            entries[key] = ["link", os.readlink(path)]
+        elif path.is_dir():
+            entries[key] = ["directory"]
+        elif path.is_file():
+            entries[key] = ["file", hashlib.sha256(path.read_bytes()).hexdigest()]
+        else:
+            raise ValueError(f"不支持的备份文件 {key}")
+    return entries
+
+
+def snapshot(targets, kind="部署前", versions=None):
+    BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=BACKUPS))
+    print(f"本次操作的备份目录: {backup}", flush=True)
+    for name in targets:
+        dst = HOME / name
+        if not dst.parent.resolve().is_relative_to(HOME) or ROOT.is_relative_to(dst.resolve()):
+            raise ValueError(f"目标目录不安全: {dst}")
+        if exists(dst):
+            copy(dst, backup / name)
+    write(backup / "info.json", {"kind": kind, "versions": versions or []})
+    manifest = {"format": 2, "targets": {name: exists(backup / name) for name in targets},
+                "entries": inventory(backup)}
+    write(backup / "manifest.json", manifest)
+    return backup
+
+
+def legacy_path(path):
+    if path == plugin_sources.CHECKOUT:
+        return plugin_sources.OLD_CHECKOUT
+    return path.replace("niriflow-session", "niri-dms-start")
+
+
+def backup_targets(backup):
+    manifest = read(backup / "manifest.json")
+    if manifest.get("format") == 2:
+        if manifest["entries"] != inventory(backup):
+            raise ValueError("备份文件有缺失或改动，已停止恢复")
+        manifest = manifest["targets"]
+    selected = [base + variant for base in (PRE_STYLE_TARGETS, terminals.ONLY)
+                for variant in terminals.variants()]
+    families = [*selected, plugin_sources.TARGETS, TARGETS, UPDATE_TARGETS]
+    for base in (PRE_CHOICE_TARGETS, PRE_STYLE_TARGETS, LEGACY_TARGETS,
+                 PRE_KITTY_TARGETS, PRE_SPLIT_TARGETS):
+        families.extend((base, base + UPDATE_EXTRAS))
+    for group in families:
+        legacy = tuple(legacy_path(path) for path in group)
+        options = [group, legacy]
+        if plugin_sources.CHECKOUT in group:
+            options.append(group + (plugin_sources.OLD_CHECKOUT,))
+        for targets in options:
+            if set(manifest) == set(targets) and all(
+                    exists(backup / name) is manifest[name] for name in targets):
+                return targets
+    raise ValueError("备份清单不完整")
+
+
+def deploy(stage, targets, kind="部署前"):
+    backup = snapshot(targets, kind)
+    changed = []
+    try:
+        for name in targets:
+            dst = HOME / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            # Prepare a complete replacement on the destination filesystem.
+            with tempfile.TemporaryDirectory(dir=dst.parent) as tmp:
+                new, old = Path(tmp) / "new", Path(tmp) / "old"
+                if exists(stage / name):
+                    copy(stage / name, new)
+                if exists(dst):
+                    dst.rename(old)
+                changed.append(name)
+                if exists(new):
+                    new.rename(dst)
+    except BaseException:
+        print("写入失败，正在恢复备份。", file=sys.stderr)
+        for name in reversed(changed):
+            dst = HOME / name
+            if exists(dst):
+                if dst.is_symlink() or not dst.is_dir():
+                    dst.unlink()
+                else:
+                    shutil.rmtree(dst)
+            if exists(backup / name):
+                copy(backup / name, dst)
+        raise

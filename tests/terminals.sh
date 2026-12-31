@@ -20,7 +20,7 @@ dnf() {
 apt-cache() { :; }
 for choice in kitty ghostty both; do
     select_terminals '' "$choice" ''
-    source ./packages.sh
+    source ./distros/packages.sh
     case "$choice" in
         both) want='kitty ghostty' ;;
         *) want=$choice ;;

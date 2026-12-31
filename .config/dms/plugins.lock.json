@@ -2,14 +2,14 @@
   "lockfileVersion": 1,
   "plugins": {
     "displayOutput": {
-      "repo": "https://github.com/JinhuaXiao02/dms-plugins",
+      "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "displayOutput",
-      "commit": "938733674d30da2fc38c18f99ad722649c88234a"
+      "commit": "48347ebefd3f416e9ea4773a598ccf8077192ee1"
     },
     "remoteDesktop": {
-      "repo": "https://github.com/JinhuaXiao02/dms-plugins",
+      "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "remoteDesktop",
-      "commit": "938733674d30da2fc38c18f99ad722649c88234a"
+      "commit": "48347ebefd3f416e9ea4773a598ccf8077192ee1"
     }
   }
 }

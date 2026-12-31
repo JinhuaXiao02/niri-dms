@@ -1,0 +1,85 @@
+# 安装指南
+
+## 在新设备上安装
+
+在 Linux 系统上，用普通用户登录其他桌面或 TTY，退出当前 niri 和 DMS 会话。确认已安装 Git，然后运行下面的命令。公开仓库允许匿名克隆，无需登录 GitHub。
+
+```bash
+git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./install.sh
+```
+
+已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开所选终端，Super + Shift + / 查看快捷键。
+
+| 系统 | 桌面依赖 | Lamco RDP 原生包 |
+| --- | --- | --- |
+| CachyOS、Arch Linux | pacman 安装 niri、dux-shell 和配套工具，请先保持系统及软件源同步 | 优先使用现有 pacman 仓库，否则用普通用户运行 makepkg 构建 AUR 包，无需安装 yay 或 paru |
+| Fedora Workstation | DNF 启用 duxlabs/dux-repo、duxlabs/dms 和 yalter/niri COPR，已核对 Fedora 45 的主要包 | 优先使用已配置的 DNF 软件源，否则下载与 Fedora 44 或 45 匹配的 RPM |
+| Ubuntu 26.04 起 | APT 使用 duxlabs/dux-repo 和 duxlabs/dms 两个 PPA，已核对 26.04 | APT 安装 Lamco 官方 DEB |
+| Debian 13 Trixie | APT 使用 Dux Labs 的两个 OBS 仓库，分别限定签名密钥并核对指纹 | APT 安装 Lamco 官方 DEB |
+
+默认流程会添加上表列出的软件源。其他版本、不可变系统或已有依赖的设备可自行准备软件包后用 `./install.sh --config-only`。需要 Python 3.9+、niri、DMS 2.2+ 和所选终端。可选组件缺失会影响对应功能，如剪贴板历史或外接屏亮度控制。脚本不安装显卡驱动。
+
+默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
+
+### 选择终端
+
+运行 `./install.sh` 时，先选终端再安装依赖。回车沿用上次选择。首次安装默认 Kitty，如果机器上只有 Ghostty 则优先沿用它。没有交互终端时使用同一默认值，也可直接传入参数。
+
+| 菜单 | 只安装所选终端及其配置 | 默认终端 |
+| --- | --- | --- |
+| 1 | `./install.sh --terminal-only --terminal kitty` | Kitty |
+| 2 | `./install.sh --terminal-only --terminal ghostty` | Ghostty |
+| 3 | `./install.sh --terminal-only --terminal both` | Kitty |
+| 4 | `./install.sh --terminal-only --terminal both --default-terminal ghostty` | Ghostty |
+
+上表适用于已经装好本项目的桌面。退出 Niri 和 DMS 后，在 TTY 或其他桌面运行。也可直接运行 `./install.sh --terminal-only` 打开菜单。这个模式会保留其他桌面设置，不操作 Lamco、登录管理器和防火墙。**新装整个桌面时去掉 `--terminal-only`**，例如 `./install.sh --terminal ghostty`。
+
+安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
+
+### 终端外观
+
+两款终端都使用 Adwaita Mono 12 pt、深蓝灰背景、浅蓝色光标和选区。背景为 85% 不透明，Niri 负责轻微模糊，文字保持清晰。单个窗口保留可拖动的标题栏，第二个标签打开后再显示标签栏。新开窗口生效。
+
+- **Kitty** 加载 [niri-dms.conf](../.config/kitty/niri-dms.conf)。完整安装和单独安装终端会用校验过的 0.51.1 源码，在本机编译 [Wayland 标题栏修正](../modules/terminals/titlebar.patch)，使标题栏与主体同色、同透明度，切换焦点时文字和按钮亮度保持一致。编译需要 C 编译器、Wayland 开发库和网络。兼容的构建会复用。选择 Ghostty 单装时不会执行这一步。
+- 如果系统 Kitty 较旧，安装器会在 x86_64 或 ARM64 上额外安装校验过的官方 0.51.1 到 `~/.local/opt/kitty-0.51.1`，由 `~/.local/bin/kitty` 和 `kitten` 启动。请确保 `~/.local/bin` 优先于系统目录。系统软件包保持原样。遇到较新版本或模块校验不符时使用原生标题栏。移除 `kitty.conf` 中的 `geninclude titlebar-local/titlebar.py` 可以停用修正。
+- **Ghostty** 使用发行版或已启用软件源的 `ghostty` 包。请确认软件源可用。安装器在 `~/.config/ghostty/config.ghostty` 中引入 [niri-dms.conf](../.config/ghostty/niri-dms.conf)，通过相对路径加载 [标题栏样式](../.config/ghostty/niri-dms.css)。若只有旧版 `config`，继续使用该文件。保留个人 `gtk.css`。
+- 个人选项可写在主配置的引入行之后。部署时只备份并更新所选终端的配置。`--config-only` 不安装软件或编译标题栏。恢复配置不会卸载软件、删除用户级 Kitty 程序或移除编译依赖。
+
+## VMware 虚拟机
+
+完整安装会自动检测 VMware，实体机和其他虚拟化环境会跳过。已安装桌面的客户机可运行 `./install.sh --vmware-only` 单独适配，不覆盖桌面设置。Fedora 45 x86_64、Tools 13.1.10 和 Niri 的组合支持原生剪贴板插件，首次构建需要编译依赖。其他版本使用发行版代理。
+
+[VMware 模块说明](../modules/vmware/README.md)包含检查、撤销、共享文件夹、自动分辨率和 Linux 宿主机可选剪贴板助手。部分原生 Wayland 应用复制后需要在宿主机使用该助手以免粘贴到上一次复制的内容。
+
+## 插件安装和旧版迁移
+
+[显示器切换和远程桌面](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定两个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
+
+如果旧版出现 `repository does not exist`，可在主项目目录单独迁移。请先结束 DMS 插件更新或安装操作。
+
+```bash
+git pull --ff-only
+./install.sh --plugins-only
+```
+
+此命令以普通用户运行。它会先在临时目录校验插件，再备份和替换两个插件、共享 Git 仓库、来源记录及锁文件。它保留其他插件、已有开关、显示器布局、快捷键和远程桌面服务状态。旧的同名插件目录会进入备份，手动修改过的源文件不会自动合并。新共享仓库有未提交改动时停止。安装后在 DMS 设置中重新检查更新，必要时重新加载插件。
+
+- 两个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
+- DMS 界面对未列入注册表的插件可能跳过更新检查。可分别运行 `dms plugins update --check displayOutput` 和 `dms plugins update --check remoteDesktop`，只检查版本。
+- 使用 `git pull --ff-only` 后再执行 `./install.sh --plugins-only`，可将两者统一到主项目验证过的版本。如果已经在 DMS 中更新到更高版本，这一步可能回退插件。
+- 插件迁移备份也可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。
+
+## 图形登录
+
+完整安装会在桌面配置通过验证并部署后检查 systemd 登录管理器。检测到已有的 display-manager 服务、GDM、SDDM、LightDM、greetd、Ly 等常见服务或现有 greetd 配置时，保留原有设置，包括已禁用或屏蔽的服务。无法查询 systemd 时停止该步骤。
+
+没有登录管理器时，脚本安装 [DMS Greeter](https://duxlabs.dev/docs/dms-greeter/installation) 和 greetd，启用开机图形登录，保留当前终端。Fedora、Ubuntu 和 Debian 使用 dux-greeter 包。Arch 系优先使用现有仓库，缺包时使用固定版本的 AUR dux-greeter-bin 2.2.2 构建文件。重启后选择用户名和 Niri 会话，输入系统密码。脚本不开启自动登录，不同步个人主题，也不修改家目录访问权限。
+
+`--config-only`、`--check`、配置恢复和日常升级不会配置登录管理器。桌面配置备份不包含系统级登录设置。在 Fedora 的本地 kmscon 终端仍可使用 `kmscon-launch-gui niri-session` 手动启动桌面。
+
+## 迁移行为
+
+- 模板已移除原机专属的显卡脚本、服务片段及显示器快照。安装器用当前用户的家目录启动脚本，由 niri 选择渲染设备。新设备没有既有布局时自动识别屏幕，已有的输出布局会保留。
+- 安装器会替换 niri 主配置和 dms 子目录、DMS 主设置、显示器插件、远程桌面插件、光标主题及配套启动脚本。它合并插件注册信息和会话偏好，保留目标机其他插件、壁纸和显示器设置。原壁纸图片、搜索历史、剪贴板、认证数据、笔记和另一套桌面主题均未打包。
+- DMS 优先使用系统已有的用户服务，附加 `90-niri-only.conf` 限定在有 NIRI_SOCKET 时启动。没有服务时直接运行 `dms run`。如果需要在其他桌面使用同一 DMS 服务，请先检查该限制。
+- [Display Output](https://github.com/xyzsteven/dms-displayoutput) 的修改版在 [niriflow-plugins/displayOutput](https://github.com/JinhuaXiao02/niriflow-plugins/tree/main/displayOutput) 维护，保留原作者和 MIT 许可证。[Bibata Modern Ice 2.0.6](https://github.com/ful1e5/Bibata_Cursor/tree/v2.0.6) 的文件和许可证位于 `assets/Bibata-Modern-Ice/`。

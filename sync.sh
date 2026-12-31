@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-exec python3 -IB sync_config.py "$@"
+exec python3 -IB core/sync.py "$@"

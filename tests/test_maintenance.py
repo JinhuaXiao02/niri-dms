@@ -10,10 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import install
-import maintenance
-import plugin_sources as plugins
-import sync_config as sync
+from core import backup as install, maintenance, plugins, sync
 
 
 class Lifecycle(unittest.TestCase):
@@ -25,7 +22,7 @@ class Lifecycle(unittest.TestCase):
         self.home.mkdir()
         self.repo = self.temp / "desktop"
         shutil.copytree(ROOT, self.repo, ignore=shutil.ignore_patterns(".git", "__pycache__"))
-        self.backups = self.home / ".local/state/niri-dms-backups"
+        self.backups = self.home / ".local/state/niriflow/backups"
         tools = self.temp / "bin"
         tools.mkdir()
         self.env = dict(PATH=f"{tools}:/usr/bin:/bin", HOME=str(self.home),
@@ -33,7 +30,7 @@ class Lifecycle(unittest.TestCase):
                         GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
         for name, body in {
-            "niri": 'if [ "$1" = --version ]; then echo "niri 26.04"; else test -s "$3"; fi',
+            "niri": 'if [ "$1" = --version ]; then echo "niri 26.12"; else test -s "$3"; fi',
             "dms": 'echo "dms v2.2.1"',
             "kitty": "exit 0",
             "ghostty": 'test "$1" = +validate-config',
@@ -42,6 +39,9 @@ class Lifecycle(unittest.TestCase):
             "sudo": 'if [ "$1" = dnf ]; then test "$(umask)" = 0022 || exit 1; fi; '
                     'test -f "$HOME/update-ok" || exit 32; echo "$@" >> "$HOME/transactions"',
             "qmlformat": "exit 0",
+            "apt-cache": 'if [ "$2" = niri ]; then echo "Candidate: 26.12-1"; else echo "Candidate: 2.2.1-1"; fi',
+            "dnf": 'printf "niri 26.12\\ndms 2.2.1\\n"',
+            "checkupdates": "exit 2",
         }.items():
             path = tools / name
             path.write_text("#!/bin/sh\n" + body + "\n")
@@ -274,6 +274,55 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(cfg.read_text(), "// local edit")
         self.cmd("./restore.sh", "../escape", ok=False)
 
+    def test_old_registry_migration_round_trip(self):
+        root = self.home / plugins.DIRECTORY
+        checkout = self.home / plugins.CHECKOUT
+        old = self.home / plugins.OLD_CHECKOUT
+        checkout.rename(old)
+        self.cmd("git", "-C", str(old), "remote", "set-url", "origin", plugins.OLD_URL)
+        lock = install.read(self.home / plugins.LOCK)
+        for name in plugins.IDS:
+            lock["plugins"][name]["repo"] = plugins.OLD_URL
+            link = root / name
+            link.unlink()
+            link.symlink_to(Path(".repos") / plugins.OLD_ID / name)
+            link.with_suffix(".meta").write_text(f"repo={plugins.OLD_URL}\npath={name}\nrepodir={plugins.OLD_ID}")
+        install.write(self.home / plugins.LOCK, lock)
+        (old / "unsaved").touch()
+        self.cmd("./niriflow", "migrate", ok=False)
+        self.assertTrue((old / "unsaved").exists())
+        (old / "unsaved").unlink()
+        self.cmd("./niriflow", "migrate")
+        self.assertFalse(old.exists())
+        self.assertEqual(plugins.verify(self.home), self.revision)
+        self.cmd("./restore.sh", "--latest")
+        self.assertTrue(old.is_dir())
+        self.assertFalse(checkout.exists())
+        self.assertEqual(install.read(self.home / plugins.LOCK), lock)
+        self.assertTrue((root / "remoteDesktop/rdp.py").is_file())
+
+    def test_legacy_backup_location(self):
+        old = self.home / ".local/state/niri-dms-backups"
+        self.backups.rename(old)
+        name = next(old.iterdir()).name
+        self.assertIn(name, self.cmd("./restore.sh", "--list"))
+        self.cmd("./restore.sh", name)
+        self.assertFalse((self.home / sync.NIRI).exists())
+        self.assertTrue(self.backups.exists())
+
+    def test_unverified_update_stops_before_upgrade(self):
+        (self.home / "update-ok").touch()
+        for name, body in {"dnf": 'echo "dms 3.0.0"; echo "niri 26.12"',
+                           "apt-cache": 'echo "Candidate: 3.0.0"',
+                           "checkupdates": 'echo "dux-shell 2.2.1 -> 3.0.0"'}.items():
+            (self.temp / "bin" / name).write_text("#!/bin/sh\n"+body+"\n")
+        self.assertIn("稳定通道", self.cmd("./update.sh", ok=False))
+        log = self.home / "transactions"
+        if log.exists():
+            self.assertEqual(log.read_text().strip(), "apt-get update")
+        self.cmd("./update.sh", "--channel", "experimental")
+        self.assertTrue(log.exists())
+
     def test_legacy_backup(self):
         path = self.temp / "legacy"
         path.mkdir()
@@ -351,8 +400,10 @@ class Lifecycle(unittest.TestCase):
     def test_preview_and_push(self):
         self.repo = self.temp / "copy"
         self.repo.mkdir()
-        for name in ("sync.sh", "sync_config.py", "install.py", "plugin_sources.py"):
+        for name in ("sync.sh",):
             shutil.copy2(ROOT / name, self.repo / name)
+        shutil.copytree(ROOT / "core", self.repo / "core")
+        shutil.copytree(ROOT / "compatibility", self.repo / "compatibility")
         shutil.copytree(ROOT / ".config", self.repo / ".config")
         shutil.copytree(ROOT / "modules/terminals", self.repo / "modules/terminals")
         origin = str(self.temp / "bare.git")

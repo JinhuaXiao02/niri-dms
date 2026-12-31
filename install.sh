@@ -59,9 +59,12 @@ case "${1:-}" in
         . ./modules/terminals/select.sh
         select_terminals "${1:-}" "$choice" "$preferred" ;;
 esac
+case "${1:-}" in
+    ''|--terminal-only|--lamco-only)
+        . /etc/os-release
+        . ./distros/packages.sh ;;
+esac
 if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
-    . /etc/os-release
-    . ./packages.sh
     . ./modules/terminals/kitty.sh
     if (( $# == 0 )); then
         install_packages
@@ -79,14 +82,12 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         prepare_kitty_backend "$terminal_work"
     fi
     if (( $# )); then
-        python3 -I install.py --terminal-only
+        python3 -IB core/installer.py --terminal-only
         exit 0
     fi
 fi
 if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
-    . /etc/os-release
-    . ./packages.sh
-    . ./lamco.sh
+    . ./modules/rdp/package.sh
     . ./modules/rdp/lamco-disconnect.sh
     install_lamco
     if (( $# )); then
@@ -95,10 +96,10 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     fi
     python3 -I modules/rdp/firewall.py
     ./modules/vmware/install.sh
-    python3 -I install.py
-    . ./greeter.sh
+    python3 -IB core/installer.py
+    . ./modules/greeter/install.sh
     install_greeter
     install_lamco_fix
     exit 0
 fi
-exec python3 -I install.py "$@"
+exec python3 -IB core/installer.py "$@"

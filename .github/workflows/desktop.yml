@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - name: Check packages, recovery and public sync safeguards
         run: |
-          shellcheck -x ./*.sh tests/*.sh modules/rdp/*.sh modules/terminals/*.sh
+          shellcheck -x niriflow ./*.sh distros/*.sh modules/greeter/*.sh tests/*.sh modules/rdp/*.sh modules/terminals/*.sh
           bash tests/fedora.sh
           bash tests/terminals.sh
           shellcheck -x modules/vmware/*.sh
@@ -28,6 +28,7 @@ jobs:
           bash tests/lamco-fix.sh
           python3 -B tests/test_firewall.py
           python3 -B tests/test_maintenance.py
+          python3 -B tests/test_compatibility.py
       - name: Identify upstream releases and check DMS plugin interfaces
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +37,12 @@ jobs:
           dms=$(gh api repos/duxlabs-dev/dux-shell/releases/latest --jq .tag_name)
           echo "Upstream: niri $niri / DMS $dms" >> "$GITHUB_STEP_SUMMARY"
           python3 tests/upstream.py "$dms"
+          python3 -B - "$niri" "$dms" <<'PY'
+          import sys
+          from core.compatibility import assess
+          if not assess(sys.argv[1:], "experimental"):
+              print("::warning::New upstream pair needs VM validation before promotion.")
+          PY
           echo "NIRI_TAG=$niri" >> "$GITHUB_ENV"
           echo "DMS_TAG=$dms" >> "$GITHUB_ENV"
       - name: Test current Arch packages and Qt 6 in a temporary home
@@ -51,7 +58,7 @@ jobs:
             done
             useradd -m -s /bin/bash tester
             runuser -u tester -- bash tests/smoke.sh
-            runuser -u tester -- python3 -I install.py --config-only
+            runuser -u tester -- python3 -IB core/installer.py --config-only
             runuser -u tester -- ./update.sh --check --require-qml
           '
   upstream-niri:

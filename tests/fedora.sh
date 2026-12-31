@@ -3,7 +3,7 @@
 # Simulate DNF5 writing policy files as root and reading them as a user.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-source ./packages.sh
+source ./distros/packages.sh
 umask 077
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
@@ -25,6 +25,6 @@ dnf() {
     printf '%s\n' "${common[@]}" "${companions[@]}"
 }
 
-install_fedora
+ID=fedora install_fedora
 [[ $(stat -c %a "$sandbox/packages.toml") == 644 && $(umask) == 0077 ]]
 echo 'Fedora DNF permissions PASS'

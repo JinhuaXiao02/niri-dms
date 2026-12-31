@@ -3,8 +3,8 @@
 # Run with a private PATH and no real package manager, network or systemd.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-source ./packages.sh
-source ./lamco.sh
+source ./distros/packages.sh
+source ./modules/rdp/package.sh
 umask 077
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT

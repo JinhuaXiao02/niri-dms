@@ -7,10 +7,10 @@ trap 'rm -rf -- "$sandbox"' EXIT
 log=$sandbox/log
 # Test the real file probes without depending on the host desktop.
 sed -e "s|/etc/|$sandbox/etc/|g" -e "s|/run/|$sandbox/run/|g" \
-    -e "s|/usr/|$sandbox/usr/|g" ./greeter.sh > "$sandbox/greeter.sh"
+    -e "s|/usr/|$sandbox/usr/|g" ./modules/greeter/install.sh > "$sandbox/greeter.sh"
 # shellcheck disable=SC1091
 source "$sandbox/greeter.sh"
-source ./packages.sh
+source ./distros/packages.sh
 umask 077
 ID=fedora
 mock_state=not-found

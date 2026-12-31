@@ -7,12 +7,12 @@ trap 'rm -rf -- "$sandbox"' EXIT
 export HOME="$sandbox/new user"
 unset XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME XDG_DATA_HOME NIRI_CONFIG DBUS_SESSION_BUS_ADDRESS
 mkdir "$HOME"
-install_config() { python3 -I install.py "$@"; }
+install_config() { python3 -IB core/installer.py "$@"; }
 install_config --check
 test ! -e "$HOME/.config/niri/config.kdl"
 install_config --config-only
 niri validate
-test -x "$HOME/.local/bin/niri-dms-start"
+test -x "$HOME/.local/bin/niriflow-session"
 grep -Fxq kitty.desktop "$HOME/.config/xdg-terminals.list"
 grep -q 'spawn "kitty"' "$HOME/.config/niri/config.kdl"
 grep -Fxq 'include niri-dms.conf' "$HOME/.config/kitty/kitty.conf"
@@ -28,7 +28,7 @@ for plugin in displayOutput remoteDesktop; do
     test -L "$HOME/.config/dms/plugins/$plugin"
     test -f "$HOME/.config/dms/plugins/$plugin.meta"
 done
-python3 -B -c 'from pathlib import Path; import plugin_sources; print(plugin_sources.verify(Path.home()))'
+python3 -B -c 'from pathlib import Path; from core import plugins as plugin_sources; print(plugin_sources.verify(Path.home()))'
 
 grep -q 'plugin_remoteDesktop' "$HOME/.config/dms/settings.json"
 grep -q '"remoteDesktop"' "$HOME/.config/dms/plugin_settings.json"
@@ -36,7 +36,7 @@ test -L "$HOME/.icons/Bibata-Modern-Ice/cursors/default"
 if grep -E '(/home/geshaw|render-drm-device|HDMI-A-2|eDP-1)' "$HOME"/.config/niri/dms/outputs.kdl \
    "$HOME"/.config/dms/{settings,plugin_settings}.json "$HOME"/.local/state/dms/session.json; then exit 1; fi
 if grep -E '(/home/geshaw|render-drm-device)' "$HOME"/.config/niri/config.kdl; then exit 1; fi
-backup="$HOME/.local/state/niri-dms-backups"
+backup="$HOME/.local/state/niriflow/backups"
 install_config --restore "$backup"/*
 test ! -e "$HOME/.config/niri/config.kdl"
 test ! -e "$HOME/.config/dms/plugins/remoteDesktop"

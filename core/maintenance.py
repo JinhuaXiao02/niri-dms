@@ -1,6 +1,5 @@
 """Update installed packages in place, check the live desktop or recover a snapshot."""
 import argparse
-import json
 import os
 import re
 import shutil
@@ -8,8 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import install
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core import backup as install
+from core.installer import check_home
+from core import compatibility, release
 
 PLUGINS = install.plugin_sources.IDS
 
@@ -38,9 +39,7 @@ def versions():
 def check_desktop(home, required=False):
     current = versions()
     subprocess.run(["niri", "validate", "-c", str(home / ".config/niri/config.kdl")], check=True)
-    match = re.search(r"v?(\d+)\.(\d+)\.(\d+)", current[1])
-    if not match or tuple(map(int, match.groups())) < (2, 2, 0):
-        raise ValueError("无法确认 DMS 版本满足 2.2.0 及以上要求")
+    version = tuple(map(int, compatibility.validate_dms(current[1]).split(".")))
     dms = home / ".config/dms"
     for name in ("settings.json", "plugin_settings.json", "plugins.lock.json"):
         path = dms / name
@@ -62,7 +61,7 @@ def check_desktop(home, required=False):
         if meta["id"] != plugin:
             raise ValueError(f"{plugin} 插件标识不匹配")
         constraint = re.fullmatch(r">=\s*(\d+)\.(\d+)\.(\d+)", meta["requires_dms"])
-        if not constraint or tuple(map(int, match.groups())) < tuple(map(int, constraint.groups())):
+        if not constraint or version < tuple(map(int, constraint.groups())):
             raise ValueError(f"{plugin} 要求 DMS {meta['requires_dms']}")
         for key in ("component", "settings", "startupCheck"):
             if key == "startupCheck" and key not in meta:
@@ -80,8 +79,15 @@ def check_desktop(home, required=False):
 
 
 def update(args):
+    if args.project:
+        if args.check or args.backup_only or args.candidates:
+            raise ValueError("--project 仅与 --dry-run 和 --channel 搭配")
+        release.upgrade(args.channel, args.dry_run, versions())
+        return
     if args.check:
-        check_desktop(install.HOME, args.require_qml)
+        current = check_desktop(install.HOME, args.require_qml)
+        compatibility.probe_components()
+        compatibility.assess(current, args.channel)
         return
     if args.backup_only:
         install.snapshot(install.UPDATE_TARGETS, "手动备份")
@@ -89,6 +95,10 @@ def update(args):
     distro = next(line[3:].strip().strip('"') for line in Path("/etc/os-release").read_text().splitlines()
                   if line.startswith("ID="))
     commands = package_commands(distro, Path("/run/ostree-booted").exists())
+    if args.candidates:
+        print("检查候选版本（APT 使用本地索引）")
+        compatibility.assess(compatibility.candidates(distro, versions()), args.channel)
+        return
     for cmd in commands:
         print("计划运行 sudo", *cmd, flush=True)
     if args.dry_run:
@@ -96,18 +106,22 @@ def update(args):
     before = check_desktop(install.HOME)
     backup = install.snapshot(install.UPDATE_TARGETS, "更新前", before)
     try:
+        if distro in ("ubuntu", "debian"):
+            subprocess.run(["sudo", *commands.pop(0)], check=True)
+        print("升级前检查候选组合")
+        compatibility.assess(compatibility.candidates(distro, before), args.channel)
         for cmd in commands:
             # DNF5 rewrites shared system state during upgrades (see system_dnf).
             subprocess.run(["sudo", *cmd], check=True, umask=0o022 if cmd[0] == "dnf" else -1)
-        check_desktop(install.HOME)
+        compatibility.assess(check_desktop(install.HOME), args.channel)
     except (Exception, KeyboardInterrupt):
-        print(f"更新未通过，请检查包管理器输出。配置备份 {backup}", file=sys.stderr)
+        print(f"更新未通过。未执行软件包回滚。配置备份 {backup}", file=sys.stderr)
         raise
     print("更新检查完成。请保存工作后重新登录，再检查控制中心。")
 
 
 def restore(args):
-    backups = sorted((p for p in install.BACKUPS.glob("*") if not p.is_symlink()
+    backups = sorted((p for parent in install.BACKUP_ROOTS for p in parent.glob("*") if not p.is_symlink()
                       and (p / "manifest.json").is_file()), key=lambda p: p.stat().st_mtime_ns,
                      reverse=True)
     if not backups:
@@ -122,7 +136,10 @@ def restore(args):
         return
     path = backups[0] if args.latest else Path(args.directory).expanduser()
     if not path.is_absolute() and len(path.parts) == 1:
-        path = install.BACKUPS / path
+        matches = [p for p in backups if p.name == path.name]
+        if len(matches) != 1:
+            raise ValueError("备份名不存在或重名，请提供完整路径")
+        path = matches[0]
     if path.resolve() not in [p.resolve() for p in backups]:
         raise ValueError("请选择 ./restore.sh --list 中的备份")
     print(f"将先备份当前配置，再恢复 {path}", flush=True)
@@ -134,7 +151,11 @@ def main():
     commands = parser.add_subparsers(required=True)
     upd = commands.add_parser("update", prog="./update.sh")
     upd.set_defaults(func=update)
+    upd.add_argument("--channel", choices=compatibility.CHANNELS, default="stable", help="默认 stable，experimental 允许未验证组合")
+    upd.add_argument("--project", action="store_true", help="只快进项目仓库，稳定标签或 main")
+    commands.add_parser("migrate-origin").set_defaults(func=lambda _: release.migrate_origin())
     options = upd.add_mutually_exclusive_group()
+    options.add_argument("--candidates", action="store_true", help="检查候选版本，不安装")
     options.add_argument("--check", action="store_true", help="仅检查本机配置")
     options.add_argument("--dry-run", action="store_true", help="仅显示包管理器命令")
     options.add_argument("--backup-only", action="store_true", help="只做本地备份")
@@ -146,12 +167,12 @@ def main():
     options.add_argument("--latest", action="store_true", help="恢复最近的备份")
     options.add_argument("directory", nargs="?", help="备份名称或完整目录")
     args = parser.parse_args()
-    install.check_home()
+    check_home()
     args.func(args)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
         sys.exit(f"未完成，{error}")

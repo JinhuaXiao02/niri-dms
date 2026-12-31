@@ -1,0 +1,155 @@
+"""Install the portable subset of the snapshot. Invoked by install.sh."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core import plugins as plugin_sources, compatibility
+from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, SOURCES,
+                         PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
+from modules.terminals import config as terminals
+
+
+def prepare(stage, default):
+    retire = plugin_sources.stage_plugins(ROOT, HOME, stage)
+    for name in CONFIG_FILES:
+        copy(ROOT / SOURCES.get(name, name), stage / name)
+    config = stage / ".config/niri/config.kdl"
+    text = config.read_text()
+    if not (shutil.which("cliphist") and shutil.which("wl-paste")):
+        text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')
+    if '/home/' in text or 'render-drm-device' in text:
+        raise ValueError("发现未处理的主机路径")
+    config.write_text(terminals.configure_niri(text, default))
+    # DMS may later regenerate this include. Keep the new machine's own layout.
+    layout = ".config/niri/dms/outputs.kdl"
+    if (HOME / layout).is_file():
+        (stage / layout).write_bytes((HOME / layout).read_bytes())
+    else:
+        (stage / layout).write_text("// Use niri output discovery until DMS saves a layout.\n")
+    name = ".config/dms/plugin_settings.json"
+    path = stage / name
+    data = read(path)
+    old = current(name)
+    plugin = data["displayOutput"]
+    for key in ("workspaceHome", "layoutHome"):
+        plugin.pop(key, None)
+    # Keep unrelated plugin settings and respect an explicit opt-out.
+    data["remoteDesktop"].update(old.get("remoteDesktop", {}))
+    data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
+    write(path, data)
+
+    # Don't replace personal data, wallpaper or monitor IDs on the destination.
+    data = current(SESSION)
+    source = read(stage / SESSION)
+    for key in ("desktopWidgetInstancePositions", "themeModeAutoMode", "dockPins"):
+        data[key] = source[key]
+    data["terminalOverride"] = default
+    data.setdefault("configVersion", source["configVersion"])
+    settings = stage / ".config/dms/settings.json"
+    prefs = read(settings)
+    # Nautilus is optional on Fedora and Debian-based systems.
+    if not shutil.which("nautilus"):
+        pins = data["dockPins"]["dock"]
+        data["dockPins"]["dock"] = [app for app in pins if app != "org.gnome.Nautilus"]
+        for dock in prefs.get("dockConfigs", []):
+            if "order" in dock:
+                dock["order"] = [item for item in dock["order"] if item != "pin:org.gnome.Nautilus"]
+    write(stage / SESSION, data)
+    prefs["screenshotDir"] = current(".config/dms/settings.json").get("screenshotDir", "~/Pictures/Screenshots")
+    write(settings, prefs)
+    for path in (stage / ".local/bin").iterdir():
+        path.chmod(0o755)
+    for p in stage.rglob("*.json"):
+        read(p)
+    for p in (stage / ".icons/Bibata-Modern-Ice/cursors").iterdir():
+        if p.resolve(strict=True).parent != p.parent or p.read_bytes()[:4] != b"Xcur":
+            raise ValueError(f"光标文件或链接损坏，请使用 git clone 获取仓库: {p.name}")
+    result = subprocess.check_output(["dms", "version"], text=True, stderr=subprocess.STDOUT)
+    subprocess.run(["niri", "validate", "-c", str(config)], check=True)
+    compatibility.assess([subprocess.check_output(["niri", "--version"], text=True), result],
+                         "stable", enforce=False)
+    print("配置检查通过。", result.strip())
+    return retire
+
+
+def reload_units():
+    if shutil.which("systemctl") and os.environ.get("XDG_RUNTIME_DIR"):
+        result = subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
+        if result.returncode:
+            print("用户服务将在下次登录时重新载入。")
+
+
+def check_home():
+    os.umask(0o077)
+    if os.geteuid() == 0:
+        raise ValueError("请勿使用 root 运行")
+    for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state")):
+        if os.getenv(var) and Path(os.environ[var]).resolve() != (HOME / sub).resolve():
+            raise ValueError(f"当前仅支持默认的 {var} 路径")
+
+
+def main(args):
+    check_home()
+    if args[:1] == ["--restore"] and len(args) == 2:
+        backup = Path(args[1]).expanduser().resolve()
+        if backup.parent not in [folder.resolve() for folder in BACKUP_ROOTS]:
+            raise ValueError(f"请指定 {BACKUP_ROOTS[0]} 下的备份目录")
+        deploy(backup, backup_targets(backup), "恢复前")
+        reload_units()
+        print("已恢复备份。")
+        return
+    if args == ["--plugins-only"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            retire = plugin_sources.stage_plugins(ROOT, HOME, stage)
+            deploy(stage, plugin_sources.TARGETS + retire, "插件迁移前")
+        print("两个插件已部署，保留桌面和插件设置。请在 DMS 中重新检查更新。")
+        return
+    if args not in ([], ["--config-only"], ["--check"], ["--terminal-only"]):
+        raise ValueError("请运行 ./install.sh --help")
+    apps, default = terminals.selection()
+    for cmd in ("dms", "niri", *apps):
+        if not shutil.which(cmd):
+            raise ValueError(f"缺少 {cmd}，请先安装依赖")
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp).resolve()
+        selected = terminals.prepare(ROOT, HOME, stage, apps, default)
+        if args == ["--terminal-only"]:
+            config = stage / terminals.NIRI
+            config.parent.mkdir(parents=True, exist_ok=True)
+            text = terminals.configure_niri((HOME / terminals.NIRI).read_text(), default)
+            rule = r'match app-id=r#"^com\.mitchellh\.ghostty$"#'
+            if rule not in text:
+                text += '\nwindow-rule {\n    ' + rule + '\n    opacity 1.0\n    background-effect { blur true; }\n}\n'
+            config.write_text(text)
+            (config.parent / "dms").symlink_to(HOME / ".config/niri/dms", target_is_directory=True)
+            subprocess.run(["niri", "validate", "-c", str(config)], check=True)
+            data = current(SESSION)
+            data["terminalOverride"] = default
+            (stage / SESSION).parent.mkdir(parents=True, exist_ok=True)
+            write(stage / SESSION, data)
+            deploy(stage, terminals.ONLY + selected, "切换终端前")
+            print("终端已配置，默认使用", default)
+            return
+        retire = prepare(stage, default)
+        if args != ["--check"]:
+            deploy(stage, PRE_STYLE_TARGETS + selected + retire)
+            reload_units()
+            if not args:
+                print("桌面配置部署完成。")
+            elif (shutil.which("kmscon-launch-gui") and shutil.which("niri-session")
+                    and not Path("/etc/systemd/system/display-manager.service").exists()):
+                print("安装完成。在本地 kmscon 终端运行 kmscon-launch-gui niri-session 启动桌面。")
+            else:
+                print("安装完成。请在登录界面选择 Niri。")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"未完成: {error}")

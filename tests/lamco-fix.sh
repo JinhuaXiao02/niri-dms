@@ -3,8 +3,8 @@
 # No package manager, network or user bus. Exercise the real deployment decisions.
 set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
-source ./packages.sh
-source ./lamco.sh
+source ./distros/packages.sh
+source ./modules/rdp/package.sh
 source ./modules/rdp/lamco-disconnect.sh
 umask 077
 sandbox=$(mktemp -d)

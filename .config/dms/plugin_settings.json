@@ -1,26 +1,7 @@
 {
   "displayOutput": {
     "enabled": true,
-    "autoFallback": true,
-    "workspaceHome": {
-      "home": {
-        "1": "HDMI-A-2"
-      },
-      "active": {
-        "eDP-1": "12",
-        "HDMI-A-2": "1"
-      }
-    },
-    "layoutHome": {
-      "eDP-1": {
-        "x": 0,
-        "y": 0
-      },
-      "HDMI-A-2": {
-        "x": 2560,
-        "y": 0
-      }
-    }
+    "autoFallback": true
   },
   "remoteDesktop": {
     "enabled": true

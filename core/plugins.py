@@ -6,12 +6,15 @@ from pathlib import Path
 import re
 import subprocess
 
-URL = "https://github.com/JinhuaXiao02/dms-plugins"
+URL = "https://github.com/JinhuaXiao02/niriflow-plugins"
+OLD_URL = "https://github.com/JinhuaXiao02/dms-plugins"
 IDS = ("displayOutput", "remoteDesktop")
 LOCK = ".config/dms/plugins.lock.json"
 DIRECTORY = ".config/dms/plugins"
 # DMS 2.2 Manager.getRepoName uses the first 16 hex digits of SHA-256(repo URL).
 REPO_ID = hashlib.sha256(URL.encode()).hexdigest()[:16]
+OLD_ID = hashlib.sha256(OLD_URL.encode()).hexdigest()[:16]
+OLD_CHECKOUT = f"{DIRECTORY}/.repos/{OLD_ID}"
 CHECKOUT = f"{DIRECTORY}/.repos/{REPO_ID}"
 TARGETS = (CHECKOUT, *(f"{DIRECTORY}/{name}{suffix}" for name in IDS
                         for suffix in (".meta", "")), LOCK)
@@ -76,6 +79,25 @@ def stage_plugins(root, home, stage):
     for name, pin in plugins.items():
         if name not in IDS and pin.get("repo") == URL and pin.get("commit") != commit:
             raise ValueError("同一仓库有额外插件使用不同版本，请先检查插件锁文件")
+    # Only retire a checkout that belongs entirely to our two old bindings.
+    # Include it in the transaction so restoring the backup restores the old links.
+    retire = ()
+    if any(plugins.get(key, {}).get("repo") == OLD_URL for key in IDS):
+        old = home / OLD_CHECKOUT
+        if old.is_symlink():
+            raise ValueError("旧插件仓库是符号链接，已停止迁移")
+        if old.exists():
+            if (not (old / ".git").is_dir()
+                    or git("-C", old, "config", "--get", "remote.origin.url") != OLD_URL
+                    or git("-C", old, "status", "--porcelain")
+                    or any(plugins.get(key, {}).get("commit") != git("-C", old, "rev-parse", "HEAD")
+                           for key in IDS)):
+                raise ValueError("旧插件仓库来源、版本异常或有本地修改，保留原文件")
+            other = any(k not in IDS and v.get("repo") == OLD_URL for k, v in plugins.items())
+            links = (home / DIRECTORY).iterdir()
+            if not other and not any(link.is_symlink() and link.name not in IDS
+                                     and link.resolve().is_relative_to(old.resolve()) for link in links):
+                retire = (OLD_CHECKOUT,)
     plugins.update(lock["plugins"])
 
     repo = stage / CHECKOUT
@@ -99,3 +121,4 @@ def stage_plugins(root, home, stage):
         link.with_suffix(".meta").write_text(f"repo={URL}\npath={name}\nrepodir={REPO_ID}", encoding="utf-8")
     (stage / LOCK).write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("插件仓库已验证", verify(stage)[:12])
+    return retire

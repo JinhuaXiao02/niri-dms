@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # lamco_service and lamco_release come from lamco.sh.
+# shellcheck disable=SC2154  # lamco_service and lamco_release come from package.sh.
 # Run as the desktop user. Keep the package's PAM files, GUI and system units.
 lamco_build_deps() {
     case "$ID" in
@@ -48,7 +48,7 @@ lamco_tool() {
     fi
     commit=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["plugins"]["remoteDesktop"]["commit"])' "$project/.config/dms/plugins.lock.json")
     [[ $commit =~ ^[0-9a-f]{40}$ ]]
-    download_verified "https://raw.githubusercontent.com/JinhuaXiao02/dms-plugins/$commit/tools/$name" "$name" "$sha"
+    download_verified "https://raw.githubusercontent.com/JinhuaXiao02/niriflow-plugins/$commit/tools/$name" "$name" "$sha"
 }
 
 lamco_native_version() {
