@@ -47,7 +47,7 @@ install_terminal_packages() {
     esac
 }
 
-common=(niri nautilus wl-clipboard cliphist wtype brightnessctl playerctl wireplumber
+common=(niri nautilus wl-clipboard cliphist wtype brightnessctl wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome fcitx5 fcitx5-rime ddcutil)
 companions=(xwayland-satellite matugen)
 
@@ -62,7 +62,35 @@ download_verified() {
 . ./distros/fedora.sh
 . ./distros/debian.sh
 
+# All package managers share the same selection, including optional-package queries.
+media_packages=()
+select_playerctl() {
+    local choice=${1:-} answer path
+    media_packages=()
+    if path=$(type -P playerctl) && [[ -f $path && -x $path ]]; then
+        echo '已检测到 playerctl，直接复用。'
+        return 0
+    fi
+    if [[ -z $choice && -t 0 ]]; then
+        echo '未检测到 playerctl。跳过会保留快捷键绑定，但播放/暂停、停止、上一首和下一首将不可用。'
+        while true; do
+            read -r -p '安装 playerctl？[Y/n] ' answer || return 2
+            case "${answer,,}" in
+                y|yes|'') choice=install; break ;;
+                n|no) choice=skip; break ;;
+                *) echo '请输入 y 或 n。' >&2 ;;
+            esac
+        done
+    fi
+    if [[ $choice == skip ]]; then
+        echo '已跳过 playerctl。媒体键需要安装它才能使用。'
+    else
+        media_packages=(playerctl)
+    fi
+}
+
 install_packages() {
+    select_playerctl "${1:-}"
     case "$ID" in
         arch|cachyos|endeavouros) install_arch ;;
         fedora) install_fedora ;;

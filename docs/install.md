@@ -21,6 +21,12 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
 
+### 媒体快捷键
+
+完整安装会先在当前用户的 PATH 中查找 `playerctl`。已有可执行文件时直接复用，安装器不会将它加入软件包列表。缺少时回车或输入 `y` 安装，输入 `n` 跳过。跳过或仓库缺包时仍保留绑定，缺少该工具期间播放/暂停、停止、上一首和下一首不可用。之后补装 `playerctl` 即可，无需重装桌面。播放器需支持 MPRIS。
+
+要预先选择，可运行 `./install.sh --playerctl install` 或 `./install.sh --playerctl skip`。前者仅在缺少时请求安装，后者不会卸载已有程序。未指定时，非交互完整安装沿用原先的默认安装行为。`--config-only` 和 `--check` 仅提示缺失，不安装软件。单独安装其他模块不询问。
+
 ### NiriFlow 搜索
 
 按 **Ctrl + 空格** 打开独立搜索，直接输入关键词即可混搜应用、文件、窗口和 DMS 设置。按 **Super + D** 或 **Super + 空格** 仍打开 DMS，原有 `nf` 前缀可用。Ubuntu 宿主机或输入法也可能占用 Ctrl + 空格，遇到冲突可先用 `niriflow search open` 打开，再点击搜索框齿轮录入新的快捷键。

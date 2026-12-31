@@ -18,6 +18,7 @@ dnf() {
     esac
 }
 apt-cache() { :; }
+dpkg() { [[ $* == "--compare-versions 26.04 ge 26.04" ]]; }
 for choice in kitty ghostty both; do
     select_terminals '' "$choice" ''
     source ./distros/packages.sh
@@ -29,7 +30,7 @@ for choice in kitty ghostty both; do
         VERSION_ID=26.04
         : > "$log"
         install_terminal_packages
-        install_packages >/dev/null
+        install_packages install >/dev/null
         test "$(grep -cw "$want" "$log")" = 2
         case "$choice" in
             kitty) if grep -qw ghostty "$log"; then exit 1; fi ;;

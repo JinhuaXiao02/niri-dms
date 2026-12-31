@@ -5,9 +5,17 @@ umask 077
 
 choice=
 preferred=
+playerctl_choice=
 mode=()
 while (( $# )); do
     case "$1" in
+        --playerctl)
+            if [[ -n $playerctl_choice || ( ${2:-} != install && ${2:-} != skip ) ]]; then
+                echo '请只指定一次 --playerctl install 或 --playerctl skip。' >&2
+                exit 2
+            fi
+            playerctl_choice=$2
+            shift 2 ;;
         --terminal|--default-terminal)
             [[ $# -ge 2 && -n $2 ]] || { echo "$1 缺少参数。" >&2; exit 2; }
             if [[ $1 == --terminal ]]; then
@@ -23,16 +31,21 @@ while (( $# )); do
     esac
 done
 set -- "${mode[@]}"
+if [[ -n $playerctl_choice && $# != 0 ]]; then
+    echo '--playerctl 仅用于完整安装。' >&2
+    exit 2
+fi
 case "${1:-}" in
     ''|--check|--config-only|--terminal-only) ;;
     *) [[ -z $choice && -z $preferred ]] || { echo '该模式不处理终端选项。' >&2; exit 2; } ;;
 esac
 case "${1:-}" in
     -h|--help)
-        echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
+        echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
+        echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
         echo '--lamco-only 仅安装或升级 Lamco 主动断开和采集恢复修正版，不改桌面和防火墙。'
         echo '--search-only 安装搜索依赖并同步插件，启用 NiriFlow 搜索。默认不索引任何目录。'
@@ -94,7 +107,7 @@ esac
 if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
     . ./modules/terminals/kitty.sh
     if (( $# == 0 )); then
-        install_packages
+        install_packages "$playerctl_choice"
     else
         [[ -f $HOME/.config/niri/config.kdl && -f $HOME/.local/state/dms/session.json ]] || {
             echo '请先运行完整安装。' >&2; exit 1;

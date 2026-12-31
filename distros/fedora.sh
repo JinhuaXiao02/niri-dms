@@ -25,9 +25,9 @@ install_fedora() {
     local packages=(niri dms python3 "${term_deps[@]}" "${search_packages[@]}" wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
     local available
-    available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${companions[@]}" \
+    available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${media_packages[@]}" "${companions[@]}" \
         fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
-    for pkg in nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}" \
+    for pkg in nautilus cliphist wtype brightnessctl "${media_packages[@]}" fcitx5-rime ddcutil "${companions[@]}" \
                fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts; do
         if grep -Fxq "$pkg" <<<"$available"; then packages+=("$pkg"); else echo "可选包不可用，跳过 $pkg"; fi
     done

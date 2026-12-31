@@ -48,6 +48,8 @@ def prepare(stage, default):
         stage_files(stage, None if xwayland == "cached" else Path(xwayland))
         retire = XWAYLAND + retire
     text = config.read_text()
+    if not shutil.which("playerctl"):
+        print("未检测到 playerctl。保留媒体键绑定，安装后才能使用播放/暂停、停止、上一首和下一首。")
     if not (shutil.which("cliphist") and shutil.which("wl-paste")):
         text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')
     if '/home/' in text or 'render-drm-device' in text:

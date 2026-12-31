@@ -50,7 +50,7 @@ install_apt() {
     local packages=(niri dms python3 "${term_deps[@]}" "${search_packages[@]}" wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute2 curl ca-certificates)
     local pkg candidates
-    local optional=(nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}"
+    local optional=(nautilus cliphist wtype brightnessctl "${media_packages[@]}" fcitx5-rime ddcutil "${companions[@]}"
         fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6 fcitx5-config-qt
         fonts-noto-cjk fonts-noto-color-emoji)
     candidates=$(LC_ALL=C apt-cache policy "${optional[@]}" | awk '/^[^ ]+:$/{p=$1; sub(/:$/,"",p)} $1=="Candidate:" && $2!="(none)"{print p}')
