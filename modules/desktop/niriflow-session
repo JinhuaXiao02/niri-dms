@@ -2,7 +2,7 @@
 # Prefer the packaged unit so simultaneous requests start one instance.
 if [ -n "${NIRI_SOCKET:-}" ] && command -v systemctl >/dev/null &&
     systemctl --user cat dms.service >/dev/null 2>&1 &&
-    systemctl --user import-environment NIRI_SOCKET &&
+    systemctl --user import-environment NIRI_SOCKET LANG &&
     systemctl --user start dms.service &&
     systemctl --user is-active --quiet dms.service; then
     exit 0

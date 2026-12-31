@@ -32,6 +32,7 @@
 **原生包与服务设置**
 
 - 新装时脚本会取消 Lamco 安装包给所有用户设置的默认自启，停止并禁用当前用户的 `app-io.lamco.rdp-server.service` 和 `app-io.lamco.rdp-server.socket`，逐项检查已加载、未运行、未启用。不会屏蔽单元或修改监听地址、登录密码。防火墙单独选择，默认保留现状。若安装在这一步中断，重新运行完整安装即可重试检查。
+- Fedora 回退到下载本地 RPM 时，安装器先校验包和 [Lamco 发布公钥](https://lamco.ai/products/lamco-rdp-server/download/) 的 SHA-256，核对主密钥指纹 `CA11F781516743D5D9A1A12F17B95B68A50CD3A7`，再用临时 RPM 密钥库验证签名和摘要。签名缺失或验证失败会在安装 RPM 前停止。系统密钥库不导入此密钥。DNF 仍可能报告它跳过本地文件的 OpenPGP 检查，签名检查已在调用 DNF 前独立完成。通过软件源安装的包沿用软件源签名策略。
 - [官方发布包](https://github.com/lamco-admin/lamco-rdp-server/releases/tag/v1.4.6)固定为 1.4.6，支持 x86_64 和 ARM64，下载后校验 SHA-256。AUR 路径校验固定版本的构建文件并通过 makepkg 校验源码，编译需要较多内存和磁盘空间。直接安装 DEB/RPM 不添加 Lamco 更新源，后续请自行关注版本更新。
 - [Lamco 原生包](https://lamco.ai/products/lamco-rdp-server/docs/v1/installation/)使用系统用户认证。DEB 和 RPM 安装脚本可能在 `/etc/fuse.conf` 开启 `user_allow_other`，供剪贴板文件传输使用。恢复桌面配置不会撤销系统软件包的改动。
 - 地址由本机监听端口和网卡动态生成，优先显示 Tailscale。能否连接还取决于路由及防火墙。显示「监听所有接口」时，其他网络也可能访问该端口。

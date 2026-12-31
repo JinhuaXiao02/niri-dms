@@ -72,13 +72,23 @@ configure_greeter() {
     # Only the fresh package's config may be replaced. Keep its PAM defaults.
     if [[ -L $config ]]; then echo "拒绝覆盖链接 $config" >&2; return 1; fi
     if [[ -f $config ]]; then sudo cp -an "$config" "$config.niri-dms.orig"; fi
+    local greeter_cmd=/usr/bin/dms-greeter
+    # Fedora's login shell falls back to English on the virtual console.
+    # Read only LANG, without executing the contents of locale.conf as a shell.
+    if [[ $ID == fedora && -r /etc/locale.conf ]]; then
+        local lang
+        lang=$(sed -nE 's/^LANG="?([a-zA-Z0-9_@.-]+)"?$/\1/p' /etc/locale.conf)
+        if [[ $lang =~ ^(zh|ja|ko)_[a-zA-Z0-9_@.-]+$ ]]; then
+            greeter_cmd="/usr/bin/env LANG=$lang $greeter_cmd"
+        fi
+    fi
     sudo install -m 0644 /dev/stdin "$config" <<CONF
 [terminal]
 vt = 1
 
 [default_session]
 user = "$account"
-command = "/usr/bin/dms-greeter --command niri"
+command = "$greeter_cmd --command niri"
 CONF
     if command -v restorecon >/dev/null; then sudo restorecon "$config" /var/cache/dms-greeter; fi
     sudo systemctl enable greetd.service

@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from core import plugins as plugin_sources, compatibility, resources
+from core import plugins as plugin_sources, compatibility, resources, first_login
 from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS, CURSOR,
                          PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
 from modules.terminals import config as terminals
@@ -108,7 +108,7 @@ def prepare(stage, default):
     subprocess.run(["niri", "validate", "-c", str(config)], check=True)
     compatibility.assess([niri, result], "stable", enforce=False)
     print("配置检查通过。", result.strip())
-    return retire
+    return retire + first_login.stage_defaults(ROOT, HOME, stage)
 
 
 def reload_units():
@@ -147,6 +147,7 @@ def main(args):
                 prefs.setdefault("flowSearch", {})["enabled"] = True
                 write(stage / plugin_sources.SETTINGS, prefs)
                 targets += (plugin_sources.SETTINGS,) + stage_search_binding(stage)
+                targets += first_login.stage_defaults(ROOT, HOME, stage, command_only=True)
             deploy(stage, targets + retire, "插件同步前")
         print("插件已部署，保留已有桌面设置。")
         return

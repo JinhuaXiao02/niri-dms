@@ -156,5 +156,14 @@
         "sha256": "09e2d1bd1b057c0f34083f5222a962b168d6479c8cd4b594c12058fd8d253b3a"
       }
     }
+  },
+  "lamco-key": {
+    "base": "https://apt.lamco.ai/",
+    "files": {
+      "lamco-key": {
+        "path": "key.gpg",
+        "sha256": "31280958c7c1dd72d3ea355a7e6eca56879c74ea2b6446c1d259d7a1d462bca4"
+      }
+    }
   }
 }

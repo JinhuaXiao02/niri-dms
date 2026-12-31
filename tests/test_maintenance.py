@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core import backup as install, maintenance, plugins, sync
+from core import backup as install, first_login, maintenance, plugins, sync
 
 
 class Lifecycle(unittest.TestCase):
@@ -100,6 +100,17 @@ class Lifecycle(unittest.TestCase):
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode == 0, ok, result.stdout)
         return result.stdout
+
+    def test_command_link_and_restore(self):
+        link = self.home / first_login.COMMAND
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), self.repo / "niriflow")
+        self.assertIn("NiriFlow", self.cmd(str(link), "version"))
+        self.cmd("./restore.sh", "--latest")
+        self.assertFalse(link.is_symlink())
+        link.write_text("unrelated")
+        self.cmd("./install.sh", "--config-only")
+        self.assertEqual(link.read_text(), "unrelated")
 
     def test_distros(self):
         for distro in ("cachyos", "arch", "endeavouros"):

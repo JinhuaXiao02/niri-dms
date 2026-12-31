@@ -8,7 +8,7 @@ import sys
 import tempfile
 from datetime import datetime
 
-from core import plugins as plugin_sources
+from core import first_login, plugins as plugin_sources
 from modules.terminals import config as terminals
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -140,7 +140,17 @@ def backup_targets(backup):
     # Snapshots taken before the launcher plugin did not own either of its links.
     families += [tuple(name for name in group if name not in plugin_sources.SEARCH_TARGETS)
                  for group in families if plugin_sources.CHECKOUT in group]
+    # New defaults are backed up only if this install created them. Older
+    # snapshots have no such entries. No unrecognized path is accepted.
+    added = tuple(name for name in first_login.TARGETS if name in manifest)
     for group in families:
+        if added:
+            if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS:
+                group += added
+            elif plugin_sources.SETTINGS in group and added == (first_login.COMMAND,):
+                group += added
+            else:
+                continue
         legacy = tuple(legacy_path(path) for path in group)
         options = [group, legacy]
         if plugin_sources.CHECKOUT in group:

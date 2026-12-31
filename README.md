@@ -18,6 +18,8 @@ cd niriflow
 
 从菜单选择 Kitty、Ghostty 或两者都装。已准备依赖时可以使用 `./install.sh --config-only`。已有桌面可单独用 `./niriflow terminal` 切换默认终端。普通更新不需要重装。支持范围和影响见[安装指南](docs/install.md)。
 
+首次登录可用 **Ctrl+Shift+空格** 切换新配置的 Rime 和英文键盘，**Ctrl+空格** 打开 NiriFlow 搜索。已有输入法配置会保留。VMware 用户请先开启 3D 图形加速。详见[首次登录](docs/install.md#首次登录)。
+
 ## 日常命令
 
 | 命令 | 功能 |

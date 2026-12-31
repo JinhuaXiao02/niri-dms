@@ -4,6 +4,31 @@ lamco_service=app-io.lamco.rdp-server.service
 lamco_socket=app-io.lamco.rdp-server.socket
 lamco_version=$(resource_version lamco-rdp-server)
 
+# Check local Fedora RPMs before sudo. Do not change the host's RPM trust store.
+lamco_verify_rpm() (
+    set -euo pipefail
+    local rpm_file=$1 key=ca11f781516743d5d9a1a12f17b95b68a50cd3a7 keys results
+    export LC_ALL=C
+    mkdir -m700 "$PWD/rpm-keys"
+    download_verified lamco-key release.gpg
+    rpmkeys --dbpath "$PWD/rpm-keys" --import release.gpg
+    keys=$(rpmkeys --dbpath "$PWD/rpm-keys" --list)
+    if [[ ${keys%% *} != "$key" || $keys == *$'\n'* ]]; then
+        echo 'Lamco 发布密钥指纹不匹配，停止安装。' >&2
+        exit 1
+    fi
+    # A digest-only, unsigned package can also return success. Require a signed header.
+    results=$(rpmkeys --dbpath "$PWD/rpm-keys" --checksig --verbose "$rpm_file") || {
+        echo "Lamco RPM 签名校验失败，停止安装。$results" >&2
+        exit 1
+    }
+    if ! grep -Eq "Header OpenPGP .*signature, key fingerprint: $key: OK$" <<<"$results"; then
+        echo '未找到由 Lamco 发布密钥签署的 RPM 头，停止安装。' >&2
+        exit 1
+    fi
+    echo 'Lamco RPM 签名已通过独立密钥库验证。DNF 可能另行提示跳过本地包签名检查。'
+)
+
 lamco_binary() {
     local file target
     if [[ $ID == fedora ]]; then
@@ -14,6 +39,7 @@ lamco_binary() {
         file="lamco-rdp-server_${lamco_version}-1_${target}.deb"
     fi
     download_verified "lamco-$target" "$file"
+    if [[ $ID == fedora ]]; then lamco_verify_rpm "$file"; fi
     # Allow apt's _apt user to read the verified public package.
     chmod 0711 .
     chmod 0644 "$file"

@@ -19,6 +19,7 @@ mkdir -p "$sandbox"/{etc/greetd,usr/bin,usr/share/wayland-sessions}
 touch "$sandbox/usr/bin/dms-greeter" "$sandbox/usr/share/wayland-sessions/niri.desktop"
 chmod 755 "$sandbox/usr/bin/dms-greeter"
 echo multi-user.target > "$sandbox/target"
+echo 'LANG="zh_CN.UTF-8"' >"$sandbox/etc/locale.conf"
 id() {
     case "$1" in
         -u) echo 981 ;;
@@ -77,6 +78,7 @@ install_greeter
 install_greeter
 [[ $(umask) == 0077 && $(systemctl get-default) == graphical.target ]]
 [[ $(grep -c '^dnf install' "$log") == 1 ]]
+grep -Fq 'env LANG=zh_CN.UTF-8' "$sandbox/etc/greetd/config.toml"
 grep -Fq 'dms-greeter --command niri' "$sandbox/etc/greetd/config.toml"
 grep -Fxq 'user = "greeter"' "$sandbox/etc/greetd/config.toml"
 echo 'Greeter installer tests PASS'

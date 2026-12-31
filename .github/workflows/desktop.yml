@@ -22,6 +22,7 @@ jobs:
           bash tests/fedora.sh
           bash tests/terminals.sh
           python3 -B tests/test_playerctl.py
+          python3 -B tests/test_first_login.py
           python3 -B tests/test_resources.py
           shellcheck -x modules/vmware/*.sh modules/xwayland/*.sh modules/xwayland/launch
           bash tests/vmware.sh

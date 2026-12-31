@@ -92,6 +92,20 @@ if [[ ${1:-} != --lamco-only && ${1:-} != --check && ${1:-} != --plugins-only ]]
     echo '请退出 niri 和 DMS，在其他桌面或 TTY 中执行，避免热重载和并发写入。' >&2
     exit 1
 fi
+# Check the actual renderer before changing packages or the display manager.
+if [[ -z ${1:-} || ${1:-} == --check || ${1:-} == --config-only ]] &&
+   [[ $(systemd-detect-virt 2>/dev/null || :) == vmware ]]; then
+    if command -v python3 >/dev/null; then
+        if python3 -IB modules/vmware/graphics.py; then
+            :
+        elif [[ $? == 1 && ${1:-} != --check && -t 0 ]]; then
+            read -r -p '仍要继续吗？[y/N] ' answer || exit 1
+            [[ ${answer,,} == y || ${answer,,} == yes ]] || exit 1
+        fi
+    else
+        echo '请在 VMware 显示器设置中确认已开启 3D 加速。' >&2
+    fi
+fi
 unset NIRIFLOW_XWAYLAND
 unset NIRI_DMS_TERMINALS NIRI_DMS_DEFAULT NIRI_DMS_TITLEBAR NIRI_DMS_REUSE_BAR
 case "${1:-}" in

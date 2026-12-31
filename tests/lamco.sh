@@ -23,6 +23,23 @@ reset_test() {
 }
 
 rpm() { echo "$mock_arch"; }
+rpmkeys() {
+    local fingerprint=ca11f781516743d5d9a1a12f17b95b68a50cd3a7
+    [[ $1 == --dbpath && $2 == "$PWD/rpm-keys" ]] || exit 1
+    case "$3" in
+        --import) [[ $4 == release.gpg && -s $4 && $fail != import ]] ;;
+        --list)
+            if [[ $fail == fingerprint ]]; then echo incorrect
+            else echo "$fingerprint test key"; fi ;;
+        --checksig)
+            if [[ $fail == signature ]]; then return 1; fi
+            if [[ $fail != unsigned ]]; then
+                echo "Header OpenPGP V4 RSA/SHA512 signature, key fingerprint: $fingerprint: OK"
+            fi
+            echo 'Header SHA256 digest: OK' ;;
+        *) exit 1 ;;
+    esac
+}
 dpkg() { echo "$mock_arch"; }
 pacman() { [[ $repo == yes ]]; }
 dnf() { if [[ $repo == yes ]]; then echo lamco-rdp-server; fi; }
@@ -108,6 +125,13 @@ expect_failure() {
 }
 for failcase in hash bus; do
     reset_test ubuntu 26.04 amd64
+    fail=$failcase
+    expect_failure
+    test ! -f "$pending"
+    if grep -q '^sudo ' "$log"; then exit 1; fi
+done
+for failcase in import fingerprint signature unsigned; do
+    reset_test fedora 45 x86_64
     fail=$failcase
     expect_failure
     test ! -f "$pending"

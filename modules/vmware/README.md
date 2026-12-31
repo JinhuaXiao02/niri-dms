@@ -1,8 +1,10 @@
 # VMware 客户机适配
 
-完整安装和 `./install.sh --vmware-only` 都通过 `systemd-detect-virt` 判断当前系统。只有检测结果为 `vmware` 才会安装软件、启动服务或写入用户配置。实体机、其他虚拟化平台、容器及无法检测的环境直接跳过。可单独复制整个目录到客户机，运行 `./install.sh`。
+完整安装和 `./install.sh --vmware-only` 都通过 `systemd-detect-virt` 判断当前系统。只有检测结果为 `vmware` 才会安装软件、启动服务或写入用户配置。实体机、其他虚拟化平台、容器及无法检测的环境直接跳过。请在完整的 NiriFlow 仓库中运行，模块使用主项目的资源清单和版本检测工具。
 
 ## 客户机
+
+先关闭虚拟机，在 VMware Workstation 的显示器设置中开启 3D 图形加速。即使看到 `/dev/dri/renderD128` 也可能没有 3D 能力。完整安装会读取 vmwgfx 驱动的 3D 标志。可用 `python3 modules/vmware/graphics.py` 单独检查，返回值 0 表示已启用，1 表示未启用，2 表示无法确认。
 
 在 VMware Workstation 的虚拟机设置中启用复制粘贴。需要自动分辨率时，打开 **View → Autosize → Autofit Guest**。需要文件互传时，只共享准备交换的目录。模块不会在宿主机上创建共享，也不会放宽 VMware 隔离策略。
 

@@ -21,7 +21,10 @@ install_fedora() {
         system_dnf copr enable "$repo"
     done
     desktop_deps dms python3 iproute ca-certificates /usr/bin/curl
-    desktop_tools+=(fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
+    if grep -Eq '^LANG="?zh_' /etc/locale.conf 2>/dev/null; then
+        desktop_packages+=(glibc-langpack-zh)
+    fi
+    desktop_tools+=(brise fcitx5-gtk fcitx5-qt fcitx5-configtool google-noto-sans-cjk-fonts google-noto-color-emoji-fonts)
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${desktop_tools[@]}")
     install_available "$available"
 }
