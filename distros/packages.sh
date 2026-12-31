@@ -9,9 +9,9 @@ esac
 
 search_deps() {
     case "$ID" in
-        arch|cachyos|endeavouros) search_packages=(icu poppler antiword) ;;
-        fedora) search_packages=(icu poppler-utils antiword) ;;
-        ubuntu|debian) search_packages=(icu-devtools poppler-utils antiword) ;;
+        arch|cachyos|endeavouros) search_packages=(icu poppler antiword python-gobject gtk4 gtk4-layer-shell) ;;
+        fedora) search_packages=(icu poppler-utils antiword python3-gobject gtk4 gtk4-layer-shell) ;;
+        ubuntu|debian) search_packages=(icu-devtools poppler-utils antiword python3-gi gir1.2-gtk-4.0 gir1.2-gtk4layershell-1.0) ;;
         *) echo "不支持的发行版 $ID" >&2; return 1 ;;
     esac
 }
@@ -19,7 +19,8 @@ search_deps() {
 install_search_packages() {
     search_deps
     if command -v uconv >/dev/null && command -v pdftotext >/dev/null &&
-       command -v antiword >/dev/null && command -v wl-copy >/dev/null; then return; fi
+       command -v antiword >/dev/null && command -v wl-copy >/dev/null &&
+       python3 -IB -c 'import gi; gi.require_version("Gtk4LayerShell","1.0"); gi.require_version("Gtk","4.0"); from gi.repository import Gtk4LayerShell, Gtk' 2>/dev/null; then return; fi
     case "$ID" in
         arch|cachyos|endeavouros) sudo pacman -S --needed "${search_packages[@]}" wl-clipboard ;;
         fedora) system_dnf install "${search_packages[@]}" wl-clipboard ;;

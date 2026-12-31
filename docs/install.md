@@ -23,11 +23,15 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 ### NiriFlow 搜索
 
-完整安装会部署 DMS 启动器插件及 ICU、Poppler、antiword。已有桌面可在仓库中运行 `./install.sh --search-only`，同步主项目锁定的插件集合并启用搜索，保留现有桌面布局。仅配置安装跳过依赖安装。启用搜索不会更换启动器，也不会默认扫描主目录。
+按 **Ctrl + 空格** 打开独立搜索，直接输入关键词即可混搜应用、文件、窗口和 DMS 设置。按 **Super + D** 或 **Super + 空格** 仍打开 DMS，原有 `nf` 前缀可用。Ubuntu 宿主机或输入法也可能占用 Ctrl + 空格，遇到冲突可先用 `niriflow search open` 打开，再调整 `~/.config/niri/dms/binds.kdl`。
 
-在 **DMS 设置 → 插件 → NiriFlow 搜索 → 齿轮** 添加目录。每个目录可选「仅名称」「名称和正文」或「排除」。选定目录下的内容索引仅保存在本机。配置文件 `~/.config/niriflow/search.json` 和索引 `~/.cache/niriflow/search/` 不在公开同步范围内。索引包含明文，请避开敏感目录。
+完整安装会部署插件和独立窗口，安装 PyGObject、GTK 4、gtk4-layer-shell、ICU、Poppler、antiword 等依赖。已有桌面运行 `./install.sh --search-only`，会备份并替换项目自带的 Ctrl + 空格绑定，保留自定义绑定。仅配置安装跳过依赖。项目默认不扫描任何目录。
 
-按 Super + D 打开启动器。可直接输入关键词，也可先输入 `nf` 和空格，限定只看此插件的结果。
+点击搜索框齿轮或进入 **DMS 设置 → 插件 → NiriFlow 搜索** 添加目录。可选「仅名称」「名称和正文」「排除」。默认包含隐藏文件和隐藏目录名称，可关闭。隐藏项始终不提取正文。配置 `~/.config/niriflow/search.json` 和明文索引 `~/.cache/niriflow/search/` 仅保存在本机，请避开敏感目录。
+
+选中文件后，Ctrl + Enter 打开所在目录，Alt + Enter 查看属性，Ctrl + C 复制文件引用，Ctrl + Shift + C 复制路径。命令需再次按 Enter 确认后台执行，也可按 Ctrl + Enter 在终端运行。可在设置关闭命令功能。
+
+下表为 DMS 限定搜索示例。独立窗口中省略 `nf `，其余前缀也可按需省略。
 
 | 输入 | 用途 |
 | --- | --- |

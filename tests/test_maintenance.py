@@ -59,7 +59,7 @@ class Lifecycle(unittest.TestCase):
             install.write(folder / "plugin.json", {"id": name, "requires_dms": ">=2.1.0",
                                                    "component": "./X.qml", "settings": "./X.qml"})
             (folder / "X.qml").write_text("import QtQuick\nItem {}\n")
-        for filename in ("search.py", "quick.py", "documents.py"):
+        for filename in ("search.py", "quick.py", "documents.py", "palette.py", "launcher.py"):
             (repo / "flowSearch" / filename).write_text("# mock\n")
         (repo / "remoteDesktop/rdp.py").write_text("# mock\n")
         self.cmd("git", "-C", str(repo), "add", ".")
@@ -280,6 +280,20 @@ class Lifecycle(unittest.TestCase):
         template = install.read(self.repo / install.SESSION)
         self.assertEqual(set(template), {"desktopWidgetInstancePositions", "themeModeAutoMode",
                                         "terminalOverride", "dockPins", "configVersion"})
+
+    def test_search_binding_upgrade(self):
+        binds = self.home / plugins.SEARCH_BIND
+        old = "binds {\n    " + plugins.OLD_BIND + '\n    Mod+I { spawn "kitty"; }\n}\n'
+        binds.write_text(old)
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertIn("flowSearch/launcher.py", binds.read_text())
+        self.assertIn("Mod+I", binds.read_text())
+        self.cmd("./restore.sh", "--latest")
+        self.assertEqual(binds.read_text(), old)
+        custom = old.replace("spotlight", "custom")
+        binds.write_text(custom)
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertEqual(binds.read_text(), custom)
 
     def test_search_sync_is_scoped_and_reversible(self):
         path = self.home / plugins.SETTINGS

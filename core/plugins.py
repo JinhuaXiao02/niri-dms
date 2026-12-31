@@ -22,6 +22,9 @@ TARGETS = (CHECKOUT, *(f"{DIRECTORY}/{name}{suffix}" for name in IDS
 
 SEARCH_TARGETS = (f"{DIRECTORY}/flowSearch.meta", f"{DIRECTORY}/flowSearch")
 SETTINGS = ".config/dms/plugin_settings.json"
+SEARCH_BIND = ".config/niri/dms/binds.kdl"
+OLD_BIND = 'Ctrl+space hotkey-overlay-title="Open Launcher: DMS" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }'
+
 
 
 def git(*args):
@@ -66,7 +69,7 @@ def verify(root):
             if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
                 raise ValueError(f"{name} 缺少入口 {key}")
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
-    for name in ("search.py", "documents.py", "quick.py"):
+    for name in ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py"):
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit
 

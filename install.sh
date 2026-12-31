@@ -66,7 +66,7 @@ if [[ ${1:-} == --search-only ]]; then
         for _ in {1..12}; do
             sleep .35
             if dms ipc call plugins status flowSearch 2>/dev/null | grep -qx loaded; then
-                echo 'NiriFlow 搜索已加载。请在 DMS 插件设置中选择搜索目录。'
+                echo 'NiriFlow 搜索已加载。运行 niriflow search open 或使用 Ctrl+空格，点击齿轮选择目录。'
                 exit 0
             fi
             dms ipc call plugins enable flowSearch >/dev/null 2>&1 || :

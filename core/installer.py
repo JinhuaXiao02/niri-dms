@@ -13,6 +13,29 @@ from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, SOURCE
 from modules.terminals import config as terminals
 
 
+def stage_search_binding(stage):
+    # Only replace the shortcut previously shipped by NiriFlow.
+    name = plugin_sources.SEARCH_BIND
+    live = HOME / name
+    if not live.is_file() or live.is_symlink():
+        return ()
+    text = live.read_text()
+    old = plugin_sources.OLD_BIND
+    if sum(line.strip() == old for line in text.splitlines()) != 1:
+        if "flowSearch/launcher.py" not in text:
+            print("保留自定义快捷键。可用 niriflow search open 启动独立搜索。")
+        return ()
+    binding = next(line.strip() for line in (ROOT / name).read_text().splitlines()
+                   if "flowSearch/launcher.py" in line)
+    result = "".join(line.replace(old, binding) if line.strip() == old else line
+                     for line in text.splitlines(keepends=True))
+    target = stage / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(result)
+    subprocess.run(["niri", "validate", "-c", str(target)], check=True)
+    return (name,)
+
+
 def prepare(stage, default):
     retire = plugin_sources.stage_plugins(ROOT, HOME, stage)
     for name in CONFIG_FILES:
@@ -123,7 +146,7 @@ def main(args):
                 prefs = current(plugin_sources.SETTINGS)
                 prefs.setdefault("flowSearch", {})["enabled"] = True
                 write(stage / plugin_sources.SETTINGS, prefs)
-                targets += (plugin_sources.SETTINGS,)
+                targets += (plugin_sources.SETTINGS,) + stage_search_binding(stage)
             deploy(stage, targets + retire, "插件同步前")
         print("插件已部署，保留已有桌面设置。")
         return
