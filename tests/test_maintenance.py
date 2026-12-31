@@ -158,7 +158,7 @@ class Lifecycle(unittest.TestCase):
         bars = install.read(self.home / sync.DMS)["barConfigs"]
         main = next(bar for bar in bars if bar["id"] == "default")
         self.assertEqual(main["leftWidgets"][:3],
-                         ["launcherButton", "remoteDesktop", "workspaceSwitcher"])
+                         ["launcherButton", "workspaceSwitcher", "remoteDesktop"])
         self.assertEqual(json.dumps(bars).count('"remoteDesktop"'), 1)
         widgets = install.read(self.home / sync.DMS)["controlCenterWidgets"]
         self.assertEqual([w["id"] for w in widgets].count("plugin_remoteDesktop"), 1)

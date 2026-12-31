@@ -54,8 +54,8 @@
       "showOnLastDisplay": true,
       "leftWidgets": [
         "launcherButton",
-        "remoteDesktop",
         "workspaceSwitcher",
+        "remoteDesktop",
         "focusedWindow",
         {
           "id": "music",
