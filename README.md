@@ -65,11 +65,20 @@ git pull --ff-only
 
 ## 远程桌面
 
-**完整安装会同时部署 Lamco RDP 服务端和 DMS 插件。首次安装后，插件可见，远程桌面与登录自启均关闭。** 已有 Lamco 的设备保留原来的运行状态及自启选择。仅安装配置时用 `./install.sh --config-only`，它不安装服务端，也不操作 Lamco 服务。
+**完整安装会部署原生 Lamco 1.4.6、当前用户的主动断开修正版和 DMS 插件。首次安装后，插件可见，远程桌面与登录自启均关闭。** 已有 Lamco 的设备保留原来的运行状态及自启选择。仅安装配置时用 `./install.sh --config-only`，它不安装服务端，也不操作 Lamco 服务。
 
 在 **DMS 设置 → 插件 → 远程桌面 → 齿轮** 中管理 [Lamco RDP Server](https://lamco.ai/products/lamco-rdp-server/docs/v1/niri/)。上方开关控制插件本身，下方「远程桌面」开关控制当前服务，「登录后自动启动」单独控制下一次登录。也可按 Super + S 打开控制中心，点击「远程桌面」切换服务，展开详情查看或复制地址。有连接时，顶栏左侧的工作区切换器与当前窗口标题之间显示橙色共享按钮，点击一次即可断开当前连接，保留监听和自启。没有连接时自动隐藏。旧版用户仅运行 `--plugins-only` 不会改变现有布局，需在顶栏编辑器加入「远程桌面」并重载 DMS。
 
-**自动重连说明**：原版 Lamco 1.4.6 可能让客户端把断开误判为网络故障。新版可选修正按 FreeRDP 的顺序先发送 `Deactivate All`，再按客户端能力发送断开原因和结束通知。插件只请求一次断开，等待原连接退出；若短时间内出现新连接，会另行提示。要让支持 RDP 主动断开通知的客户端等到手动重连，请参考[插件的服务端修正和回退说明](https://github.com/JinhuaXiao02/dms-plugins/tree/main/remoteDesktop)。默认安装仍使用发行版或官方软件包，不自动替换服务程序。
+**主动断开与自动重连**
+
+完整安装会在本机编译[插件仓库提供的服务端修正](https://github.com/JinhuaXiao02/dms-plugins/tree/8b3316882b0f3945b6ec611ce24525f32941d9f8/remoteDesktop)。点击断开后，服务端先发送 `Deactivate All`，再根据客户端能力发送断开原因和结束通知。已在 Fedora 虚拟机上用 RDM 和开启自动重连的 FreeRDP 验证。Android Windows App 尚未实测。客户端仍可发起新的登录。
+
+- 安装器校验构建脚本和上游源码的 SHA-256，安装系统编译依赖。已有 Rust 1.95+ 和 Cargo 时直接使用，否则在临时目录准备 Rust 1.95。首次构建需要数 GB 临时空间，可用 `CARGO_BUILD_JOBS=2 ./install.sh` 降低并发。构建完成后清理临时目录，系统编译依赖会保留。
+- 修正版放在 `~/.local/lib/dms-lamco-1.4.6`，由当前用户的 systemd 服务启动。原生包、PAM 认证和 GUI 保留。重复安装时检查修正版与服务启动路径，验证通过就跳过编译。已有其他版本时会提示不兼容，避免自动降级。系统包升级到其他版本后，启动器会在下次启动服务时使用系统版。
+- 单独补装或重试可运行 `./install.sh --lamco-only`，不修改桌面配置和防火墙。若原版服务正在运行，请先在被控机关闭远程桌面。仅运行 `--config-only`、`--plugins-only` 或日常更新不会部署此修正。
+- 运行 `~/.local/bin/lamco-rdp-rollback` 回到系统版。完整重装会保留手动回退选择。要恢复修正版，运行 `./install.sh --lamco-only`，下次启动服务时生效。
+
+**原生包与服务设置**
 
 - 新装时脚本会取消 Lamco 安装包给所有用户设置的默认自启，停止并禁用当前用户的 `app-io.lamco.rdp-server.service` 和 `app-io.lamco.rdp-server.socket`，逐项检查已加载、未运行、未启用。不会屏蔽单元或修改监听地址、登录密码。防火墙单独选择，默认保留现状。若安装在这一步中断，重新运行完整安装即可重试检查。
 - [官方发布包](https://github.com/lamco-admin/lamco-rdp-server/releases/tag/v1.4.6)固定为 1.4.6，支持 x86_64 和 ARM64，下载后校验 SHA-256。AUR 路径校验固定版本的构建文件并通过 makepkg 校验源码，编译需要较多内存和磁盘空间。直接安装 DEB/RPM 不添加 Lamco 更新源，后续请自行关注版本更新。
@@ -146,6 +155,6 @@ git pull --ff-only
 
 ## 验证
 
-运行 `bash tests/lamco.sh` 可在模拟环境中检查各发行版的安装分支、默认关闭、升级保护和中断恢复。装好依赖后可运行 `bash tests/smoke.sh`。它在临时 HOME 测试首次安装、重复安装、已有设置、恢复及损坏的 JSON，最后一次故意提供无效 JSON，应以 PASS 结束。该测试不启动图形会话。
+运行 `bash tests/lamco.sh` 和 `bash tests/lamco-fix.sh` 可在模拟环境中检查各发行版的安装分支、默认关闭、升级保护和中断恢复。装好依赖后可运行 `bash tests/smoke.sh`。它在临时 HOME 测试首次安装、重复安装、已有设置、恢复及损坏的 JSON，最后一次故意提供无效 JSON，应以 PASS 结束。该测试不启动图形会话。
 
 软件源参考 [DMS 安装指南](https://duxlabs.dev/docs/dms/installation)、[Dux 软件仓库](https://duxlabs.dev/docs/repo/) 和 [niri 快速开始](https://github.com/niri-wm/niri/blob/main/docs/wiki/Getting-Started.md)。

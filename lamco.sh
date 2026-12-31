@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced only by the full installer. Keep the RDP server independent of DMS.
+# Shared by full installation and --lamco-only. Keep the RDP server independent of DMS.
 lamco_service=app-io.lamco.rdp-server.service
 lamco_socket=app-io.lamco.rdp-server.socket
 lamco_release=https://github.com/lamco-admin/lamco-rdp-server/releases/download/v1.4.6
@@ -37,8 +37,8 @@ lamco_binary() {
 lamco_arch() {
     # Prefer a package from an already configured repository. On stock Arch,
     # build the pinned AUR recipe as the invoking user, without requiring yay.
-    if pacman -Sp --print-format '%n' 'lamco-rdp-server>=1.4.6' >/dev/null 2>&1; then
-        sudo pacman -S --needed lamco-rdp-server
+    if pacman -Sp --print-format '%n' 'lamco-rdp-server=1.4.6' >/dev/null 2>&1; then
+        sudo pacman -S --needed lamco-rdp-server=1.4.6
         return
     fi
     local aur=https://aur.archlinux.org/cgit/aur.git/plain
@@ -62,11 +62,12 @@ lamco_install_package() (
             mkdir -p "$base" ;;
         fedora)
             if ! command -v curl >/dev/null; then system_dnf install /usr/bin/curl; fi
-            if dnf -q repoquery --available --queryformat '%{name}\n' 'lamco-rdp-server >= 1.4.6' | grep -Fx lamco-rdp-server >/dev/null; then
-                system_dnf install lamco-rdp-server
+            if dnf -q repoquery --available --queryformat '%{name}\n' 'lamco-rdp-server-1.4.6' | grep -Fx lamco-rdp-server >/dev/null; then
+                system_dnf install lamco-rdp-server-1.4.6
                 return
             fi ;;
-        ubuntu|debian) ;;
+        ubuntu|debian)
+            if ! command -v curl >/dev/null; then sudo apt-get --no-remove install curl ca-certificates; fi ;;
         *) echo "不支持的系统 $ID" >&2; return 1 ;;
     esac
     temp=$(mktemp -d "$base/niri-lamco.XXXXXXXX")
