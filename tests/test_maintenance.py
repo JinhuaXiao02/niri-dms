@@ -123,7 +123,10 @@ class Lifecycle(unittest.TestCase):
         ghost = self.home / ".config/ghostty"
         self.assertIn("config-file = niri-dms.conf", (ghost / "config.ghostty").read_text())
         self.assertIn("background-opacity = 0.85", (ghost / "niri-dms.conf").read_text())
-        self.assertIn("alpha(@terminal_bar, 0.85)", (ghost / "niri-dms.css").read_text())
+        css = (ghost / "niri-dms.css").read_text()
+        self.assertIn("alpha(@terminal_bar, 0.85)", css)
+        self.assertRegex(css, r"(?s)\.top-bar,\s*\.window toolbarview > \.top-bar:backdrop\s*\{"
+                              r"[^}]*backdrop-filter:\s*blur\([1-9]\d*px\)")
         self.assertIn("ghostty", self.cmd("./install.sh", "--check"))
         self.cmd("./restore.sh", "--latest")
         self.assertFalse((ghost / "config.ghostty").exists())
