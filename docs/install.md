@@ -21,6 +21,25 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 默认 Dock 包含启动器、记事本、系统监视器、取色器、二维码、设置、文件管理器和回收站。未安装 Nautilus 时跳过文件管理器。正在运行的应用仍会显示。重新部署配置会重设固定项，原有设置可从部署前备份恢复。
 
+### NiriFlow 搜索
+
+完整安装会部署 DMS 启动器插件及 ICU、Poppler、antiword。已有桌面可在仓库中运行 `./install.sh --search-only`，同步主项目锁定的插件集合并启用搜索，保留现有桌面布局。仅配置安装跳过依赖安装。启用搜索不会更换启动器，也不会默认扫描主目录。
+
+在 **DMS 设置 → 插件 → NiriFlow 搜索 → 齿轮** 添加目录。每个目录可选「仅名称」「名称和正文」或「排除」。选定目录下的内容索引仅保存在本机。配置文件 `~/.config/niriflow/search.json` 和索引 `~/.cache/niriflow/search/` 不在公开同步范围内。索引包含明文，请避开敏感目录。
+
+按 Super + D 打开启动器。可直接输入关键词，也可先输入 `nf` 和空格，限定只看此插件的结果。
+
+| 输入 | 用途 |
+| --- | --- |
+| `nf f 会议`、`nf d 资料` | 找文件和子目录 |
+| `nf doc 研究计划` | 搜 PDF、DOCX、DOC 及纯文本文档正文 |
+| `nf app wjglq` | 用拼音首字母找文件管理器 |
+| `nf win`、`nf win Firefox` | 列出并切换到打开的窗口 |
+| `nf =2^8`、`nf 1.5 km to m` | 计算或换算，回车复制 |
+| `nf web Niri`、`nf gh NiriFlow` | 选中网页结果后才交给浏览器，可自定义引擎 |
+
+查看 `./niriflow search status` 获取本地索引状态，`./niriflow search refresh` 更新索引。更多选项和格式限制见[搜索插件指南](https://github.com/JinhuaXiao02/niriflow-plugins/tree/main/flowSearch)。
+
 ### DMS 截图
 
 | 快捷键 | 操作 |
@@ -67,9 +86,9 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 ## 插件安装与更新
 
-[显示器切换和远程桌面](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定两个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
+[显示器切换、远程桌面与搜索](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定三个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
 
-完整安装和仅配置安装都会部署两个插件。需要单独同步插件时，等 DMS 中的安装或更新操作结束，再在主项目目录运行：
+完整安装和仅配置安装都会部署三个插件。需要单独同步插件时，等 DMS 中的安装或更新操作结束，再在主项目目录运行：
 
 ```bash
 ./install.sh --plugins-only
@@ -77,7 +96,7 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 安装器先在临时目录校验插件，再备份并更新共享 Git 工作区、插件链接、来源记录和锁文件。工作区有未提交的改动时会停止。其他插件、个人设置、显示器布局和远程桌面服务状态保持不变。若 DMS 没有显示变更，可重新加载插件。
 
-- 两个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
+- 三个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
 - DMS 界面对未列入注册表的插件可能跳过更新检查。可分别运行 `dms plugins update --check displayOutput` 和 `dms plugins update --check remoteDesktop`，只检查版本。
 - 同步以当前项目的锁文件为准。如果你在 DMS 中安装了更新版本，同步后可能回到较早版本。
 - 插件备份可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。

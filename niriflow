@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+original_dir=$PWD
 cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
 action=${1:---help}
 if (( $# )); then shift; fi
@@ -7,6 +8,12 @@ case "$action" in
     install|restore|update|sync) exec "./$action.sh" "$@" ;;
     doctor) exec ./update.sh --check "$@" ;;
     upgrade) exec ./update.sh --project "$@" ;;
+    search)
+        if [[ ${1:-} == install ]]; then shift; exec ./install.sh --search-only "$@"; fi
+        tool=$HOME/.config/dms/plugins/flowSearch/search.py
+        [[ -f $tool ]] || { echo '请先运行 ./niriflow search install' >&2; exit 1; }
+        cd -- "$original_dir"
+        exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
     xwayland) exec ./install.sh --xwayland-only "$@" ;;
     rdp) exec ./install.sh --lamco-only "$@" ;;
@@ -17,6 +24,7 @@ case "$action" in
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
     help|-h|--help) echo 'NiriFlow · Niri + DMS
   install    初次安装                 terminal   终端选择
+  search     搜索目录、索引和网页引擎，search install 安装
   xwayland   安装 X11 动态标题栏，用 --rollback 回退
   doctor     检查本机版本和配置       rdp        部署 Lamco
   update     升级系统包               upgrade    只更新项目仓库

@@ -24,7 +24,7 @@ if ! command -v nautilus >/dev/null; then
     if grep -q 'org.gnome.Nautilus' "$HOME"/{.config/dms/settings.json,.local/state/dms/session.json}; then exit 1; fi
 fi
 test -f "$HOME/.config/dms/plugins/remoteDesktop/rdp.py"
-for plugin in displayOutput remoteDesktop; do
+for plugin in displayOutput remoteDesktop flowSearch; do
     test -L "$HOME/.config/dms/plugins/$plugin"
     test -f "$HOME/.config/dms/plugins/$plugin.meta"
 done

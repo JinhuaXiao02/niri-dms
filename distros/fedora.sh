@@ -21,7 +21,8 @@ install_fedora() {
         system_dnf copr enable "$repo"
     done
     terminal_deps
-    local packages=(niri dms python3 "${term_deps[@]}" wl-clipboard fcitx5 wireplumber
+    search_deps
+    local packages=(niri dms python3 "${term_deps[@]}" "${search_packages[@]}" wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute ca-certificates)
     local available
     available=$(dnf -q repoquery --queryformat '%{name}\n' "${common[@]}" "${companions[@]}" \

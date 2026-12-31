@@ -46,7 +46,8 @@ install_apt() {
     fi
     sudo apt-get update
     terminal_deps
-    local packages=(niri dms python3 "${term_deps[@]}" wl-clipboard fcitx5 wireplumber
+    search_deps
+    local packages=(niri dms python3 "${term_deps[@]}" "${search_packages[@]}" wl-clipboard fcitx5 wireplumber
         xdg-desktop-portal-gtk xdg-desktop-portal-gnome iproute2 curl ca-certificates)
     local pkg candidates
     local optional=(nautilus cliphist wtype brightnessctl playerctl fcitx5-rime ddcutil "${companions[@]}"

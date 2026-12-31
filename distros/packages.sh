@@ -7,6 +7,26 @@ case "${NIRI_DMS_TERMINALS:-kitty}" in
     *) echo '终端参数无效' >&2; return 2 ;;
 esac
 
+search_deps() {
+    case "$ID" in
+        arch|cachyos|endeavouros) search_packages=(icu poppler antiword) ;;
+        fedora) search_packages=(icu poppler-utils antiword) ;;
+        ubuntu|debian) search_packages=(icu-devtools poppler-utils antiword) ;;
+        *) echo "不支持的发行版 $ID" >&2; return 1 ;;
+    esac
+}
+
+install_search_packages() {
+    search_deps
+    if command -v uconv >/dev/null && command -v pdftotext >/dev/null &&
+       command -v antiword >/dev/null && command -v wl-copy >/dev/null; then return; fi
+    case "$ID" in
+        arch|cachyos|endeavouros) sudo pacman -S --needed "${search_packages[@]}" wl-clipboard ;;
+        fedora) system_dnf install "${search_packages[@]}" wl-clipboard ;;
+        ubuntu|debian) sudo apt-get --no-remove install "${search_packages[@]}" wl-clipboard ;;
+    esac
+}
+
 terminal_deps() {
     # Shared by a fresh desktop and terminal-only installation.
     term_deps=("${terminal_packages[@]}")

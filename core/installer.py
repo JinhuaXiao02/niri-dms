@@ -44,7 +44,8 @@ def prepare(stage, default):
     for key in ("workspaceHome", "layoutHome"):
         plugin.pop(key, None)
     # Keep unrelated plugin settings and respect an explicit opt-out.
-    data["remoteDesktop"].update(old.get("remoteDesktop", {}))
+    for key in ("remoteDesktop", "flowSearch"):
+        data[key].update(old.get(key, {}))
     data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
     write(path, data)
 
@@ -113,12 +114,18 @@ def main(args):
         reload_units()
         print("已恢复备份。")
         return
-    if args == ["--plugins-only"]:
+    if args in (["--plugins-only"], ["--search-only"]):
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
             retire = plugin_sources.stage_plugins(ROOT, HOME, stage)
-            deploy(stage, plugin_sources.TARGETS + retire, "插件迁移前")
-        print("两个插件已部署，保留桌面和插件设置。请在 DMS 中重新检查更新。")
+            targets = plugin_sources.TARGETS
+            if args == ["--search-only"]:
+                prefs = current(plugin_sources.SETTINGS)
+                prefs.setdefault("flowSearch", {})["enabled"] = True
+                write(stage / plugin_sources.SETTINGS, prefs)
+                targets += (plugin_sources.SETTINGS,)
+            deploy(stage, targets + retire, "插件同步前")
+        print("插件已部署，保留已有桌面设置。")
         return
     if args not in ([], ["--config-only"], ["--check"], ["--terminal-only"]):
         raise ValueError("请运行 ./install.sh --help")

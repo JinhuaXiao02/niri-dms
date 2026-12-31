@@ -1,4 +1,4 @@
-"""Stage the two DMS plugins as one ordinary, independently updatable Git checkout."""
+"""Stage the DMS plugins as one ordinary, independently updatable Git checkout."""
 import hashlib
 import json
 import os
@@ -8,7 +8,7 @@ import subprocess
 
 URL = "https://github.com/JinhuaXiao02/niriflow-plugins"
 OLD_URL = "https://github.com/JinhuaXiao02/dms-plugins"
-IDS = ("displayOutput", "remoteDesktop")
+IDS = ("displayOutput", "remoteDesktop", "flowSearch")
 LOCK = ".config/dms/plugins.lock.json"
 DIRECTORY = ".config/dms/plugins"
 # DMS 2.2 Manager.getRepoName uses the first 16 hex digits of SHA-256(repo URL).
@@ -18,6 +18,10 @@ OLD_CHECKOUT = f"{DIRECTORY}/.repos/{OLD_ID}"
 CHECKOUT = f"{DIRECTORY}/.repos/{REPO_ID}"
 TARGETS = (CHECKOUT, *(f"{DIRECTORY}/{name}{suffix}" for name in IDS
                         for suffix in (".meta", "")), LOCK)
+
+
+SEARCH_TARGETS = (f"{DIRECTORY}/flowSearch.meta", f"{DIRECTORY}/flowSearch")
+SETTINGS = ".config/dms/plugin_settings.json"
 
 
 def git(*args):
@@ -62,6 +66,8 @@ def verify(root):
             if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
                 raise ValueError(f"{name} 缺少入口 {key}")
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
+    for name in ("search.py", "documents.py", "quick.py"):
+        compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit
 
 
@@ -91,7 +97,7 @@ def stage_plugins(root, home, stage):
                     or git("-C", old, "config", "--get", "remote.origin.url") != OLD_URL
                     or git("-C", old, "status", "--porcelain")
                     or any(plugins.get(key, {}).get("commit") != git("-C", old, "rev-parse", "HEAD")
-                           for key in IDS)):
+                           for key in IDS if plugins.get(key, {}).get("repo") == OLD_URL)):
                 raise ValueError("旧插件仓库来源、版本异常或有本地修改，保留原文件")
             other = any(k not in IDS and v.get("repo") == OLD_URL for k, v in plugins.items())
             links = (home / DIRECTORY).iterdir()

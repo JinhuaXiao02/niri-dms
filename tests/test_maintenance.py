@@ -59,6 +59,8 @@ class Lifecycle(unittest.TestCase):
             install.write(folder / "plugin.json", {"id": name, "requires_dms": ">=2.1.0",
                                                    "component": "./X.qml", "settings": "./X.qml"})
             (folder / "X.qml").write_text("import QtQuick\nItem {}\n")
+        for filename in ("search.py", "quick.py", "documents.py"):
+            (repo / "flowSearch" / filename).write_text("# mock\n")
         (repo / "remoteDesktop/rdp.py").write_text("# mock\n")
         self.cmd("git", "-C", str(repo), "add", ".")
         self.cmd("git", "-C", str(repo), "commit", "-m", "test plugins")
@@ -278,6 +280,32 @@ class Lifecycle(unittest.TestCase):
         template = install.read(self.repo / install.SESSION)
         self.assertEqual(set(template), {"desktopWidgetInstancePositions", "themeModeAutoMode",
                                         "terminalOverride", "dockPins", "configVersion"})
+
+    def test_search_sync_is_scoped_and_reversible(self):
+        path = self.home / plugins.SETTINGS
+        self.assertTrue(install.read(path)["flowSearch"]["enabled"])
+        data = install.read(path)
+        data["flowSearch"] = {"enabled":False,"trigger":"mine"}
+        install.write(path, data)
+        self.cmd("./install.sh","--config-only")
+        self.assertEqual(install.read(path)["flowSearch"],data["flowSearch"])
+        config = self.home / ".config/niriflow/search.json"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('{"folders":{"/private":"names"}}')
+        self.cmd("python3","-IB","core/installer.py","--search-only")
+        self.assertEqual(install.read(path)["flowSearch"],{"enabled":True,"trigger":"mine"})
+        self.cmd("./restore.sh","--latest")
+        self.assertEqual(install.read(path)["flowSearch"],data["flowSearch"])
+        self.assertIn("/private",config.read_text())
+        self.assertNotIn("/private", self.cmd("./sync.sh"))
+
+    def test_pre_search_backup_targets(self):
+        folder = self.temp / "old-plugins"
+        folder.mkdir()
+        for layout in (plugins.TARGETS, install.UPDATE_TARGETS):
+            old = tuple(p for p in layout if p not in plugins.SEARCH_TARGETS)
+            install.write(folder / "manifest.json", dict.fromkeys(old,False))
+            self.assertEqual(install.backup_targets(folder),old)
 
     def test_plugins_only_and_recovery(self):
         self.assertEqual(plugins.verify(self.home), self.revision)

@@ -135,6 +135,10 @@ def backup_targets(backup):
         families.extend((base, base + UPDATE_EXTRAS))
     families.extend(group + XWAYLAND for group in selected if plugin_sources.CHECKOUT in group)
     families.append(XWAYLAND + (terminals.NIRI,))
+    families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS,))
+    # Snapshots taken before the launcher plugin did not own either of its links.
+    families += [tuple(name for name in group if name not in plugin_sources.SEARCH_TARGETS)
+                 for group in families if plugin_sources.CHECKOUT in group]
     for group in families:
         legacy = tuple(legacy_path(path) for path in group)
         options = [group, legacy]

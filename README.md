@@ -20,6 +20,7 @@ cd niriflow
 
 | 命令 | 功能 |
 | --- | --- |
+| `./niriflow search install` | [安装 DMS 搜索增强](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
 | `./niriflow xwayland` | [安装跟随 DMS 配色的 X11 标题栏](modules/xwayland/README.md)，加 `--rollback` 回退 |
 | `./niriflow doctor` | 检查当前桌面、插件与版本矩阵 |
 | `./niriflow update --candidates` | 预检系统软件源候选版本，不安装 |

@@ -5,5 +5,8 @@
   },
   "remoteDesktop": {
     "enabled": true
+  },
+  "flowSearch": {
+    "enabled": true
   }
 }
