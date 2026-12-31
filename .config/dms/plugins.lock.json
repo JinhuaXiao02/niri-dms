@@ -4,12 +4,12 @@
     "displayOutput": {
       "repo": "https://github.com/JinhuaXiao02/dms-plugins",
       "path": "displayOutput",
-      "commit": "8b3316882b0f3945b6ec611ce24525f32941d9f8"
+      "commit": "938733674d30da2fc38c18f99ad722649c88234a"
     },
     "remoteDesktop": {
       "repo": "https://github.com/JinhuaXiao02/dms-plugins",
       "path": "remoteDesktop",
-      "commit": "8b3316882b0f3945b6ec611ce24525f32941d9f8"
+      "commit": "938733674d30da2fc38c18f99ad722649c88234a"
     }
   }
 }

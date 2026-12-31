@@ -9,7 +9,7 @@ source ./modules/rdp/lamco-disconnect.sh
 umask 077
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
-export HOME="$sandbox/home" XDG_CACHE_HOME="$sandbox/cache"
+export XDG_STATE_HOME="$sandbox/state" HOME="$sandbox/home" XDG_CACHE_HOME="$sandbox/cache"
 target=$HOME/.local/lib/dms-lamco-1.4.6
 conf=$HOME/.config/systemd/user/$lamco_service.d/80-dms-disconnect.conf
 native=1.4.6 state=inactive effective=yes fail=no
@@ -31,9 +31,15 @@ download_verified() {
 lamco_tool() {
     [[ ${#2} == 64 ]]
     case "$1" in
+        lamco-capture.py|capture_gate.rs) : ;;
         build-lamco-disconnect.sh)
-            # shellcheck disable=SC2016  # Expanded by the simulated build script.
-            echo 'mkdir "$XDG_CACHE_HOME/dms-lamco.test"' >"$1" ;;
+            cat >"$1" <<'SH'
+set -eu
+bin=$XDG_CACHE_HOME/dms-lamco.test/target/release/lamco-rdp-server
+mkdir -p "$(dirname "$bin")"
+printf '%s\n' '#!/bin/bash' '# Desktop disconnect: Deactivate All queued' '# DMS capture: fresh frame sent' 'echo lamco-rdp-server 1.4.6' >"$bin"
+SH
+            ;;
         use-lamco-disconnect.sh)
             cat >"$1" <<'SH'
 set -eu
@@ -41,7 +47,7 @@ test -d "$1"
 base=$HOME/.local/lib/dms-lamco-1.4.6
 drop=$HOME/.config/systemd/user/app-io.lamco.rdp-server.service.d/80-dms-disconnect.conf
 mkdir -p "$base" "$(dirname "$drop")" "$HOME/.local/bin"
-printf '%s\n' '#!/bin/bash' '# Desktop disconnect: Deactivate All queued' 'echo lamco-rdp-server 1.4.6' >"$base/lamco-rdp-server"
+cp "$1/target/release/lamco-rdp-server" "$base/"
 touch "$base/launch" "$HOME/.local/bin/lamco-rdp-rollback"
 chmod 700 "$base/"* "$HOME/.local/bin/lamco-rdp-rollback"
 echo 'ExecStart=%h/.local/lib/dms-lamco-1.4.6/launch' >"$drop"
@@ -77,6 +83,21 @@ install_lamco_fix
 effective=no
 reject
 test ! -s "$sandbox/events"
+# Upgrade the former disconnect-only build, without restarting or losing rollback.
+effective=yes
+sed -i '/DMS capture/d' "$target/lamco-rdp-server"
+cp "$target/lamco-rdp-server" "$sandbox/previous"
+fail='hash'
+reject
+cmp "$sandbox/previous" "$target/lamco-rdp-server"
+fail=no
+install_lamco_fix
+cmp "$sandbox/previous" "${XDG_STATE_HOME:-$HOME/.local/state}"/niri-dms/lamco-capture.*/lamco-rdp-server
+grep -q 'DMS capture' "$target/lamco-rdp-server"
+install_lamco_fix
+test "$(cat "$sandbox/events")" = $'deps\ndeps'
+: > "$sandbox/events"
+effective=no
 mv "$conf" "$target/disabled.conf"
 install_lamco_fix
 test ! -f "$conf"

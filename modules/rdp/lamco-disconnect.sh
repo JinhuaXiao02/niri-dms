@@ -68,12 +68,68 @@ lamco_verify_fix() {
         [[ $(systemctl --user show "$lamco_service" -p ExecStart --value) == *"path=$base/launch ;"* ]]
 }
 
+# Update a known installation atomically. A running daemon keeps its original
+# executable until the user restarts it. Never replace the packaged binary.
+lamco_replace_binary() (
+    set -euo pipefail
+    umask 077
+    local base=$HOME/.local/lib/dms-lamco-1.4.6
+    local state=${XDG_STATE_HOME:-$HOME/.local/state}/niri-dms
+    local bin=$base/lamco-rdp-server tmp backup
+    [[ $(lamco_native_version) == 'lamco-rdp-server 1.4.6' ]]
+    lamco_fix_files
+    [[ ! -L $bin && ! -L $base && -O $bin && -O $base ]]
+    tmp=$(mktemp "$base/.capture.XXXXXXXX")
+    trap 'rm -f -- "$tmp"' EXIT
+    install -m700 "$1" "$tmp"
+    grep -aFq 'Desktop disconnect: Deactivate All queued' "$tmp"
+    grep -aFq 'DMS capture: fresh frame sent' "$tmp"
+    [[ $("$tmp" --version | head -1) == 'lamco-rdp-server 1.4.6' ]]
+    mkdir -p "$state"
+    backup=$(mktemp -d "$state/lamco-capture.XXXXXXXX")
+    cp -p -- "$bin" "$backup/"
+    mv -fT -- "$tmp" "$bin"
+    echo "已升级 Lamco 用户程序，服务下次启动时生效。旧版备份在 $backup"
+)
+
+lamco_build_fix() (
+    set -euo pipefail
+    umask 077
+    local project=$PWD work archive=lamco-rdp-server-1.4.6.tar.xz
+    echo '构建 Lamco 主动断开与采集恢复修正版，需要下载源码并占用数 GB 临时空间。'
+    lamco_build_deps
+    mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+    work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
+    trap 'if (( $? != 0 )); then echo "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" >&2; fi
+          rm -rf -- "$work"' EXIT
+    cd "$work"
+    lamco_tool build-lamco-disconnect.sh 576f69da8764c46aaa03957e154bf6fc70d985d4931a9708848681b0f55dfcb0
+    lamco_tool lamco-capture.py 88a56af4a708839193f040693cd0c15ceaa9f9788aa2002662f2e5c6488c0202
+    lamco_tool capture_gate.rs cfaedb0466faca0bcd051123fc4b598f19a6c444d429726a657f2bca8487b831
+    lamco_tool use-lamco-disconnect.sh 8dc94a337ab18bb090f7400bf8672c175afcbca8a320ad8b8fbb88cc8acc085b
+    download_verified "$lamco_release/$archive" "$archive" cfd616713a2577c44e530fee3fb76ba4663bb4585e55021efd7aebc5795c6d6c
+    lamco_rust
+    XDG_CACHE_HOME="$work" CARGO_TARGET_DIR=target bash build-lamco-disconnect.sh "$work/$archive"
+    if [[ $1 == upgrade ]]; then
+        lamco_replace_binary "$work"/dms-lamco.*/target/release/lamco-rdp-server
+    else
+        bash use-lamco-disconnect.sh "$work"/dms-lamco.*
+    fi
+)
+
+lamco_ensure_capture() {
+    if grep -aFq 'DMS capture: fresh frame sent' "$HOME/.local/lib/dms-lamco-1.4.6/lamco-rdp-server"; then
+        echo '已确认 Lamco 主动断开和采集恢复修正，跳过构建。'
+    else
+        lamco_build_fix upgrade
+    fi
+}
+
 install_lamco_fix() (
     set -euo pipefail
     umask 077
-    local base=$HOME/.local/lib/dms-lamco-1.4.6 project=$PWD work
+    local base=$HOME/.local/lib/dms-lamco-1.4.6
     local drop=$HOME/.config/systemd/user/$lamco_service.d/80-dms-disconnect.conf
-    local archive=lamco-rdp-server-1.4.6.tar.xz
     if [[ $(lamco_native_version) != 'lamco-rdp-server 1.4.6' ]]; then
         echo '断开修正仅适配原生 Lamco 1.4.6。已保留当前版本，未应用修正。' >&2
         exit 1
@@ -85,6 +141,7 @@ install_lamco_fix() (
         fi
         lamco_fix_files || { echo '回退前的修正版未通过验证，保留原版。' >&2; exit 1; }
         grep -Fxq 'ExecStart=%h/.local/lib/dms-lamco-1.4.6/launch' "$base/disabled.conf"
+        lamco_ensure_capture
         mkdir -p "$(dirname "$drop")"
         mv "$base/disabled.conf" "$drop"
         if ! systemctl --user daemon-reload || ! lamco_verify_fix; then
@@ -101,7 +158,7 @@ install_lamco_fix() (
             echo '现有 Lamco 覆盖配置未通过验证，请检查服务和修正版文件，未覆盖。' >&2
             exit 1
         fi
-        echo '已确认 Lamco 1.4.6 主动断开修正配置，跳过构建。'
+        lamco_ensure_capture
         exit 0
     fi
     if [[ -e $base || -L $base || -L $drop || -e $HOME/.local/bin/lamco-rdp-rollback ]]; then
@@ -112,19 +169,8 @@ install_lamco_fix() (
         echo '请先关闭原版远程桌面，再运行 ./install.sh --lamco-only。未中断现有连接。' >&2
         exit 1
     fi
-    echo '首次构建 Lamco 主动断开修正版，需要下载源码并占用数 GB 临时空间。'
-    lamco_build_deps
-    mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
-    work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
-    trap 'if (( $? != 0 )); then echo "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" >&2; fi
-          rm -rf -- "$work"' EXIT
-    cd "$work"
-    lamco_tool build-lamco-disconnect.sh 08f32f555d8072c8f3bcb5e43228603c821a719ed33e2f04a7a82e9e72dd6656
-    lamco_tool use-lamco-disconnect.sh 80571c33b12e3cc71cdfc5397d3e21c5d19339215860a48c5fbd3ae8241040a4
-    download_verified "$lamco_release/$archive" "$archive" cfd616713a2577c44e530fee3fb76ba4663bb4585e55021efd7aebc5795c6d6c
-    lamco_rust
-    XDG_CACHE_HOME="$work" CARGO_TARGET_DIR=target bash build-lamco-disconnect.sh "$work/$archive"
-    bash use-lamco-disconnect.sh "$work"/dms-lamco.*
+    lamco_build_fix install
     lamco_verify_fix || { echo '未确认 Lamco 修正版配置生效。' >&2; exit 1; }
-    echo 'Lamco 主动断开修正版已配置。'
+    grep -aFq 'DMS capture: fresh frame sent' "$base/lamco-rdp-server"
+    echo 'Lamco 主动断开和采集恢复修正版已配置。'
 )
