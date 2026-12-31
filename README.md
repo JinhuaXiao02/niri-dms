@@ -16,19 +16,6 @@ cd niriflow
 
 从菜单选择 Kitty、Ghostty 或两者都装。已准备依赖时可以使用 `./install.sh --config-only`。已有桌面可单独用 `./niriflow terminal` 切换默认终端。普通更新不需要重装。支持范围和影响见[安装指南](docs/install.md)。
 
-## 从 niri-dms 升级
-
-在原项目目录执行。若有本地改动，请先保留自己的修改。无需移动旧目录。
-
-```bash
-git remote set-url origin https://github.com/JinhuaXiao02/niriflow.git
-git pull --ff-only
-./niriflow migrate
-./niriflow doctor
-```
-
-迁移会先备份插件，保留插件 ID、显示器布局和个人设置。旧备份仍可通过 `./restore.sh --list` 查找。已在运行的 DMS 如未刷新插件，可在空闲时重新登录。
-
 ## 日常命令
 
 | 命令 | 功能 |
@@ -37,8 +24,8 @@ git pull --ff-only
 | `./niriflow update --candidates` | 预检系统软件源候选版本，不安装 |
 | `./niriflow update` | 备份配置，检查候选组合，运行包管理器并复检。Arch 系执行完整系统升级 |
 | `./niriflow upgrade` | 仅快进项目代码到最新稳定版本标签，不重装桌面 |
-| `./niriflow migrate` | 同步主项目锁定的插件并迁移旧地址 |
-| `./niriflow restore --list` | 列出新旧备份 |
+| `./install.sh --plugins-only` | [同步主项目锁定的插件](docs/install.md#插件安装与更新)，保留个人设置 |
+| `./niriflow restore --list` | 列出配置备份 |
 | `./niriflow sync` | 在本地预览可公开的配置差异 |
 
 保留 `install.sh`、`update.sh`、`restore.sh`、`sync.sh`。默认使用 stable 通道，未验证组合先在虚拟机通过 experimental 通道试用。配置备份无法降级系统包。

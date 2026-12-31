@@ -34,7 +34,7 @@ case "${1:-}" in
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '--lamco-only 仅安装或升级 Lamco 主动断开和采集恢复修正版，不改桌面和防火墙。'
-        echo '--plugins-only 仅迁移两个插件到项目锁定版本，保留设置，不安装软件或切换服务。'
+        echo '--plugins-only 仅同步两个插件到项目锁定版本，保留设置，不安装软件或切换服务。'
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
         echo '--vmware-only 只检测和部署 VMware 客户机适配，保留桌面设置。'
         exit 0 ;;

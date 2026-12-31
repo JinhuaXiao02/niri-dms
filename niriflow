@@ -18,7 +18,7 @@ case "$action" in
   install    初次安装                 terminal   终端选择
   doctor     检查本机版本和配置       rdp        部署 Lamco
   update     升级系统包               upgrade    只更新项目仓库
-  migrate    迁移插件和旧仓库地址     restore    列出或恢复备份
+  migrate    同步插件和仓库地址       restore    列出或恢复备份
   sync       预览可公开的设置         version    版本
 更新参数见 ./niriflow update --help。默认使用 stable 通道。' ;;
     *) echo '未知命令，请运行 ./niriflow --help' >&2; exit 2 ;;

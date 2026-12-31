@@ -1,6 +1,6 @@
 # 维护指南
 
-先阅读[版本通道和迁移](compatibility.md)。旧的 niri-dms-backups 目录仍可直接读取。
+更新前请查阅[版本兼容与升级](compatibility.md)，确认适合当前设备的更新通道。
 
 ## 日常维护
 

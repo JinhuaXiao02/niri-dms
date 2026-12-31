@@ -51,23 +51,22 @@ git clone https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./insta
 
 [VMware 模块说明](../modules/vmware/README.md)包含检查、撤销、共享文件夹、自动分辨率和 Linux 宿主机可选剪贴板助手。部分原生 Wayland 应用复制后需要在宿主机使用该助手以免粘贴到上一次复制的内容。
 
-## 插件安装和旧版迁移
+## 插件安装与更新
 
 [显示器切换和远程桌面](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定两个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
 
-如果旧版出现 `repository does not exist`，可在主项目目录单独迁移。请先结束 DMS 插件更新或安装操作。
+完整安装和仅配置安装都会部署两个插件。需要单独同步插件时，等 DMS 中的安装或更新操作结束，再在主项目目录运行：
 
 ```bash
-git pull --ff-only
 ./install.sh --plugins-only
 ```
 
-此命令以普通用户运行。它会先在临时目录校验插件，再备份和替换两个插件、共享 Git 仓库、来源记录及锁文件。它保留其他插件、已有开关、显示器布局、快捷键和远程桌面服务状态。旧的同名插件目录会进入备份，手动修改过的源文件不会自动合并。新共享仓库有未提交改动时停止。安装后在 DMS 设置中重新检查更新，必要时重新加载插件。
+安装器先在临时目录校验插件，再备份并更新共享 Git 工作区、插件链接、来源记录和锁文件。工作区有未提交的改动时会停止。其他插件、个人设置、显示器布局和远程桌面服务状态保持不变。若 DMS 没有显示变更，可重新加载插件。
 
 - 两个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
 - DMS 界面对未列入注册表的插件可能跳过更新检查。可分别运行 `dms plugins update --check displayOutput` 和 `dms plugins update --check remoteDesktop`，只检查版本。
-- 使用 `git pull --ff-only` 后再执行 `./install.sh --plugins-only`，可将两者统一到主项目验证过的版本。如果已经在 DMS 中更新到更高版本，这一步可能回退插件。
-- 插件迁移备份也可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。
+- 同步以当前项目的锁文件为准。如果你在 DMS 中安装了更新版本，同步后可能回到较早版本。
+- 插件备份可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。
 
 ## 图形登录
 
@@ -77,7 +76,7 @@ git pull --ff-only
 
 `--config-only`、`--check`、配置恢复和日常升级不会配置登录管理器。桌面配置备份不包含系统级登录设置。在 Fedora 的本地 kmscon 终端仍可使用 `kmscon-launch-gui niri-session` 手动启动桌面。
 
-## 迁移行为
+## 安装时会改动哪些文件
 
 - 模板已移除原机专属的显卡脚本、服务片段及显示器快照。安装器用当前用户的家目录启动脚本，由 niri 选择渲染设备。新设备没有既有布局时自动识别屏幕，已有的输出布局会保留。
 - 安装器会替换 niri 主配置和 dms 子目录、DMS 主设置、显示器插件、远程桌面插件、光标主题及配套启动脚本。它合并插件注册信息和会话偏好，保留目标机其他插件、壁纸和显示器设置。原壁纸图片、搜索历史、剪贴板、认证数据、笔记和另一套桌面主题均未打包。
