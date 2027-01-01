@@ -2,6 +2,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 umask 077
+. ./core/console.sh
+install_language
 
 choice=
 preferred=
@@ -18,46 +20,46 @@ mode=()
 while (( $# )); do
     case "$1" in
         --font-profile)
-            [[ -z $font_profile && ${2:-} =~ ^(modern|gnome|noto|cjk|keep)$ ]] || { echo '请指定 --font-profile modern|gnome|noto|cjk|keep' >&2; exit 2; }
+            [[ -z $font_profile && ${2:-} =~ ^(modern|gnome|noto|cjk|keep)$ ]] || { install_text '请指定 --font-profile modern|gnome|noto|cjk|keep' 'Specify --font-profile modern|gnome|noto|cjk|keep' >&2; exit 2; }
             font_profile=$2
             shift 2 ;;
         --ligatures)
-            [[ -z $ligatures && ${2:-} =~ ^(on|off)$ ]] || { echo '请指定 --ligatures on|off' >&2; exit 2; }
+            [[ -z $ligatures && ${2:-} =~ ^(on|off)$ ]] || { install_text '请指定 --ligatures on|off' 'Specify --ligatures on|off' >&2; exit 2; }
             ligatures=$2
             shift 2 ;;
         --prompt-effects)
-            [[ -z $prompt_effects && ${2:-} =~ ^(auto|full|off)$ ]] || { echo '请指定 --prompt-effects auto|full|off' >&2; exit 2; }
+            [[ -z $prompt_effects && ${2:-} =~ ^(auto|full|off)$ ]] || { install_text '请指定 --prompt-effects auto|full|off' 'Specify --prompt-effects auto|full|off' >&2; exit 2; }
             prompt_effects=$2
             shift 2 ;;
         --fastfetch)
-            [[ -z $fetch_choice && ${2:-} =~ ^(always|once|manual|keep)$ ]] || { echo '请指定 --fastfetch always|once|manual|keep' >&2; exit 2; }
+            [[ -z $fetch_choice && ${2:-} =~ ^(always|once|manual|keep)$ ]] || { install_text '请指定 --fastfetch always|once|manual|keep' 'Specify --fastfetch always|once|manual|keep' >&2; exit 2; }
             fetch_choice=$2
             shift 2 ;;
         --fastfetch-ip)
-            [[ -z $fetch_ip && ${2:-} =~ ^(show|hide)$ ]] || { echo '请指定 --fastfetch-ip show|hide' >&2; exit 2; }
+            [[ -z $fetch_ip && ${2:-} =~ ^(show|hide)$ ]] || { install_text '请指定 --fastfetch-ip show|hide' 'Specify --fastfetch-ip show|hide' >&2; exit 2; }
             fetch_ip=$2
             shift 2 ;;
         --prompt-style)
-            [[ -z $prompt_style && ${2:-} =~ ^(capsule|powerline|line)$ ]] || { echo '请指定 --prompt-style capsule|powerline|line' >&2; exit 2; }
+            [[ -z $prompt_style && ${2:-} =~ ^(capsule|powerline|line)$ ]] || { install_text '请指定 --prompt-style capsule|powerline|line' 'Specify --prompt-style capsule|powerline|line' >&2; exit 2; }
             prompt_style=$2
             shift 2 ;;
         --shell)
-            [[ -z $shell_choice && ${2:-} =~ ^(keep|fish|bash|zsh)$ ]] || { echo '请指定 --shell keep|fish|bash|zsh' >&2; exit 2; }
+            [[ -z $shell_choice && ${2:-} =~ ^(keep|fish|bash|zsh)$ ]] || { install_text '请指定 --shell keep|fish|bash|zsh' 'Specify --shell keep|fish|bash|zsh' >&2; exit 2; }
             shell_choice=$2
             shift 2 ;;
         --prompt)
-            [[ -z $prompt_choice && ${2:-} =~ ^(keep|starship)$ ]] || { echo '请指定 --prompt keep|starship' >&2; exit 2; }
+            [[ -z $prompt_choice && ${2:-} =~ ^(keep|starship)$ ]] || { install_text '请指定 --prompt keep|starship' 'Specify --prompt keep|starship' >&2; exit 2; }
             prompt_choice=$2
             shift 2 ;;
         --playerctl)
             if [[ -n $playerctl_choice || ( ${2:-} != install && ${2:-} != skip ) ]]; then
-                echo '请只指定一次 --playerctl install 或 --playerctl skip。' >&2
+                install_text '请只指定一次 --playerctl install 或 --playerctl skip。' 'Specify --playerctl install or skip only once.' >&2
                 exit 2
             fi
             playerctl_choice=$2
             shift 2 ;;
         --terminal|--default-terminal)
-            [[ $# -ge 2 && -n $2 ]] || { echo "$1 缺少参数。" >&2; exit 2; }
+            [[ $# -ge 2 && -n $2 ]] || { install_text "$1 缺少参数。" "Missing value for $1." >&2; exit 2; }
             if [[ $1 == --terminal ]]; then
                 [[ -z $choice ]] || exit 2
                 choice=$2
@@ -74,19 +76,19 @@ set -- "${mode[@]}"
 unset NIRIFLOW_FONTS NIRIFLOW_LIGATURES
 case "${1:-}" in
     ''|--check|--config-only|--fonts-only) ;;
-    *) [[ -z $font_profile && -z $ligatures ]] || { echo '该模式不处理字体方案。' >&2; exit 2; } ;;
+    *) [[ -z $font_profile && -z $ligatures ]] || { install_text '该模式不处理字体方案。' 'Font options are not supported in this mode.' >&2; exit 2; } ;;
 esac
 unset NIRIFLOW_FASTFETCH NIRIFLOW_FASTFETCH_IP
 case "${1:-}" in
     ''|--check|--config-only|--terminal-only|--fastfetch-only) ;;
-    *) [[ -z $fetch_choice && -z $fetch_ip ]] || { echo '此模式不支持 Fastfetch 选项。' >&2; exit 2; } ;;
+    *) [[ -z $fetch_choice && -z $fetch_ip ]] || { install_text '此模式不支持 Fastfetch 选项。' 'This mode does not support Fastfetch options.' >&2; exit 2; } ;;
 esac
 if [[ -n $prompt_style || -n $prompt_effects ]]; then
-    [[ $prompt_choice != keep ]] || { echo '提示符样式和动效需要启用 Starship。' >&2; exit 2; }
+    [[ $prompt_choice != keep ]] || { install_text '提示符样式和动效需要启用 Starship。' 'Prompt styles and effects require Starship.' >&2; exit 2; }
     prompt_choice=starship
 fi
 if [[ -n $playerctl_choice && $# != 0 ]]; then
-    echo '--playerctl 仅用于完整安装。' >&2
+    install_text '--playerctl 仅用于完整安装。' '--playerctl is only for a full installation.' >&2
     exit 2
 fi
 case "${1:-}" in
@@ -94,10 +96,42 @@ case "${1:-}" in
         [[ -z $preferred ]] || exit 2
         case "$choice" in ''|kitty|ghostty|both) ;; *) exit 2 ;; esac ;;
     ''|--check|--config-only|--terminal-only) ;;
-    *) [[ -z $choice && -z $preferred && -z $shell_choice && -z $prompt_choice ]] || { echo '该模式不处理终端选项。' >&2; exit 2; } ;;
+    *) [[ -z $choice && -z $preferred && -z $shell_choice && -z $prompt_choice ]] || { install_text '该模式不处理终端选项。' 'This mode does not support terminal options.' >&2; exit 2; } ;;
 esac
 case "${1:-}" in
     -h|--help)
+        if [[ $NIRIFLOW_INSTALL_LANG == en ]]; then
+            cat <<'HELP'
+Usage: ./install.sh [mode] [options]
+Run without a mode for interactive installation. Log out of Niri and DMS first.
+An existing login manager is kept. New RDP installations start disabled.
+
+  --check                  Validate without deploying
+  --config-only            Skip package installation
+  --restore DIRECTORY      Restore a configuration backup
+  --terminal-only          Install and set the terminal on an existing desktop
+  --fonts-only             Configure fonts
+  --shell-only [--rollback] Configure or undo terminal startup settings
+  --fastfetch-only         Configure system information at terminal startup
+  --xwayland-only [--rollback] Set up or undo X11 title bar integration
+  --plugins-only           Sync pinned plugins without changing settings
+  --search-only            Enable search (no folders indexed by default)
+  --vmware-only            Install VMware guest integration
+  --lamco-only             Install or update the Lamco fixes
+  --rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all]  TCP 3389 (default keep)
+
+  --terminal kitty|ghostty|both  [--default-terminal kitty|ghostty]
+  --font-profile modern|gnome|noto|cjk|keep  [--ligatures on|off]
+  --shell keep|fish|bash|zsh  --prompt keep|starship
+  --prompt-style capsule|powerline|line  --prompt-effects auto|full|off
+  --fastfetch always|once|manual|keep  --fastfetch-ip show|hide
+  --playerctl install|skip  Reuse if present. Media keys need playerctl.
+
+Set NIRIFLOW_INSTALL_LANG to auto, en or zh to select the menu language.
+HELP
+            exit 0
+        fi
+        echo '安装菜单语言可通过 NIRIFLOW_INSTALL_LANG=auto、en 或 zh 选择。'
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
@@ -135,10 +169,12 @@ case "${1:-}" in
     --rdp-firewall) shift; exec python3 -I modules/rdp/firewall.py "$@" ;;
     --search-only|--terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
     '') [[ $# == 0 ]] || exit 2 ;;
-    *) echo '参数错误，请运行 ./install.sh --help' >&2; exit 2 ;;
+    *) install_text '参数错误，请运行 ./install.sh --help' \
+        "Invalid arguments. Run ./install.sh --help." >&2; exit 2 ;;
 esac
 if (( EUID == 0 )); then
-    echo '请用普通用户执行，安装软件包时才会调用 sudo。' >&2
+    install_text '请用普通用户执行，安装软件包时才会调用 sudo。' \
+        "Run as a regular user. The installer calls sudo when needed." >&2
     exit 1
 fi
 unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE NIRIFLOW_PROMPT_EFFECTS
@@ -198,7 +234,8 @@ if [[ ${1:-} == --search-only ]]; then
     exit 0
 fi
 if [[ ${1:-} != --lamco-only && ${1:-} != --check && ${1:-} != --plugins-only ]] && { [[ -n ${NIRI_SOCKET:-} ]] || pgrep -u "$UID" -x 'niri|dms' >/dev/null; }; then
-    echo '请退出 niri 和 DMS，在其他桌面或 TTY 中执行，避免热重载和并发写入。' >&2
+    install_text '请退出 niri 和 DMS，在其他桌面或 TTY 中执行，避免热重载和并发写入。' \
+        "Log out of Niri and DMS first. Switching TTYs alone leaves the session running." >&2
     exit 1
 fi
 # Check the actual renderer before changing packages or the display manager.
@@ -208,11 +245,12 @@ if [[ -z ${1:-} || ${1:-} == --check || ${1:-} == --config-only ]] &&
         if python3 -IB modules/vmware/graphics.py; then
             :
         elif [[ $? == 1 && ${1:-} != --check && -t 0 ]]; then
-            read -r -p '仍要继续吗？[y/N] ' answer || exit 1
+            read -r -p "$(install_text '仍要继续吗？[y/N] ' \
+                "Continue anyway? [y/N] ")" answer || exit 1
             [[ ${answer,,} == y || ${answer,,} == yes ]] || exit 1
         fi
     else
-        echo '请在 VMware 显示器设置中确认已开启 3D 加速。' >&2
+        install_text '请在 VMware 显示器设置中确认已开启 3D 加速。' 'Check VMware display settings for 3D acceleration.' >&2
     fi
 fi
 unset NIRIFLOW_XWAYLAND
@@ -240,7 +278,8 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         install_fonts
     else
         [[ -f $HOME/.config/niri/config.kdl && -f $HOME/.local/state/dms/session.json ]] || {
-            echo '请先运行完整安装。' >&2; exit 1;
+            install_text '请先运行完整安装。' \
+                "Run the full installation first." >&2; exit 1;
         }
         install_terminal_packages
     fi
@@ -278,6 +317,7 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     . ./modules/greeter/install.sh
     install_greeter
     install_lamco_fix
+    install_text '安装完成。请在登录界面选择 Niri。' 'Installation complete. Select Niri at the login screen.'
     exit 0
 fi
 exec python3 -IB core/installer.py "$@"

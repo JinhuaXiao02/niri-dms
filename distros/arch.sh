@@ -10,12 +10,14 @@ install_arch() {
        [[ $current == "niri "* ]] && candidate=$(pacman -Sp --print-format '%n %v' niri 2>/dev/null); then
         candidate=$(awk '$1=="niri" {print $2;exit}' <<<"$candidate")
         if [[ -n $candidate && $(vercmp "${current#niri }" "$candidate") -gt 0 ]]; then
-            echo "保留 $current，当前软件源候选版本 $candidate 较旧。"
+            install_text "保留 $current，当前软件源候选版本 $candidate 较旧。" \
+                "Keeping $current. The repository version ($candidate) is older."
             packages=("${packages[@]:1}")
         fi
     fi
     pacman -Sp --print-format '%n' "${packages[@]}" >/dev/null || {
-        echo '请先检查系统更新和软件源，或装好依赖后运行 --config-only。' >&2
+        install_text '请先检查系统更新和软件源，或装好依赖后运行 --config-only。' \
+            'Check system updates and repositories, or install dependencies first and use --config-only.' >&2
         return 1
     }
     install_selected "${packages[@]}"

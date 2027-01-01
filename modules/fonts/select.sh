@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+. ./core/console.sh
 select_fonts() {
     local mode=$1 profile=$2 ligatures=$3 answer saved=modern features=off
     local state=$HOME/.config/niriflow/fonts/selection
@@ -6,9 +7,11 @@ select_fonts() {
         read -r saved features < "$state" || return 2
     fi
     if [[ -t 0 && -z $profile && ( -z $mode || $mode == --fonts-only ) ]]; then
-        printf '\n字体方案\n  1) 现代开发 · Inter + JetBrains Mono（推荐）\n  2) GNOME · Adwaita Sans + Mono\n  3) 通用 · Noto Sans + Mono\n  4) 中文 · Noto Sans CJK SC + Sarasa Mono SC\n  5) 保留现有字体\n'
+        install_text $'\n字体方案\n  1) 现代开发 · Inter + JetBrains Mono（推荐）\n  2) GNOME · Adwaita Sans + Mono\n  3) 通用 · Noto Sans + Mono\n  4) 中文 · Noto Sans CJK SC + Sarasa Mono SC\n  5) 保留现有字体' \
+            $'\nFont profile\n  1) Modern: Inter + JetBrains Mono (recommended)\n  2) GNOME: Adwaita Sans + Mono\n  3) Noto Sans + Mono\n  4) Chinese: Noto Sans CJK SC + Sarasa Mono SC\n  5) Keep current fonts'
         while true; do
-            read -r -p "输入 1–5，回车使用 $saved  " answer || return 2
+            read -r -p "$(install_text "输入 1–5，回车使用 $saved  " \
+                "Select 1-5 [Enter: $saved] ")" answer || return 2
             case "$answer" in
                 1) profile=modern ;; 2) profile=gnome ;; 3) profile=noto ;;
                 4) profile=cjk ;; 5) profile=keep ;; '') profile=$saved ;; *) continue ;;
@@ -17,7 +20,8 @@ select_fonts() {
         done
         if [[ $profile != keep && -z $ligatures ]]; then
             while true; do
-                read -r -p "终端编程连字 on/off [$features] " answer || return 2
+                read -r -p "$(install_text "终端编程连字 on/off [$features] " \
+                    "Programming ligatures on/off [$features] ")" answer || return 2
                 case "${answer,,}" in on|off) ligatures=${answer,,} ;; '') break ;; *) continue ;; esac
                 break
             done
@@ -25,7 +29,8 @@ select_fonts() {
     fi
     profile=${profile:-$saved}
     case "$profile" in modern|gnome|noto|cjk|keep) ;; *) return 2 ;; esac
-    [[ $profile != keep || -z $ligatures ]] || { echo '保留字体时不能同时更改连字。' >&2; return 2; }
+    [[ $profile != keep || -z $ligatures ]] || { install_text '保留字体时不能同时更改连字。' \
+        "Cannot change ligatures when keeping current fonts." >&2; return 2; }
     export NIRIFLOW_FONTS=$profile NIRIFLOW_LIGATURES=${ligatures:-$features}
     [[ $NIRIFLOW_LIGATURES == on || $NIRIFLOW_LIGATURES == off ]]
 }
@@ -34,7 +39,8 @@ install_fonts() {
     [[ $NIRIFLOW_FONTS != keep ]] || return 0
     if type -P python3 >/dev/null && type -P fc-list >/dev/null && type -P curl >/dev/null &&
         python3 -B -c 'from modules.fonts.config import ready; raise SystemExit(not ready())'; then
-        echo '字体依赖已满足，跳过系统软件包安装。'
+        install_text '字体依赖已满足，跳过系统软件包安装。' \
+            "Font dependencies already installed."
         return 0
     fi
     local -a packages=()
@@ -62,7 +68,8 @@ install_fonts() {
                 noto) packages+=(fonts-noto-core fonts-noto-mono) ;;
                 cjk) packages+=(7zip) ;;
             esac ;;
-        *) echo "请先准备字体依赖，当前系统 $ID 不支持自动安装。" >&2; return 1 ;;
+        *) install_text "请先准备字体依赖，当前系统 $ID 不支持自动安装。" \
+            "Install font dependencies manually on $ID." >&2; return 1 ;;
     esac
     if ! type -P curl >/dev/null; then packages+=(curl); fi
     if ! type -P python3 >/dev/null; then packages+=(python3); fi

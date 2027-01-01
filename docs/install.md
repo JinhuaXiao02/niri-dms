@@ -8,6 +8,10 @@
 git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow && ./install.sh
 ```
 
+Linux 文字控制台（如 Ctrl + Alt + F3 打开的 TTY）自动使用英文安装菜单，图形终端默认显示中文。切换到 TTY 前请先注销 Niri。脚本在交互模式检查终端设备和 `TERM=linux`，不会修改系统语言。菜单编号、默认值和安装行为不随语言变化。个别模块的进度和诊断日志仍可能显示中文。
+
+可以只为本次安装指定语言，例如 `NIRIFLOW_INSTALL_LANG=en ./install.sh`。改用 `zh` 强制中文，`auto` 恢复自动识别。用 `./install.sh --help` 可先检查显示语言。
+
 已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。只在新装或明确要覆盖本机配置时运行 `./install.sh`，平时升级请用 `./update.sh`。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开所选终端，Super + Shift + / 查看快捷键。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |

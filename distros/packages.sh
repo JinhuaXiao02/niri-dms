@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+. ./core/console.sh
 # Sourced by install.sh. Leave dependency and conflict decisions to the package manager.
 case "${NIRI_DMS_TERMINALS:-kitty}" in
     kitty) terminal_packages=(kitty) ;;
@@ -64,7 +65,8 @@ install_available() {
         if grep -Fxq "$pkg" <<<"$available"; then
             packages+=("$pkg")
         else
-            echo "可选包不可用，跳过 $pkg"
+            install_text "可选包不可用，跳过 $pkg" \
+                "Skipping unavailable optional package: $pkg"
         fi
     done
     install_selected "${packages[@]}"
@@ -81,22 +83,27 @@ select_playerctl() {
     local choice=${1:-} answer path
     media_packages=()
     if path=$(type -P playerctl) && [[ -f $path && -x $path ]]; then
-        echo '已检测到 playerctl，直接复用。'
+        install_text '已检测到 playerctl，直接复用。' \
+            "Using existing playerctl."
         return 0
     fi
     if [[ -z $choice && -t 0 ]]; then
-        echo '未检测到 playerctl。跳过会保留快捷键绑定，但播放/暂停、停止、上一首和下一首将不可用。'
+        install_text '未检测到 playerctl。跳过会保留快捷键绑定，但播放/暂停、停止、上一首和下一首将不可用。' \
+            "Media keys need playerctl. Skipping keeps the bindings but disables playback control."
         while true; do
-            read -r -p '安装 playerctl？[Y/n] ' answer || return 2
+            read -r -p "$(install_text '安装 playerctl？[Y/n] ' \
+                "Install playerctl? [Y/n] ")" answer || return 2
             case "${answer,,}" in
                 y|yes|'') choice=install; break ;;
                 n|no) choice=skip; break ;;
-                *) echo '请输入 y 或 n。' >&2 ;;
+                *) install_text '请输入 y 或 n。' \
+                    "Enter y or n." >&2 ;;
             esac
         done
     fi
     if [[ $choice == skip ]]; then
-        echo '已跳过 playerctl。媒体键需要安装它才能使用。'
+        install_text '已跳过 playerctl。媒体键需要安装它才能使用。' \
+            "Skipped playerctl. Media keys will not work until it is installed."
     else
         media_packages=(playerctl)
     fi

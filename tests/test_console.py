@@ -1,0 +1,114 @@
+"""Exercise the real installer up to package selection in an isolated PTY."""
+import os
+from pathlib import Path
+import pty
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+ANSWERS = "3\n1\noff\n2\n2\nA\n1\n1\nn\n"
+EXPECTED = "both kitty modern off fish starship capsule auto always skip"
+
+
+class Menus(unittest.TestCase):
+    def setUp(self):
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        self.base = Path(sandbox.name)
+        self.bin = self.base / "bin"
+        self.bin.mkdir()
+        # No actual package manager, sudo, systemctl or desktop is reachable.
+        for tool in ("bash", "cat", "dirname", "python3", "tty"):
+            (self.bin / tool).symlink_to(shutil.which(tool))
+        self.stub("pgrep", "exit 1")
+        self.stub("systemd-detect-virt", "echo none")
+        self.stub("lamco-rdp-server", "exit 1")
+        self.stub("ufw", "exit 1")
+        self.stub("sudo", '''echo "$*" >> "$HOME/calls"
+case "$*" in
+    "ufw status") echo 'Status: active' ;;
+    *) exit 81 ;;
+esac''')
+        for item in ("install.sh", "modules", "core"):
+            (self.base / item).symlink_to(ROOT / item)
+        (self.base / "distros").mkdir()
+        for source in (ROOT / "distros").glob("*.sh"):
+            shutil.copy(source, self.base / "distros")
+        with (self.base / "distros/packages.sh").open("a") as f:
+            f.write('''
+install_packages() {
+    select_playerctl "$1"
+    echo "$NIRI_DMS_TERMINALS $NIRI_DMS_DEFAULT $NIRIFLOW_FONTS $NIRIFLOW_LIGATURES" \\
+        "$NIRIFLOW_SHELL $NIRIFLOW_PROMPT $NIRIFLOW_PROMPT_STYLE $NIRIFLOW_PROMPT_EFFECTS" \\
+        "$NIRIFLOW_FASTFETCH ${media_packages[*]:-skip}"
+    exit 0
+}
+''')
+
+    def stub(self, name, body):
+        path = self.bin / name
+        path.unlink(missing_ok=True)
+        path.write_text("#!/bin/sh\n" + body + "\n")
+        path.chmod(0o700)
+
+    def invoke(self, *args, term="linux", lang="auto", answers=ANSWERS, rc=0, **extra):
+        env = dict(PATH=str(self.bin), HOME=str(self.base), TERM=term,
+                   NIRIFLOW_INSTALL_LANG=lang, **extra)
+        master, slave = pty.openpty()
+        try:
+            if answers is not None:
+                os.write(master, answers.encode())
+            r = subprocess.run(["./install.sh", *args], cwd=self.base, env=env,
+                               stdin=slave if answers is not None else subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=6)
+        finally:
+            os.close(master)
+            os.close(slave)
+        self.assertEqual(r.returncode, rc, r.stdout)
+        return r.stdout.decode()
+
+    def test_same_selections(self):
+        for term, lang, english in [("linux", "auto", True), ("xterm-kitty", "auto", False),
+                                    ("linux", "zh", False), ("xterm-256color", "en", True)]:
+            with self.subTest(term=term, lang=lang):
+                out = self.invoke(term=term, lang=lang)
+                self.assertEqual(out.isascii(), english, out)
+                self.assertIn("Choose a terminal" if english else "选择终端", out)
+                self.assertIn(EXPECTED, out)
+
+    def test_device_and_retries(self):
+        self.stub("tty", "echo /dev/tty3")
+        out = self.invoke(term="xterm", answers="bad\n" + ANSWERS[:-2] + "?\nn\n")
+        self.assertTrue(out.isascii(), out)
+        self.assertIn("Enter 1, 2, 3 or 4", out)
+        self.assertIn("Enter y or n", out)
+        self.assertIn(EXPECTED, out)
+        self.assertIn("Log out", self.invoke(NIRI_SOCKET="busy", rc=1))
+
+    def test_defaults_and_noninteractive(self):
+        out = self.invoke(answers="\n" * 9)
+        self.assertIn("kitty kitty modern off fish starship capsule auto always playerctl", out)
+        self.assertTrue(self.invoke("--help").isascii())
+        self.assertIn("用法", self.invoke("--help", answers=None))
+        self.assertIn("auto, en or zh", self.invoke(lang="typo", rc=2))
+
+    def test_vmware_confirmation(self):
+        self.stub("systemd-detect-virt", "echo vmware")
+        self.stub("python3", 'test "$2" = modules/vmware/graphics.py || exit 80; exit 1')
+        self.assertIn("Continue anyway? [y/N]", self.invoke(answers="\n", rc=1))
+        self.assertIn(EXPECTED, self.invoke(answers="y\n" + ANSWERS))
+
+    def test_firewall(self):
+        out = self.invoke("--rdp-firewall", answers="2\n0.0.0.0/0\n9\n\n")
+        self.assertTrue(out.isascii(), out)
+        self.assertIn("Keep current rules", out)
+        self.assertIn("Trusted source", out)
+        self.assertIn("Invalid choice", out)
+        self.assertIn("保留现有规则", self.invoke("--rdp-firewall", term="xterm", answers="1\n"))
+        self.assertEqual((self.base / "calls").read_text().splitlines(), ["ufw status"] * 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,8 @@
 
 ## 开发版
 
+- Linux 文字控制台自动使用英文安装菜单，涵盖终端、字体、Shell、Fastfetch、媒体键、VMware 提示和远程防火墙。图形终端继续使用中文，也可通过 `NIRIFLOW_INSTALL_LANG` 手动切换。
+
 - 新增独立字体模块，首次安装默认使用 Inter 和 JetBrains Mono，可选其他三套字体或保留现状。统一简中回退以及 Kitty、Ghostty 的 Fastfetch 和 Starship 图标映射，修复内存图标错误和部分图标过小。
 - CachyOS 安装时若默认软件源版本低于本机 Niri，保留现有版本，避免重装桌面时降级。
 

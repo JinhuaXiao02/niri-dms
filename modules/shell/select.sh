@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+. ./core/console.sh
 # Only a new interactive installation suggests changing the terminal programs.
 select_shell() {
     local mode=$1 shell=$2 prompt=$3 style=${4:-} answer default=keep
@@ -21,9 +22,11 @@ select_shell() {
     fi
     if [[ -t 0 && ( -z $mode || $mode == --shell-only || $mode == --terminal-only ) ]]; then
         if [[ -z $shell ]]; then
-            echo '终端交互 Shell（不改登录 Shell 和 SSH）'
+            install_text '终端交互 Shell（不改登录 Shell 和 SSH）' \
+                "Interactive shell for terminals (login shell and SSH unchanged)"
             while true; do
-                read -r -p "1 保留  2 Fish（推荐）  3 Bash  4 Zsh  [默认 $default] " answer || return 2
+                read -r -p "$(install_text "1 保留  2 Fish（推荐）  3 Bash  4 Zsh  [默认 $default] " \
+                    "1 Keep  2 Fish (recommended)  3 Bash  4 Zsh [$default] ")" answer || return 2
                 case "$answer" in
                     1) shell=keep ;; 2) shell=fish ;; 3) shell=bash ;; 4) shell=zsh ;;
                     '') shell=$default ;; *) continue ;;
@@ -34,7 +37,8 @@ select_shell() {
         if [[ -z $prompt ]]; then
             if [[ $default == fish && $shell != keep ]]; then default=starship; else default=keep; fi
             while true; do
-                read -r -p "提示符：1 保留  2 Starship（DMS 动态配色）  [默认 $default] " answer || return 2
+                read -r -p "$(install_text "提示符：1 保留  2 Starship（DMS 动态配色）  [默认 $default] " \
+                    "Prompt: 1 Keep  2 Starship (DMS colors) [$default] ")" answer || return 2
                 case "$answer" in
                     1) prompt=keep ;; 2) prompt=starship ;; '') prompt=$default ;; *) continue ;;
                 esac
@@ -43,7 +47,8 @@ select_shell() {
         fi
         if [[ $prompt == starship && -z $style ]]; then
             while true; do
-                read -r -p "Starship 样式：A 圆角胶囊  B 渐变色带  C 极简双行  [默认 $saved] " answer || return 2
+                read -r -p "$(install_text "Starship 样式：A 圆角胶囊  B 渐变色带  C 极简双行  [默认 $saved] " \
+                    "Starship: A Capsule  B Powerline  C Minimal two lines [$saved] ")" answer || return 2
                 case "${answer,,}" in
                     a|1|capsule) style=capsule ;; b|2|powerline) style=powerline ;;
                     c|3|line) style=line ;; '') style=$saved ;; *) continue ;;
@@ -52,9 +57,11 @@ select_shell() {
             done
         fi
         if [[ $prompt == starship && -z $effects && -z $3 ]]; then
-            echo 'Starship 大图标与动效。Ghostty 持续重绘会增加耗电。'
+            install_text 'Starship 大图标与动效。Ghostty 持续重绘会增加耗电。' \
+                "Large icons and effects. Ghostty animation can increase power use."
             while true; do
-                read -r -p "1 仅 Kitty 动效  2 两者都开  3 只放大图标  [默认 $motion] " answer || return 2
+                read -r -p "$(install_text "1 仅 Kitty 动效  2 两者都开  3 只放大图标  [默认 $motion] " \
+                    "Effects: 1 Kitty only  2 Both  3 Larger icons only [$motion] ")" answer || return 2
                 case "$answer" in
                     1|auto) effects=auto ;; 2|full) effects=full ;; 3|off) effects=off ;;
                     '') effects=$motion ;; *) continue ;;

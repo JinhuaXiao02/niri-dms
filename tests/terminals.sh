@@ -58,3 +58,6 @@ for answer, expected in [('1','kitty:kitty'), ('2','ghostty:ghostty'), ('3','bot
         os.close(slave)
 PY
 echo 'Terminal selection PASS'
+
+# Check installer menus in both console and graphical terminal environments.
+python3 -B tests/test_console.py

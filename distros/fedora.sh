@@ -12,7 +12,8 @@ install_fedora() {
         echo '请在系统镜像中准备依赖，重启后使用 --config-only。' >&2
         return 1
     fi
-    echo '将使用 Fedora COPR 仓库 duxlabs/dux-repo、duxlabs/dms 和 yalter/niri。'
+    install_text '将使用 Fedora COPR 仓库 duxlabs/dux-repo、duxlabs/dms 和 yalter/niri。' \
+        'Fedora COPR repositories: duxlabs/dux-repo, duxlabs/dms and yalter/niri.'
     if ! dnf copr --help >/dev/null 2>&1; then
         system_dnf install 'dnf-command(copr)'
     fi
