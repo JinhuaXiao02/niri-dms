@@ -162,6 +162,8 @@ def main():
             stream.write(json.dumps(cfg).encode())
             stream.seek(0)
             os.dup2(stream.fileno(), 0, inheritable=True)
+            # Fastfetch otherwise reads the passwd home for terminal settings.
+            os.environ.setdefault("XDG_CONFIG_HOME", str(home / ".config"))
             os.execvp("fastfetch", ["fastfetch", "--config", "-"])
     except Exception:
         if marker:

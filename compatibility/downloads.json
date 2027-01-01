@@ -1,4 +1,22 @@
 {
+  "symbols": {
+    "base": "https://cdn.jsdelivr.net/gh/ryanoasis/nerd-fonts@v{version}/patched-fonts/NerdFontsSymbolsOnly/",
+    "files": {
+      "symbols": {
+        "path": "SymbolsNerdFont-Regular.ttf",
+        "sha256": "2839f0a572d4559f3f17a6fb74b8772e183f0c0a47150998ab194932cad55829"
+      }
+    }
+  },
+  "sarasa": {
+    "base": "https://github.com/be5invis/Sarasa-Gothic/releases/download/v{version}/",
+    "files": {
+      "sarasa": {
+        "path": "SarasaMonoSC-TTF-{version}.7z",
+        "sha256": "202e7dc6edf6edc8b289be28784e2b92e4fcff6e77d3df5ffe780073d9abd2d7"
+      }
+    }
+  },
   "meslo": {
     "base": "https://github.com/ryanoasis/nerd-fonts/releases/download/v{version}/",
     "files": {

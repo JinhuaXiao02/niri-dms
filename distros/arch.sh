@@ -4,6 +4,16 @@ install_arch() {
     desktop_deps dux-shell pacman-contrib python qt6-multimedia curl iproute2
     local packages=("${desktop_packages[@]}" "${desktop_tools[@]}"
         fcitx5-gtk fcitx5-qt fcitx5-configtool noto-fonts noto-fonts-cjk noto-fonts-emoji)
+    # --needed still schedules a downgrade if a higher-priority repo lags behind.
+    local current candidate
+    if [[ $ID == cachyos ]] && current=$(pacman -Q niri 2>/dev/null) &&
+       [[ $current == "niri "* ]] && candidate=$(pacman -Sp --print-format '%n %v' niri 2>/dev/null); then
+        candidate=$(awk '$1=="niri" {print $2;exit}' <<<"$candidate")
+        if [[ -n $candidate && $(vercmp "${current#niri }" "$candidate") -gt 0 ]]; then
+            echo "保留 $current，当前软件源候选版本 $candidate 较旧。"
+            packages=("${packages[@]:1}")
+        fi
+    fi
     pacman -Sp --print-format '%n' "${packages[@]}" >/dev/null || {
         echo '请先检查系统更新和软件源，或装好依赖后运行 --config-only。' >&2
         return 1

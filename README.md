@@ -29,6 +29,7 @@ cd niriflow
 | `./niriflow deps` | 查看本机组件和下载缓存。加 `--upstream` 对比上游正式版，`--fetch bibata` 预下载光标 |
 | `./niriflow search install` | [安装跟随 DMS 主题的独立搜索与插件](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
 | `./niriflow shell` | [选择 Fish、Bash 或 Zsh 和 Starship 动态提示符](modules/shell/README.md)，仅影响新开的 Kitty 或 Ghostty |
+| `./niriflow fonts` | [选择桌面、简中、终端及图标字体](modules/fonts/README.md)，默认 Inter + JetBrains Mono |
 | `./niriflow fastfetch install` | [配置 Fastfetch 欢迎信息](modules/fastfetch/README.md)，跟随 DMS 取色，默认隐藏 IP |
 | `./niriflow shell --prompt-style capsule` | 切换到默认圆角胶囊，也可选 `powerline` 渐变色带或 `line` 极简双行 |
 | `./niriflow shell --prompt-effects auto` | 启用 [Starship 大图标与动效](modules/shell/README.md#大图标与动效)。可用 `full` 同时开启 Ghostty 动画，`off` 只放大图标 |

@@ -234,7 +234,8 @@ class Lifecycle(unittest.TestCase):
         self.cmd("./install.sh", "--config-only", "--terminal", "both", "--default-terminal", "ghostty")
         self.cmd("./install.sh", "--config-only")
         self.assertFalse((ghost / "config.ghostty").exists())
-        self.assertEqual((ghost / "config").read_text(), "config-file = niri-dms.conf\nfont-size = 14\n")
+        self.assertEqual((ghost / "config").read_text(), "config-file = niri-dms.conf\nfont-size = 14\n"
+                         "config-file = ../niriflow/fonts/ghostty.conf\n")
         self.assertEqual((ghost / "gtk.css").read_text(), "/* personal */")
         self.assertEqual((self.home / install.TERMINALS).read_text().splitlines()[:2],
                          ["com.mitchellh.ghostty.desktop", "kitty.desktop"])
@@ -302,13 +303,13 @@ class Lifecycle(unittest.TestCase):
     def test_kitty_style_and_restore(self):
         main = self.home / install.KITTY_CONFIG
         theme = self.home / install.KITTY_THEME
-        self.assertEqual(main.read_text(), "include niri-dms.conf\n")
+        self.assertEqual(main.read_text(), "include niri-dms.conf\ninclude ../niriflow/fonts/kitty.conf\n")
         self.assertRegex(theme.read_text(), r"background_opacity\s+0\.85")
         self.assertIn('match app-id="^kitty$"', (self.home / sync.NIRI).read_text())
         main.write_text("font_size 14\n")
         theme.write_text("# old theme\n")
         self.cmd("./install.sh", "--config-only")
-        self.assertEqual(main.read_text(), "include niri-dms.conf\nfont_size 14\n")
+        self.assertEqual(main.read_text(), "include niri-dms.conf\nfont_size 14\ninclude ../niriflow/fonts/kitty.conf\n")
         self.cmd("./install.sh", "--config-only")
         self.assertEqual(main.read_text().count("include niri-dms.conf"), 1)
         first = next(p for p in self.backups.iterdir()
@@ -604,6 +605,7 @@ class Lifecycle(unittest.TestCase):
         shutil.copytree(ROOT / "modules/terminals", self.repo / "modules/terminals")
         shutil.copytree(ROOT / "modules/shell", self.repo / "modules/shell")
         shutil.copytree(ROOT / "modules/fastfetch", self.repo / "modules/fastfetch")
+        shutil.copytree(ROOT / "modules/fonts", self.repo / "modules/fonts")
         origin = str(self.temp / "bare.git")
         self.cmd("git", "init", "-b", "main")
         self.cmd("git", "add", ".")

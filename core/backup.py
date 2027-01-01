@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 from datetime import datetime
@@ -12,6 +13,7 @@ from core import first_login, plugins as plugin_sources
 from modules.terminals import config as terminals
 from modules.shell import config as shell
 from modules.fastfetch import config as fetch
+from modules.fonts import config as fonts
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -110,6 +112,10 @@ def snapshot(targets, kind="部署前", versions=None):
             raise ValueError(f"目标目录不安全: {dst}")
         if exists(dst):
             copy(dst, backup / name)
+    if fonts.STATE in targets:
+        values = fonts.desktop_values(HOME)
+        if values is not None:
+            write(backup / "desktop-fonts.json", values)
     write(backup / "info.json", {"kind": kind, "versions": versions or []})
     manifest = {"format": 2, "targets": {name: exists(backup / name) for name in targets},
                 "entries": inventory(backup)}
@@ -143,6 +149,13 @@ def backup_targets(backup):
     families += [group + (shell.effects.FONT_DIR,) for group in families if shell.LIB in group]
     families += [group + (fetch.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
+    if fonts.STATE in manifest:
+        assets = tuple(fonts.FILES + "/" + key for key in ("symbols", "sarasa")
+                       if fonts.FILES + "/" + key in manifest)
+        full = [group for group in families if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS
+                and terminals.SELECTION in group]
+        full += [(fonts.DMS,) + group for group in shell.variants()]
+        families = [group + fonts.COMMON + assets for group in full]
     families.append(XWAYLAND + (terminals.NIRI,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS, plugin_sources.SEARCH_BIND))
@@ -188,6 +201,8 @@ def deploy(stage, targets, kind="部署前"):
                 changed.append(name)
                 if exists(new):
                     new.rename(dst)
+        if fonts.STATE in targets:
+            fonts.activate(stage, backup)
     except BaseException:
         print("写入失败，正在恢复备份。", file=sys.stderr)
         for name in reversed(changed):
@@ -202,3 +217,5 @@ def deploy(stage, targets, kind="部署前"):
         raise
     if shell.effects.FONT_DIR in targets:
         shell.effects.refresh_font(HOME)
+    if any(item.startswith(fonts.FILES + "/") for item in targets) and shutil.which("fc-cache"):
+        subprocess.run(["fc-cache", "-f", str(HOME / ".local/share/fonts")], check=False)

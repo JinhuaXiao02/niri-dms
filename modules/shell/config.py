@@ -11,6 +11,7 @@ import tarfile
 from core import resources
 from modules.shell import effects, styles
 from modules.fastfetch import config as fetch
+from modules.fonts import config as fonts
 from modules.terminals import config as terminals
 
 LIB = ".local/lib/niriflow/shell"
@@ -55,7 +56,7 @@ def stage_style(root, home, stage, *, installed=False, meslo=False):
                       or not (previous / ".managed").is_file()
                       or any((home / f).is_symlink() for f in STYLE_FILES)):
         raise ValueError("请检查现有的 NiriFlow Starship 目录")
-    icons = meslo
+    icons = meslo or bool(fonts.icon_family(home, stage))
     if not icons and shutil.which("fc-list"):
         # The first monospace fallback can be a CJK font even with Nerd Fonts installed.
         font = subprocess.run(["fc-list", ":charset=f303", "-f", "%{family}\\n"],
@@ -81,8 +82,9 @@ def stage_runtime(root, home, stage):
     for name in FILES:
         dest = "." + name if name in ("zshenv", "zshrc") else name
         shutil.copyfile(root / "modules/shell" / name, target / dest)
-    extra = effects.stage_font(home, stage)
-    meslo = bool(extra) or effects.has_family()
+    mapped = fonts.icon_family(home, stage)
+    extra = () if mapped else effects.stage_font(home, stage)
+    meslo = not mapped and (bool(extra) or effects.has_family())
     stage_style(root, home, stage, meslo=meslo)
     effects.stage_profiles(root / "modules/shell", target, meslo, os.getenv("NIRIFLOW_PROMPT_EFFECTS", "auto"))
     managed_starship(target / "starship")

@@ -12,9 +12,19 @@ prompt_style=
 prompt_effects=
 fetch_choice=
 fetch_ip=
+font_profile=
+ligatures=
 mode=()
 while (( $# )); do
     case "$1" in
+        --font-profile)
+            [[ -z $font_profile && ${2:-} =~ ^(modern|gnome|noto|cjk|keep)$ ]] || { echo '请指定 --font-profile modern|gnome|noto|cjk|keep' >&2; exit 2; }
+            font_profile=$2
+            shift 2 ;;
+        --ligatures)
+            [[ -z $ligatures && ${2:-} =~ ^(on|off)$ ]] || { echo '请指定 --ligatures on|off' >&2; exit 2; }
+            ligatures=$2
+            shift 2 ;;
         --prompt-effects)
             [[ -z $prompt_effects && ${2:-} =~ ^(auto|full|off)$ ]] || { echo '请指定 --prompt-effects auto|full|off' >&2; exit 2; }
             prompt_effects=$2
@@ -61,6 +71,11 @@ while (( $# )); do
     esac
 done
 set -- "${mode[@]}"
+unset NIRIFLOW_FONTS NIRIFLOW_LIGATURES
+case "${1:-}" in
+    ''|--check|--config-only|--fonts-only) ;;
+    *) [[ -z $font_profile && -z $ligatures ]] || { echo '该模式不处理字体方案。' >&2; exit 2; } ;;
+esac
 unset NIRIFLOW_FASTFETCH NIRIFLOW_FASTFETCH_IP
 case "${1:-}" in
     ''|--check|--config-only|--terminal-only|--fastfetch-only) ;;
@@ -75,7 +90,7 @@ if [[ -n $playerctl_choice && $# != 0 ]]; then
     exit 2
 fi
 case "${1:-}" in
-    --shell-only|--fastfetch-only)
+    --shell-only|--fastfetch-only|--fonts-only)
         [[ -z $preferred ]] || exit 2
         case "$choice" in ''|kitty|ghostty|both) ;; *) exit 2 ;; esac ;;
     ''|--check|--config-only|--terminal-only) ;;
@@ -86,6 +101,7 @@ case "${1:-}" in
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
+        echo '--fonts-only 单独配置字体。--font-profile modern|gnome|noto|cjk|keep 默认 modern，--ligatures on|off 默认关闭。'
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
         echo '--prompt-style capsule|powerline|line 选择 Starship 样式，首次默认圆角胶囊。'
@@ -100,7 +116,7 @@ case "${1:-}" in
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
         echo '--vmware-only 只检测和部署 VMware 客户机适配，保留桌面设置。'
         exit 0 ;;
-    --fastfetch-only)
+    --fastfetch-only|--fonts-only)
         [[ $# == 1 && -z $shell_choice && -z $prompt_choice ]] || exit 2 ;;
     --shell-only)
         if [[ $# == 2 && $2 == --rollback && -z $shell_choice && -z $prompt_choice ]]; then
@@ -127,7 +143,8 @@ if (( EUID == 0 )); then
 fi
 unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE NIRIFLOW_PROMPT_EFFECTS
 . ./modules/fastfetch/select.sh
-if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only ]]; then
+. ./modules/fonts/select.sh
+if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only || ${1:-} == --fonts-only ]]; then
     if [[ -n $prompt_style && -z $prompt_effects && -z $choice && -z $shell_choice && -f $HOME/.local/lib/niriflow/shell/.managed ]]; then
         export NIRIFLOW_PROMPT_STYLE=$prompt_style
         exec python3 -IB core/installer.py --style-only
@@ -144,6 +161,11 @@ if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only ]]; then
         fi
     fi
     unset NIRI_DMS_DEFAULT
+    if [[ $1 == --fonts-only ]]; then
+        select_fonts "$1" "$font_profile" "$ligatures"
+        install_fonts
+        exec python3 -IB core/installer.py --fonts-only
+    fi
     if [[ $1 == --fastfetch-only ]]; then
         select_fastfetch "$1" "$fetch_choice" "$fetch_ip"
         install_fastfetch
@@ -199,6 +221,9 @@ case "${1:-}" in
     ''|--check|--config-only|--terminal-only)
         . ./modules/terminals/select.sh
         select_terminals "${1:-}" "$choice" "$preferred"
+        if [[ ${1:-} != --terminal-only ]]; then
+            select_fonts "${1:-}" "$font_profile" "$ligatures"
+        fi
         . ./modules/shell/select.sh
         select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style" "$prompt_effects"
         select_fastfetch "${1:-}" "$fetch_choice" "$fetch_ip" ;;
@@ -212,6 +237,7 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
     . ./modules/terminals/kitty.sh
     if (( $# == 0 )); then
         install_packages "$playerctl_choice"
+        install_fonts
     else
         [[ -f $HOME/.config/niri/config.kdl && -f $HOME/.local/state/dms/session.json ]] || {
             echo '请先运行完整安装。' >&2; exit 1;

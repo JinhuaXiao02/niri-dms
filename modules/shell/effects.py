@@ -5,6 +5,7 @@ import subprocess
 import tarfile
 
 from core import resources
+from modules.fonts import config as fonts
 
 FONT_DIR = ".local/share/fonts/niriflow-meslo"
 FONT = "MesloLGSNerdFont-Regular.ttf"
@@ -96,14 +97,9 @@ def stage_profiles(source, target, meslo, mode):
     (folder / "mode").write_text(mode + "\n")
     kitty, ghostty = [], ["adjust-icon-height = 18%"]
     if meslo:
-        # Only map prompt icons. Terminals draw Powerline joins themselves.
-        icons = {ord(c) for c in (target / "starship.toml").read_text()
-                 if 0xE000 <= ord(c) <= 0xF8FF or 0xF0000 <= ord(c) <= 0xFFFFD}
-        points = sorted(icons - {0xE0B0, 0xE0B2, 0xE0B4, 0xE0B6})
-        if points:
-            codes = ",".join(f"U+{point:04X}" for point in points)
-            kitty.append(f"symbol_map {codes} {FAMILY}")
-            ghostty.append(f"font-codepoint-map = {codes}={FAMILY}")
+        codes = fonts.icon_ranges()
+        kitty.append(f"symbol_map {codes} {FAMILY}")
+        ghostty.append(f"font-codepoint-map = {codes}={FAMILY}")
     if mode != "off":
         kitty += ["cursor_trail 25", "cursor_trail_start_threshold 2",
                   "cursor_trail_decay 0.055 0.16", "geninclude nf-prompt.py"]

@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+from modules.fonts import config as fonts
 
 LIB = ".local/lib/niriflow/fastfetch"
 MODES = ("always", "once", "manual")
@@ -21,7 +22,7 @@ def prepare(root, home, stage, mode, ip):
     previous = json.loads(prefs.read_text()) if prefs.is_file() else {}
     reveal = (previous.get("ip") is True) if ip == "keep" else ip == "show"
     icons = False
-    if (stage / ".local/share/fonts/niriflow-meslo/.managed").is_file():
+    if fonts.icon_family(home, stage) or (stage / ".local/share/fonts/niriflow-meslo/.managed").is_file():
         icons = "nerd"
     elif shutil.which("fc-list"):
         result = subprocess.run(["fc-list", ":", "-f", "%{family}\\n"],

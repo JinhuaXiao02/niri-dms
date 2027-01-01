@@ -161,6 +161,12 @@ def changes(home, repo):
                 if "dockConfigs" in values:
                     base["dockConfigs"] = portable_docks(values["dockConfigs"], base.get("dockConfigs", []))
                 for key in PREFERENCES:
+                    if key == "fontFamily":
+                        selection = home / install.fonts.STATE / "selection"
+                        if selection.is_file() and not selection.is_symlink():
+                            profile = selection.read_text().partition(" ")[0]
+                            if values.get(key) == install.fonts.PROFILES.get(profile, ("",))[0]:
+                                continue
                     if key in values:
                         base[key] = values[key]
                     else:

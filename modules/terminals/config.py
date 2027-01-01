@@ -63,6 +63,16 @@ def prepare(root, home, stage, apps, default):
         path = home / name
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
+    def theme(name, pattern):
+        content = (root / name).read_text(encoding="utf-8")
+        if os.getenv("NIRIFLOW_FONTS") == "keep":
+            # Preserve font choices even when updating the rest of the theme.
+            content = re.sub(pattern, "", content, flags=re.M)
+            saved = re.findall(pattern, previous(name), flags=re.M)
+            if saved:
+                content += "\n" + "\n".join(saved) + "\n"
+        (stage / name).write_text(content, encoding="utf-8")
+
     if "kitty" in apps:
         text = previous(KITTY[1])
         if not re.search(r"(?m)^[ \t]*include[ \t]+(?:\./)?niri-dms\.conf[ \t]*$", text):
@@ -72,11 +82,11 @@ def prepare(root, home, stage, apps, default):
         hook = "geninclude titlebar-local/titlebar.py"
         if (bar or os.getenv("NIRI_DMS_REUSE_BAR")) and hook not in text.splitlines():
             text = hook + "\n" + text
-        shutil.copyfile(root / KITTY[0], stage / KITTY[0])
+        theme(KITTY[0], r"^[ \t]*(?:font_family|font_size|font_features|symbol_map|disable_ligatures)[ \t]+.*$")
         (stage / KITTY[1]).write_text(text, encoding="utf-8")
     if "ghostty" in apps:
-        for name in GHOSTTY:
-            shutil.copyfile(root / name, stage / name)
+        theme(GHOSTTY[0], r"^[ \t]*font-(?:family|size|feature|codepoint-map)[ \t]*=.*$")
+        shutil.copyfile(root / GHOSTTY[1], stage / GHOSTTY[1])
         text = previous(main)
         if not re.search(r'(?m)^[ \t]*config-file[ \t]*=[ \t]*"?(\./)?niri-dms\.conf"?[ \t]*$', text):
             text = "config-file = niri-dms.conf\n" + text

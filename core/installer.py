@@ -13,6 +13,7 @@ from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS
 from modules.terminals import config as terminals
 from modules.shell import config as shell
 from modules.fastfetch import config as fetch
+from modules.fonts import config as fonts
 
 
 def stage_search_binding(stage):
@@ -147,6 +148,18 @@ def main(args):
             reload_units()
         print("已恢复备份。")
         return
+    if args == ["--fonts-only"]:
+        apps, _ = terminals.selection()
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            selected = fonts.stage_profile(ROOT, HOME, stage)
+            if selected:
+                targets = selected + fonts.apply_desktop(HOME, stage, apps, standalone=True)
+                deploy(stage, targets, "字体切换前")
+                print("字体已配置，重新登录后生效。")
+            else:
+                print("保留现有字体。")
+        return
     if args == ["--style-only"]:
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
@@ -192,8 +205,10 @@ def main(args):
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp).resolve()
         selected = terminals.prepare(ROOT, HOME, stage, apps, default)
+        selected += fonts.stage_profile(ROOT, HOME, stage)
         selected += shell.prepare(ROOT, HOME, stage, apps)
         if args == ["--terminal-only"]:
+            fonts.reuse_terminal(HOME, stage, apps)
             config = stage / terminals.NIRI
             config.parent.mkdir(parents=True, exist_ok=True)
             text = terminals.configure_niri((HOME / terminals.NIRI).read_text(), default)
@@ -211,6 +226,7 @@ def main(args):
             print("终端已配置，默认使用", default)
             return
         retire = prepare(stage, default)
+        fonts.apply_desktop(HOME, stage, apps)
         if args != ["--check"]:
             deploy(stage, PRE_STYLE_TARGETS + selected + retire)
             reload_units()

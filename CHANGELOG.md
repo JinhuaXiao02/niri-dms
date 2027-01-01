@@ -2,6 +2,9 @@
 
 ## 开发版
 
+- 新增独立字体模块，首次安装默认使用 Inter 和 JetBrains Mono，可选其他三套字体或保留现状。统一简中回退以及 Kitty、Ghostty 的 Fastfetch 和 Starship 图标映射，修复内存图标错误和部分图标过小。
+- CachyOS 安装时若默认软件源版本低于本机 Niri，保留现有版本，避免重装桌面时降级。
+
 - Starship 安装流程加入 Meslo 大图标、光标短拖尾和提示符高光。默认只在 Kitty 启用动效，Ghostty 可选。支持图标字体校验、缓存及配置回退。
 
 - 新增可选 Fastfetch 模块。支持 DMS 动态配色、发行版标志、简洁和详细布局、窄窗口适配及欢迎信息显示时机，默认隐藏 IP。

@@ -115,6 +115,12 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
 
+### 字体方案
+
+首次完整安装默认使用 Inter、JetBrains Mono、简体中文 Noto Sans CJK SC、Noto Sans Mono CJK SC 和 Symbols Nerd Font。编程连字默认关闭。也可以选择 GNOME、Noto、中文方案或保留现有字体。已有桌面运行 `./niriflow fonts --font-profile modern --ligatures off`。完整参数、依赖和配置范围见[字体模块](../modules/fonts/README.md)。
+
+在 CachyOS 上，若已安装的 Niri 高于当前软件源候选版本，完整安装会保留已安装的版本。重新安装前可用 `pacman -Q niri` 和 `pacman -Sp --print-format '%n %v %r' niri` 对比版本，不必先卸载现有桌面。
+
 ### Starship 大图标与动效
 
 启用 Starship 会配置图标字体。首次默认 `--prompt-effects auto`，Kitty 使用短拖尾和命令结束高光，Ghostty 保留大图标。可用 `full` 在 Ghostty 中也开启动画，或用 `off` 仅放大图标。高光受 Kitty 版本和编译器限制，Ghostty 持续重绘可能增加耗电。详见[动效和依赖](../modules/shell/README.md#大图标与动效)。
