@@ -14,6 +14,7 @@ from modules.terminals import config as terminals
 from modules.shell import config as shell
 from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
+from modules.fcitx5 import config as fcitx
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -165,6 +166,15 @@ def backup_targets(backup):
     # New defaults are backed up only if this install created them. Older
     # snapshots have no such entries. No unrecognized path is accepted.
     added = tuple(name for name in first_login.TARGETS if name in manifest)
+    # Standalone Fcitx5 snapshots contain only known input defaults and,
+    # for older NiriFlow sessions, the single validated startup change.
+    if added and set(added) <= set(fcitx.TARGETS):
+        targets = added
+        if fcitx.FALLBACK in added and fcitx.NIRI in manifest:
+            targets += (fcitx.NIRI,)
+        if set(targets) == set(manifest) and all(
+                exists(backup / name) is manifest[name] for name in targets):
+            return targets
     for group in families:
         if added:
             if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS:

@@ -76,7 +76,8 @@ layout {
 // 会话启动。安装器会在缺少剪贴板工具时移除监听命令。
 spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"
 spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"
-spawn-at-startup "fcitx5" "-d"
+// Fcitx5 单独使用原生候选框兜底。DMS 写入用户主题后优先使用动态配色。
+spawn-sh-at-startup r#"XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$HOME/.local/share/niriflow/fcitx5-fallback" exec fcitx5 -d"#
 spawn-sh-at-startup "wl-paste --watch cliphist store"
 
 // 默认终端由安装器与 Ctrl+Alt+T 一起设置。

@@ -110,6 +110,7 @@ An existing login manager is kept. New RDP installations start disabled.
   --config-only            Skip package installation
   --restore DIRECTORY      Restore a configuration backup
   --terminal-only          Install and set the terminal on an existing desktop
+  --fcitx5-only            Add missing Fcitx5 and Rime settings without installing packages
   --fonts-only             Configure fonts
   --shell-only [--rollback] Configure or undo terminal startup settings
   --fastfetch-only         Configure system information at terminal startup
@@ -135,6 +136,7 @@ HELP
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
+        echo '--fcitx5-only 只补齐 Fcitx5 和 Rime 默认设置，保留个人配置，不安装软件包。'
         echo '--fonts-only 单独配置字体。--font-profile modern|gnome|noto|cjk|keep 默认 modern，--ligatures on|off 默认关闭。'
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
@@ -167,7 +169,7 @@ HELP
         exit 2 ;;
     --vmware-only) [[ $# == 1 ]] || exit 2; exec ./modules/vmware/install.sh ;;
     --rdp-firewall) shift; exec python3 -I modules/rdp/firewall.py "$@" ;;
-    --search-only|--terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
+    --fcitx5-only|--search-only|--terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
     '') [[ $# == 0 ]] || exit 2 ;;
     *) install_text '参数错误，请运行 ./install.sh --help' \
         "Invalid arguments. Run ./install.sh --help." >&2; exit 2 ;;
@@ -177,6 +179,7 @@ if (( EUID == 0 )); then
         "Run as a regular user. The installer calls sudo when needed." >&2
     exit 1
 fi
+if [[ ${1:-} == --fcitx5-only ]]; then exec python3 -IB core/installer.py "$@"; fi
 unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE NIRIFLOW_PROMPT_EFFECTS
 . ./modules/fastfetch/select.sh
 . ./modules/fonts/select.sh

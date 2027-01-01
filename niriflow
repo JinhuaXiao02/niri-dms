@@ -16,6 +16,7 @@ case "$action" in
         cd -- "$original_dir"
         exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
+    fcitx5) exec ./install.sh --fcitx5-only "$@" ;;
     fonts) exec ./install.sh --fonts-only "$@" ;;
     fastfetch)
         if [[ ${1:-} == install ]]; then shift; exec ./install.sh --fastfetch-only "$@"; fi
@@ -32,6 +33,7 @@ case "$action" in
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
     help|-h|--help) echo 'NiriFlow · Niri + DMS
   install    初次安装                 terminal   终端选择
+  fcitx5     补齐候选框外观和 Rime 默认设置
   fonts      选择字体方案，默认 Inter 和 JetBrains Mono
   shell      交互 Shell 与 Starship 提示符，可用 --rollback 回退
              shell --prompt-style capsule|powerline|line 切换样式

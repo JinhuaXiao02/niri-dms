@@ -128,6 +128,21 @@ class Lifecycle(unittest.TestCase):
             self.assertNotIn("fastfetch/init.fish", (self.home / install.KITTY_CONFIG).read_text())
             self.assertFalse((self.home / install.fetch.LIB).exists())
 
+    def test_dms_fcitx_template_defaults_and_opt_out(self):
+        path = self.home / sync.DMS
+        prefs = json.loads(path.read_text())
+        self.assertTrue(prefs["matugenTemplateFcitx5"])
+        self.assertEqual(prefs["currentThemeName"], "dynamic")
+        prefs.update(currentThemeName="custom", currentThemeCategory="custom",
+                     customThemeFile="/private/choice.json", matugenTemplateFcitx5=False,
+                     runDmsMatugenTemplates=False, generateThemeAtStartup=False)
+        path.write_text(json.dumps(prefs))
+        self.cmd("./install.sh", "--config-only")
+        after = json.loads(path.read_text())
+        for key in ("currentThemeName", "currentThemeCategory", "customThemeFile",
+                    "matugenTemplateFcitx5", "runDmsMatugenTemplates", "generateThemeAtStartup"):
+            self.assertEqual(after[key], prefs[key])
+
     def test_command_link_and_restore(self):
         link = self.home / first_login.COMMAND
         self.assertTrue(link.is_symlink())
@@ -602,10 +617,7 @@ class Lifecycle(unittest.TestCase):
         shutil.copytree(ROOT / "core", self.repo / "core")
         shutil.copytree(ROOT / "compatibility", self.repo / "compatibility")
         shutil.copytree(ROOT / ".config", self.repo / ".config")
-        shutil.copytree(ROOT / "modules/terminals", self.repo / "modules/terminals")
-        shutil.copytree(ROOT / "modules/shell", self.repo / "modules/shell")
-        shutil.copytree(ROOT / "modules/fastfetch", self.repo / "modules/fastfetch")
-        shutil.copytree(ROOT / "modules/fonts", self.repo / "modules/fonts")
+        shutil.copytree(ROOT / "modules", self.repo / "modules", ignore=shutil.ignore_patterns("__pycache__"))
         origin = str(self.temp / "bare.git")
         self.cmd("git", "init", "-b", "main")
         self.cmd("git", "add", ".")

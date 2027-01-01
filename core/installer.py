@@ -14,6 +14,7 @@ from modules.terminals import config as terminals
 from modules.shell import config as shell
 from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
+from modules.fcitx5 import config as fcitx
 
 
 def stage_search_binding(stage):
@@ -95,7 +96,18 @@ def prepare(stage, default):
             if "order" in dock:
                 dock["order"] = [item for item in dock["order"] if item != "pin:org.gnome.Nautilus"]
     write(stage / SESSION, data)
-    prefs["screenshotDir"] = current(".config/dms/settings.json").get("screenshotDir", "~/Pictures/Screenshots")
+    previous = current(".config/dms/settings.json")
+    prefs["screenshotDir"] = previous.get("screenshotDir", "~/Pictures/Screenshots")
+    # Keep explicit opt-outs and real custom themes. Older templates selected
+    # "custom" without any theme file, which left Matugen without a color source.
+    for key in ("matugenTemplateFcitx5", "runDmsMatugenTemplates", "generateThemeAtStartup"):
+        if key in previous:
+            prefs[key] = previous[key]
+    if previous.get("currentThemeName") and (previous["currentThemeName"] != "custom"
+                                             or previous.get("customThemeFile")):
+        for key in ("currentThemeCategory", "currentThemeName", "customThemeFile", "registryThemeVariants"):
+            if key in previous:
+                prefs[key] = previous[key]
     write(settings, prefs)
     for path in (stage / ".local/bin").iterdir():
         path.chmod(0o755)
@@ -147,6 +159,18 @@ def main(args):
         if targets != shell.STYLE_FILES and not (fetch.LIB in targets and SESSION not in targets):
             reload_units()
         print("已恢复备份。")
+        return
+    if args == ["--fcitx5-only"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            targets = fcitx.stage_defaults(HOME, stage)
+            if fcitx.FALLBACK in targets:
+                targets += fcitx.upgrade_startup(ROOT, HOME, stage)
+            if targets:
+                deploy(stage, targets, "输入法配置前")
+                fcitx.message("输入法配置已保存，下次登录时生效。", "Fcitx5 configured. Log in again to apply.")
+            else:
+                fcitx.message("没有需要新增的输入法配置。", "No Fcitx5 defaults to add.")
         return
     if args == ["--fonts-only"]:
         apps, _ = terminals.selection()
