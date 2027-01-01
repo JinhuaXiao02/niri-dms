@@ -10,6 +10,7 @@ import tarfile
 
 from core import resources
 from modules.shell import styles
+from modules.fastfetch import config as fetch
 from modules.terminals import config as terminals
 
 LIB = ".local/lib/niriflow/shell"
@@ -94,19 +95,23 @@ def strip_block(text):
     return re.sub(pattern, "", text)
 
 
-def command(shell, starship, home, kitty):
+def command(shell, starship, home, kitty, greeting=False):
     program = shutil.which(shell) if shell in SHELLS else None
     if not program or not os.path.isabs(program):
         raise ValueError(f"请先安装 {shell}，或选择保留当前 Shell")
     args, env = [program], ""
-    if starship:
+    if starship or greeting:
+        startup = (fetch.LIB + ("/starship" if starship else "")) if greeting else LIB
         if shell == "fish":
             # Ghostty direct: takes one argument per word. Fish reads the file on stdin.
-            args += ["-C", "source<~/.local/lib/niriflow/shell/init.fish"]
+            if starship:
+                args += ["-C", "source<~/.local/lib/niriflow/shell/init.fish"]
+            if greeting:
+                args += ["-C", "source<~/.local/lib/niriflow/fastfetch/init.fish"]
         elif shell == "bash":
-            args += ["--rcfile", str(home / LIB / "bashrc")]
+            args += ["--rcfile", str(home / startup / "bashrc")]
         else:
-            env = ("env " if kitty else "env = ") + f"ZDOTDIR={home / LIB}\n"
+            env = ("env " if kitty else "env = ") + f"ZDOTDIR={home / startup}\n"
     cmd = shlex.join(args)
     if any(c in cmd + str(home) for c in "\r\n$"):
         raise ValueError("Shell 路径包含不支持的字符")
@@ -122,7 +127,8 @@ def prepare(root, home, stage, apps, *, standalone=False):
     choice = os.getenv("NIRIFLOW_SHELL", "keep")
     prompt = os.getenv("NIRIFLOW_PROMPT", "keep")
     rollback = choice == "rollback" and standalone
-    if choice == prompt == "keep":
+    mode = os.getenv("NIRIFLOW_FASTFETCH", "keep")
+    if choice == prompt == mode == "keep":
         return ()
     starship = prompt == "starship"
     main = next((name for name in terminals.MAINS if (home / name).exists()), terminals.MAINS[0])
@@ -151,7 +157,11 @@ def prepare(root, home, stage, apps, *, standalone=False):
                     if not args or (len(args) > 1 and clean == text) or Path(args[0]).name not in SHELLS:
                         raise ValueError(f"{path} 已指定程序，请明确选择 --shell fish、bash 或 zsh")
                     shell = Path(args[0]).name
-            line = command(shell, starship, home, app == "kitty")
+            managed = text.partition(BEGIN)[2].partition(END)[0]
+            greeting = mode != "keep" or fetch.LIB + "/" in managed
+            previous_prompt = LIB + "/" in managed or fetch.LIB + "/starship" in managed
+            use_prompt = previous_prompt if choice == prompt == "keep" else starship
+            line = command(shell, use_prompt, home, app == "kitty", greeting)
             if clean and not clean.endswith("\n"):
                 clean += "\n"
             clean += f"{BEGIN}\n{line}\n{END}\n"
@@ -162,4 +172,7 @@ def prepare(root, home, stage, apps, *, standalone=False):
     if starship:
         stage_runtime(root, home, stage)
         targets = (LIB,) + targets
+    if mode != "keep":
+        fetch.prepare(root, home, stage, mode, os.getenv("NIRIFLOW_FASTFETCH_IP", "keep"))
+        targets = (fetch.LIB,) + targets
     return targets

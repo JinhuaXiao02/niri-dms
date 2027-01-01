@@ -16,6 +16,11 @@ case "$action" in
         cd -- "$original_dir"
         exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
+    fastfetch)
+        if [[ ${1:-} == install ]]; then shift; exec ./install.sh --fastfetch-only "$@"; fi
+        tool=$HOME/.local/lib/niriflow/fastfetch/show.py
+        [[ -f $tool ]] || { echo '请先运行 ./niriflow fastfetch install' >&2; exit 1; }
+        exec python3 -IB "$tool" "$@" ;;
     shell) exec ./install.sh --shell-only "$@" ;;
     xwayland) exec ./install.sh --xwayland-only "$@" ;;
     rdp) exec ./install.sh --lamco-only "$@" ;;
@@ -28,6 +33,7 @@ case "$action" in
   install    初次安装                 terminal   终端选择
   shell      交互 Shell 与 Starship 提示符，可用 --rollback 回退
              shell --prompt-style capsule|powerline|line 切换样式
+  fastfetch  查看系统信息，fastfetch install 设置启动选项
   search     search open 打开搜索，search install 安装，search status 查看索引
   xwayland   安装 X11 动态标题栏，用 --rollback 回退
   deps       查看资源缓存，--upstream 检查上游，--fetch bibata 预下载光标

@@ -9,9 +9,19 @@ playerctl_choice=
 shell_choice=
 prompt_choice=
 prompt_style=
+fetch_choice=
+fetch_ip=
 mode=()
 while (( $# )); do
     case "$1" in
+        --fastfetch)
+            [[ -z $fetch_choice && ${2:-} =~ ^(always|once|manual|keep)$ ]] || { echo '请指定 --fastfetch always|once|manual|keep' >&2; exit 2; }
+            fetch_choice=$2
+            shift 2 ;;
+        --fastfetch-ip)
+            [[ -z $fetch_ip && ${2:-} =~ ^(show|hide)$ ]] || { echo '请指定 --fastfetch-ip show|hide' >&2; exit 2; }
+            fetch_ip=$2
+            shift 2 ;;
         --prompt-style)
             [[ -z $prompt_style && ${2:-} =~ ^(capsule|powerline|line)$ ]] || { echo '请指定 --prompt-style capsule|powerline|line' >&2; exit 2; }
             prompt_style=$2
@@ -46,6 +56,11 @@ while (( $# )); do
     esac
 done
 set -- "${mode[@]}"
+unset NIRIFLOW_FASTFETCH NIRIFLOW_FASTFETCH_IP
+case "${1:-}" in
+    ''|--check|--config-only|--terminal-only|--fastfetch-only) ;;
+    *) [[ -z $fetch_choice && -z $fetch_ip ]] || { echo '此模式不支持 Fastfetch 选项。' >&2; exit 2; } ;;
+esac
 if [[ -n $prompt_style ]]; then
     [[ $prompt_choice != keep ]] || { echo '--prompt-style 需要启用 Starship。' >&2; exit 2; }
     prompt_choice=starship
@@ -55,7 +70,7 @@ if [[ -n $playerctl_choice && $# != 0 ]]; then
     exit 2
 fi
 case "${1:-}" in
-    --shell-only)
+    --shell-only|--fastfetch-only)
         [[ -z $preferred ]] || exit 2
         case "$choice" in ''|kitty|ghostty|both) ;; *) exit 2 ;; esac ;;
     ''|--check|--config-only|--terminal-only) ;;
@@ -69,6 +84,7 @@ case "${1:-}" in
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
         echo '--prompt-style capsule|powerline|line 选择 Starship 样式，首次默认圆角胶囊。'
+        echo '--fastfetch-only 单独设置系统信息。--fastfetch always|once|manual|keep 选择启动方式，--fastfetch-ip show|hide 控制局域网 IP，初次默认隐藏。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
@@ -78,6 +94,8 @@ case "${1:-}" in
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
         echo '--vmware-only 只检测和部署 VMware 客户机适配，保留桌面设置。'
         exit 0 ;;
+    --fastfetch-only)
+        [[ $# == 1 && -z $shell_choice && -z $prompt_choice ]] || exit 2 ;;
     --shell-only)
         if [[ $# == 2 && $2 == --rollback && -z $shell_choice && -z $prompt_choice ]]; then
             shell_choice=rollback
@@ -102,7 +120,8 @@ if (( EUID == 0 )); then
     exit 1
 fi
 unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE
-if [[ ${1:-} == --shell-only ]]; then
+. ./modules/fastfetch/select.sh
+if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only ]]; then
     if [[ -n $prompt_style && -z $choice && -z $shell_choice && -f $HOME/.local/lib/niriflow/shell/.managed ]]; then
         export NIRIFLOW_PROMPT_STYLE=$prompt_style
         exec python3 -IB core/installer.py --style-only
@@ -119,6 +138,11 @@ if [[ ${1:-} == --shell-only ]]; then
         fi
     fi
     unset NIRI_DMS_DEFAULT
+    if [[ $1 == --fastfetch-only ]]; then
+        select_fastfetch "$1" "$fetch_choice" "$fetch_ip"
+        install_fastfetch
+        exec python3 -IB core/installer.py --shell-only
+    fi
     select_shell --shell-only "$shell_choice" "$prompt_choice" "$prompt_style"
     if [[ $shell_choice != rollback ]]; then install_shell_packages; fi
     exec python3 -IB core/installer.py --shell-only
@@ -169,7 +193,8 @@ case "${1:-}" in
         . ./modules/terminals/select.sh
         select_terminals "${1:-}" "$choice" "$preferred"
         . ./modules/shell/select.sh
-        select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style" ;;
+        select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style"
+        select_fastfetch "${1:-}" "$fetch_choice" "$fetch_ip" ;;
 esac
 case "${1:-}" in
     ''|--terminal-only|--lamco-only)
@@ -187,6 +212,7 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         install_terminal_packages
     fi
     install_shell_packages
+    install_fastfetch
     if (( $# == 0 )) || [[ $NIRI_DMS_TERMINALS != ghostty ]]; then
         cache=${XDG_CACHE_HOME:-$HOME/.cache}
         mkdir -p "$cache"

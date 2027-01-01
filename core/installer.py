@@ -12,6 +12,7 @@ from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS
                          PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
 from modules.terminals import config as terminals
 from modules.shell import config as shell
+from modules.fastfetch import config as fetch
 
 
 def stage_search_binding(stage):
@@ -142,7 +143,7 @@ def main(args):
             template = HOME / shell.LIB / "starship.toml"
             if template.is_file() and not template.is_symlink() and not template.parent.is_symlink():
                 template.touch()
-        if targets != shell.STYLE_FILES:
+        if targets != shell.STYLE_FILES and not (fetch.LIB in targets and SESSION not in targets):
             reload_units()
         print("已恢复备份。")
         return
@@ -163,7 +164,7 @@ def main(args):
             stage = Path(tmp).resolve()
             targets = shell.prepare(ROOT, HOME, stage, apps, standalone=True)
             if targets:
-                deploy(stage, targets, "终端 Shell 配置前")
+                deploy(stage, targets, "Fastfetch 配置前" if fetch.LIB in targets else "终端 Shell 配置前")
                 print("已更新终端启动设置，新开终端生效。登录 Shell 不变。")
             else:
                 print("保留现有 Shell 和提示符。")

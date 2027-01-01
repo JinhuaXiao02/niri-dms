@@ -1,0 +1,55 @@
+"""Stage a standalone Fastfetch runtime. Never edit distribution or user rc files."""
+import json
+import os
+import shutil
+import subprocess
+
+LIB = ".local/lib/niriflow/fastfetch"
+MODES = ("always", "once", "manual")
+
+
+def prepare(root, home, stage, mode, ip):
+    if mode not in MODES or ip not in ("keep", "show", "hide"):
+        raise ValueError("无效的 Fastfetch 选项")
+    old = home / LIB
+    if (old.is_symlink() or not old.parent.resolve().is_relative_to(home)
+            or (old.exists() and not (old / ".managed").is_file())):
+        raise ValueError(f"保留非项目目录 {old}")
+    if not shutil.which("fastfetch"):
+        raise ValueError("请先安装 fastfetch")
+    prefs = old / "settings.json"
+    previous = json.loads(prefs.read_text()) if prefs.is_file() else {}
+    reveal = (previous.get("ip") is True) if ip == "keep" else ip == "show"
+    icons = False
+    if shutil.which("fc-list"):
+        result = subprocess.run(["fc-list", ":", "-f", "%{family}\\n"],
+                                text=True, capture_output=True, timeout=5)
+        if "Nerd Font" in result.stdout:
+            icons = "nerd"
+        elif "Font Awesome" in result.stdout and "Free" in result.stdout and "Brands" in result.stdout:
+            icons = "awesome"
+    dest = stage / LIB
+    dest.mkdir(parents=True)
+    for file in ("show.py", "init.fish", "init.sh"):
+        shutil.copyfile(root / "modules/fastfetch" / file, dest / file)
+    shell = root / "modules/shell"
+    shutil.copyfile(shell / "colors.py", dest / "colors.py")
+    # Bash and Zsh take a single startup path. Chain the existing entry point
+    # only for terminals which already opted into Starship.
+    for starship in (False, True):
+        folder = dest / "starship" if starship else dest
+        folder.mkdir(exist_ok=True)
+        for src, dst in (("bashrc", "bashrc"), ("zshenv", ".zshenv"), ("zshrc", ".zshrc")):
+            text = (shell / src).read_text()
+            if src == "zshenv":
+                text = text.replace(".local/lib/niriflow/shell", str(folder.relative_to(stage)))
+            else:
+                prompt = 'source "$HOME/.local/lib/niriflow/shell/init.sh"'
+                text = text.replace(prompt, (prompt + "\n" if starship else "") +
+                                    'source "$HOME/.local/lib/niriflow/fastfetch/init.sh"')
+            (folder / dst).write_text(text)
+    (dest / ".managed").touch()
+    (dest / "settings.json").write_text(json.dumps(
+        {"mode": mode, "ip": reveal, "icons": icons}, indent=2) + "\n")
+    print("Fastfetch", mode, "·", "显示局域网 IP" if reveal else "隐藏 IP",
+          "·", {"nerd": "Nerd Font", "awesome": "Font Awesome"}.get(icons, "文字标签"))

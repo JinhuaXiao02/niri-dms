@@ -1,0 +1,31 @@
+# shellcheck shell=bash
+select_fastfetch() {
+    local mode=$1 choice=$2 ip=$3 answer default=keep
+    if [[ -z $mode && ! -e $HOME/.config/niri/config.kdl && ! -e $HOME/.config/fastfetch ]]; then
+        default=always
+    elif [[ $mode == --fastfetch-only ]]; then
+        default=always
+    fi
+    if [[ -z $choice && -t 0 && ( -z $mode || $mode == --fastfetch-only || $mode == --terminal-only ) ]]; then
+        while true; do
+            read -r -p "Fastfetch：1 每个终端  2 每次登录首次  3 只手动  4 保持现状  [默认 $default] " answer || return 2
+            case "$answer" in
+                1) choice=always ;; 2) choice=once ;; 3) choice=manual ;;
+                4) choice=keep ;; '') choice=$default ;; *) continue ;;
+            esac
+            break
+        done
+    fi
+    if [[ -z $choice && ( -z $mode || $mode == --fastfetch-only ) ]]; then choice=$default; fi
+    if [[ -n $ip && ${choice:-keep} == keep ]]; then
+        echo '请同时指定 --fastfetch always|once|manual。' >&2
+        return 2
+    fi
+    export NIRIFLOW_FASTFETCH=${choice:-keep} NIRIFLOW_FASTFETCH_IP=${ip:-keep}
+}
+
+install_fastfetch() {
+    if [[ $NIRIFLOW_FASTFETCH != keep ]] && ! type -P fastfetch >/dev/null; then
+        install_selected fastfetch
+    fi
+}

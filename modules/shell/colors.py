@@ -31,8 +31,9 @@ def current_theme(home):
     return {}
 
 
-def palette(home):
-    current = current_theme(home)
+def palette(home, current=None):
+    if current is None:
+        current = current_theme(home)
     colors = {}
     sources = [home / p / "dms/dms-colors.json" for p in (".local/state", ".cache")]
     files = []

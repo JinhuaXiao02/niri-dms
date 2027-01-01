@@ -21,7 +21,8 @@ jobs:
           shellcheck -x niriflow ./*.sh core/*.sh distros/*.sh modules/greeter/*.sh tests/*.sh modules/rdp/*.sh modules/terminals/*.sh
           bash tests/fedora.sh
           bash tests/terminals.sh
-          shellcheck -x modules/shell/*.sh modules/shell/bashrc
+          shellcheck -x modules/shell/*.sh modules/shell/bashrc modules/fastfetch/*.sh
+          python3 -B tests/test_fastfetch.py
           python3 -B tests/test_shell.py
           python3 -B tests/test_playerctl.py
           python3 -B tests/test_first_login.py

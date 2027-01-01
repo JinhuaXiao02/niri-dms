@@ -11,6 +11,7 @@ from datetime import datetime
 from core import first_login, plugins as plugin_sources
 from modules.terminals import config as terminals
 from modules.shell import config as shell
+from modules.fastfetch import config as fetch
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -138,6 +139,8 @@ def backup_targets(backup):
     families.extend(shell.variants())
     families.append(shell.STYLE_FILES)
     families += [group + (shell.LIB,) for group in families
+                 if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
+    families += [group + (fetch.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
     families.append(XWAYLAND + (terminals.NIRI,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS,))

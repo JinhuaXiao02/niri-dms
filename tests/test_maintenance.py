@@ -114,6 +114,20 @@ class Lifecycle(unittest.TestCase):
         self.assertNotIn("init.fish", (self.home / install.KITTY_CONFIG).read_text())
         self.assertFalse((self.home / install.shell.LIB).exists())
 
+    def test_fastfetch_with_full_config_and_restore(self):
+        for tool in ("fish", "starship", "fastfetch"):
+            executable = self.temp / "bin" / tool
+            executable.write_text("#!/bin/sh\nexit 0\n")
+            executable.chmod(0o755)
+        for prompt in ("keep", "starship"):
+            self.cmd("./install.sh", "--config-only", "--terminal", "both",
+                     "--shell", "fish", "--prompt", prompt, "--fastfetch", "once")
+            self.assertIn("fastfetch/init.fish", (self.home / install.KITTY_CONFIG).read_text())
+            self.assertTrue((self.home / install.fetch.LIB / "show.py").exists())
+            self.cmd("./restore.sh", "--latest")
+            self.assertNotIn("fastfetch/init.fish", (self.home / install.KITTY_CONFIG).read_text())
+            self.assertFalse((self.home / install.fetch.LIB).exists())
+
     def test_command_link_and_restore(self):
         link = self.home / first_login.COMMAND
         self.assertTrue(link.is_symlink())
@@ -589,6 +603,7 @@ class Lifecycle(unittest.TestCase):
         shutil.copytree(ROOT / ".config", self.repo / ".config")
         shutil.copytree(ROOT / "modules/terminals", self.repo / "modules/terminals")
         shutil.copytree(ROOT / "modules/shell", self.repo / "modules/shell")
+        shutil.copytree(ROOT / "modules/fastfetch", self.repo / "modules/fastfetch")
         origin = str(self.temp / "bare.git")
         self.cmd("git", "init", "-b", "main")
         self.cmd("git", "add", ".")

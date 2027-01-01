@@ -115,6 +115,12 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
 
+### Fastfetch 系统信息
+
+完整安装和终端安装可选择 Fastfetch 的显示时机。已有桌面可以直接运行 `./niriflow fastfetch install`，无需退出图形会话。单独安装会复用已有 Fastfetch，缺少时通过发行版包管理器安装。只读检查和仅配置安装跳过包管理器，需要预先装好 Fastfetch。
+
+新开终端时使用新设置。首次完整安装默认每次显示，启动和手动查询都显示详细版。通过 `--fastfetch always|once|manual|keep` 分别选择每次显示、每次登录首次显示、仅手动显示或保留现状。初次默认隐藏 IP，临时显示本地 IPv4 可用 `./niriflow fastfetch --show-ip`。更多用法见[Fastfetch 模块说明](../modules/fastfetch/README.md)。
+
 ### 终端外观
 
 两款终端都使用 Adwaita Mono 12 pt、深蓝灰背景、浅蓝色光标和选区。背景为 85% 不透明，Niri 负责轻微模糊，文字保持清晰。单个窗口保留可拖动的标题栏，第二个标签打开后再显示标签栏。新开窗口生效。
