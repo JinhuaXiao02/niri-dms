@@ -140,6 +140,7 @@ def backup_targets(backup):
     families.append(shell.STYLE_FILES)
     families += [group + (shell.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
+    families += [group + (shell.effects.FONT_DIR,) for group in families if shell.LIB in group]
     families += [group + (fetch.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
     families.append(XWAYLAND + (terminals.NIRI,))
@@ -199,3 +200,5 @@ def deploy(stage, targets, kind="部署前"):
             if exists(backup / name):
                 copy(backup / name, dst)
         raise
+    if shell.effects.FONT_DIR in targets:
+        shell.effects.refresh_font(HOME)

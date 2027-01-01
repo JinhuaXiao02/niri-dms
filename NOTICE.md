@@ -12,6 +12,8 @@ Copyright © 2026 NiriFlow contributors. 本仓库中有权独立授权的原创
 | [xwayland-satellite 0.8.3](https://github.com/Supreeeme/xwayland-satellite/tree/b83eab900644e4c7c77982ce3d44cb490f0c5e1d) | [X11 标题栏模块](modules/xwayland/README.md) 修改上游事件循环与窗口装饰。上游补丁及主题模块采用 [MPL-2.0](modules/xwayland/LICENSE)。 |
 | [Kitty 0.51.1](https://github.com/kovidgoyal/kitty/tree/v0.51.1) | [Wayland 标题栏补丁](modules/terminals/titlebar.patch) 基于 [Kovid Goyal 的窗口装饰源码](https://github.com/kovidgoyal/kitty/blob/v0.51.1/glfw/wl_client_side_decorations.c)（Copyright © 2021 Kovid Goyal，GPL3），调整透明度及焦点配色。安装时下载并校验上游源码，在本机编译。 |
 | [Ghostty](https://github.com/ghostty-org/ghostty) | 通过发行版安装，仓库提供终端配置和 GTK 样式。上游按 MIT 发布。 |
+| [Meslo Nerd Font](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1) | 按需下载 Nerd Fonts 发布的 Meslo 字体，安装时保留随包的 LICENSE.txt。参见[上游许可说明](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/LICENSE)。 |
+| [Slang](https://github.com/shader-slang/slang) | Kitty 的可选着色器编译工具，由 Kitty 或系统软件包提供。仓库仅包含 NiriFlow 的动效源码及配置。 |
 | [Fastfetch](https://github.com/fastfetch-cli/fastfetch) | 系统信息检测及发行版标志由系统安装的 Fastfetch 提供。NiriFlow 提供启动选项、布局与配色配置。 |
 | [Starship](https://github.com/starship/starship) | 可选的跨 Shell 提示符，使用已有程序或按需获取上游发布包，遵循[上游 ISC 许可](https://github.com/starship/starship/blob/v1.28.1/LICENSE)。Fish、Bash 和 Zsh 从系统软件源获取。本仓库提供启动配置和 DMS 配色适配。 |
 | [NiriFlow Plugins](https://github.com/JinhuaXiao02/niriflow-plugins) | 独立仓库。显示器插件来自 [xyzsteven/dms-displayoutput](https://github.com/xyzsteven/dms-displayoutput)，沿用 MIT 及原有署名。详见[插件来源](https://github.com/JinhuaXiao02/niriflow-plugins/blob/main/NOTICE.md)。 |

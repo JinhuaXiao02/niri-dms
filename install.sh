@@ -9,11 +9,16 @@ playerctl_choice=
 shell_choice=
 prompt_choice=
 prompt_style=
+prompt_effects=
 fetch_choice=
 fetch_ip=
 mode=()
 while (( $# )); do
     case "$1" in
+        --prompt-effects)
+            [[ -z $prompt_effects && ${2:-} =~ ^(auto|full|off)$ ]] || { echo '请指定 --prompt-effects auto|full|off' >&2; exit 2; }
+            prompt_effects=$2
+            shift 2 ;;
         --fastfetch)
             [[ -z $fetch_choice && ${2:-} =~ ^(always|once|manual|keep)$ ]] || { echo '请指定 --fastfetch always|once|manual|keep' >&2; exit 2; }
             fetch_choice=$2
@@ -61,8 +66,8 @@ case "${1:-}" in
     ''|--check|--config-only|--terminal-only|--fastfetch-only) ;;
     *) [[ -z $fetch_choice && -z $fetch_ip ]] || { echo '此模式不支持 Fastfetch 选项。' >&2; exit 2; } ;;
 esac
-if [[ -n $prompt_style ]]; then
-    [[ $prompt_choice != keep ]] || { echo '--prompt-style 需要启用 Starship。' >&2; exit 2; }
+if [[ -n $prompt_style || -n $prompt_effects ]]; then
+    [[ $prompt_choice != keep ]] || { echo '提示符样式和动效需要启用 Starship。' >&2; exit 2; }
     prompt_choice=starship
 fi
 if [[ -n $playerctl_choice && $# != 0 ]]; then
@@ -84,6 +89,7 @@ case "${1:-}" in
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
         echo '--prompt-style capsule|powerline|line 选择 Starship 样式，首次默认圆角胶囊。'
+        echo '--prompt-effects auto|full|off 选择 Starship 动效。默认 Kitty 开启，Ghostty 按需使用，关闭动效仍保留大图标。'
         echo '--fastfetch-only 单独设置系统信息。--fastfetch always|once|manual|keep 选择启动方式，--fastfetch-ip show|hide 控制局域网 IP，初次默认隐藏。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
@@ -119,10 +125,10 @@ if (( EUID == 0 )); then
     echo '请用普通用户执行，安装软件包时才会调用 sudo。' >&2
     exit 1
 fi
-unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE
+unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE NIRIFLOW_PROMPT_EFFECTS
 . ./modules/fastfetch/select.sh
 if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only ]]; then
-    if [[ -n $prompt_style && -z $choice && -z $shell_choice && -f $HOME/.local/lib/niriflow/shell/.managed ]]; then
+    if [[ -n $prompt_style && -z $prompt_effects && -z $choice && -z $shell_choice && -f $HOME/.local/lib/niriflow/shell/.managed ]]; then
         export NIRIFLOW_PROMPT_STYLE=$prompt_style
         exec python3 -IB core/installer.py --style-only
     fi
@@ -143,7 +149,8 @@ if [[ ${1:-} == --shell-only || ${1:-} == --fastfetch-only ]]; then
         install_fastfetch
         exec python3 -IB core/installer.py --shell-only
     fi
-    select_shell --shell-only "$shell_choice" "$prompt_choice" "$prompt_style"
+    if [[ -n $prompt_effects && -z $shell_choice ]]; then shell_choice=keep; fi
+    select_shell --shell-only "$shell_choice" "$prompt_choice" "$prompt_style" "$prompt_effects"
     if [[ $shell_choice != rollback ]]; then install_shell_packages; fi
     exec python3 -IB core/installer.py --shell-only
 fi
@@ -193,7 +200,7 @@ case "${1:-}" in
         . ./modules/terminals/select.sh
         select_terminals "${1:-}" "$choice" "$preferred"
         . ./modules/shell/select.sh
-        select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style"
+        select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style" "$prompt_effects"
         select_fastfetch "${1:-}" "$fetch_choice" "$fetch_ip" ;;
 esac
 case "${1:-}" in

@@ -1,4 +1,13 @@
 {
+  "meslo": {
+    "base": "https://github.com/ryanoasis/nerd-fonts/releases/download/v{version}/",
+    "files": {
+      "meslo": {
+        "path": "Meslo.tar.xz",
+        "sha256": "6b6624632dc6873dfb7681c3f818e7c01ab601ab707690b6440933bbe57e2b11"
+      }
+    }
+  },
   "starship": {
     "base": "https://github.com/starship/starship/releases/download/v{version}/",
     "files": {

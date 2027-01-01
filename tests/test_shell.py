@@ -6,13 +6,14 @@ import pty
 import subprocess
 import sys
 import tempfile
+import tarfile
 import tomllib
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from modules.shell import colors, config, styles
+from modules.shell import colors, config, effects, styles
 from core import backup
 
 
@@ -43,13 +44,13 @@ class Shell(unittest.TestCase):
         self.assertFalse(self.kitty.exists())
         master, slave = pty.openpty()
         try:
-            for answer, expected in [(b"\n\n\n", "fish starship capsule"),
-                                     (b"\n\n", "keep keep capsule"),
-                                     (b"2\n2\nB\n", "fish starship powerline"),
-                                     (b"3\n2\nfoo\nc\n", "bash starship line")]:
+            for answer, expected in [(b"\n\n\n\n", "fish starship capsule auto"),
+                                     (b"\n\n", "keep keep capsule auto"),
+                                     (b"2\n2\nB\n2\n", "fish starship powerline full"),
+                                     (b"3\n2\nfoo\nc\n3\n", "bash starship line off")]:
                 os.write(master, answer)
                 p = subprocess.run(["bash", "-c", 'source modules/shell/select.sh; '
-                                    'select_shell "" "" ""; echo "$NIRIFLOW_SHELL $NIRIFLOW_PROMPT $NIRIFLOW_PROMPT_STYLE"'],
+                                    'select_shell "" "" ""; echo "$NIRIFLOW_SHELL $NIRIFLOW_PROMPT $NIRIFLOW_PROMPT_STYLE $NIRIFLOW_PROMPT_EFFECTS"'],
                                    stdin=slave, cwd=ROOT, env=self.env, check=True, text=True,
                                    capture_output=True, timeout=4)
                 self.assertEqual(p.stdout.splitlines()[-1], expected)
@@ -103,6 +104,87 @@ class Shell(unittest.TestCase):
         for key in ("accent", "mid", "pathbg", "line"):
             self.assertNotEqual(a[key], b[key])
 
+    def test_effects_and_rollback(self):
+        fx = self.home / config.LIB / "effects"
+        self.install("--shell", "fish", "--prompt", "starship")
+        self.assertEqual((fx / "mode").read_text().strip(), "auto")
+        self.assertIn("geninclude nf-prompt.py", (fx / "kitty.conf").read_text())
+        self.assertNotIn("nf-effects.conf", (fx / "ghostty.conf").read_text())
+        self.install("--prompt-effects", "full")
+        self.install("--prompt-style", "powerline")
+        self.assertIn("nf-effects.conf", (fx / "ghostty.conf").read_text())
+        self.install("--shell", "fish", "--prompt", "starship")
+        self.assertEqual((fx / "mode").read_text().strip(), "full")
+        self.install("--prompt-effects", "off")
+        self.assertNotIn("cursor_trail", (fx / "kitty.conf").read_text())
+        self.assertNotIn("nf-effects.conf", (fx / "ghostty.conf").read_text())
+        for path, app in [(self.kitty, "kitty"), (self.ghostty, "ghostty")]:
+            self.assertEqual(path.read_text().count(effects.HOOKS[app]), 1)
+        self.install("--prompt-effects", "always", ok=False)
+        self.install("--prompt-effects", "full", "--prompt", "keep", ok=False)
+        self.install("--rollback")
+        self.assertNotIn("effects/", self.kitty.read_text() + self.ghostty.read_text())
+
+    def test_icon_map_preserves_text_and_powerline(self):
+        source = ROOT / "modules/shell"
+        template = (source / "starship.toml").read_text()
+        for style in ("capsule", "powerline", "line"):
+            target = self.home / style
+            target.mkdir()
+            text = styles.build(template, style, True)
+            self.assertIn("  $branch", text)
+            self.assertIn("  ($version)", text)
+            (target / "starship.toml").write_text(text)
+            effects.stage_profiles(source, target, True, "auto")
+            for file in ("kitty.conf", "ghostty.conf"):
+                cfg = (target / "effects" / file).read_text()
+                self.assertIn("U+F418", cfg)
+                self.assertIn("MesloLGS Nerd Font", cfg)
+                self.assertNotIn("U+E0B", cfg)
+                self.assertNotRegex(cfg, r"font[_-](family|size)")
+
+    def test_arch_compiler_is_optional(self):
+        script = """
+            set -eu
+            source modules/shell/select.sh
+            install_selected() { echo "$@"; }
+            pacman() { return 0; }
+            ID=cachyos
+            PATH=$HOME/bin
+            select_shell --shell-only fish starship capsule "$1"
+            install_shell_packages
+        """
+        def deps(app, mode):
+            return subprocess.check_output(["bash", "-c", script, "test", mode], cwd=ROOT,
+                    env=dict(self.env, NIRI_DMS_TERMINALS=app), text=True)
+        self.assertEqual(deps("kitty", "auto"), "shader-slang\n")
+        self.assertEqual(deps("ghostty", "full"), "")
+        self.assertEqual(deps("kitty", "off"), "")
+        (self.home / "bin/slangc").touch(mode=0o700)
+        self.assertEqual(deps("both", "full"), "")
+
+    def test_font_install_and_restore_allowlist(self):
+        stage = self.home / "stage"
+        archive = self.home / "font.tar.xz"
+        with tarfile.open(archive, "w:xz") as tar:
+            for name in (effects.FONT, "LICENSE.txt", "other.ttf"):
+                src = self.home / name
+                src.write_text(name)
+                tar.add(src, arcname=name)
+        with patch.object(effects, "has_family", return_value=False), \
+             patch.object(effects.resources, "fetch", return_value=archive), \
+             patch.dict(os.environ, NIRIFLOW_DOWNLOADS_OFFLINE="0"):
+            font, = effects.stage_font(self.home, stage)
+        self.assertEqual({p.name for p in (stage / font).iterdir()},
+                         {effects.FONT, "LICENSE.txt", ".managed"})
+        targets = (font, config.LIB, backup.KITTY_CONFIG)
+        snap = self.home / "snapshot"
+        snap.mkdir()
+        backup.write(snap / "manifest.json", dict.fromkeys(targets, False))
+        self.assertEqual(set(backup.backup_targets(snap)), set(targets))
+        with patch.object(effects, "has_family", return_value=True):
+            self.assertEqual(effects.stage_font(self.home, stage / "existing"), ())
+
     def test_missing_dependencies_only(self):
         script = """
             set -eu
@@ -113,10 +195,13 @@ class Shell(unittest.TestCase):
             install_shell_packages
         """
         def missing():
-            return subprocess.check_output(["bash", "-c", script], cwd=ROOT, env=self.env, text=True)
+            env = dict(self.env, NIRIFLOW_DOWNLOADS_OFFLINE="0")
+            return subprocess.check_output(["bash", "-c", script], cwd=ROOT, env=env, text=True)
+        (self.home / "bin/curl").touch(mode=0o700)
         self.assertEqual(missing(), "")
         (self.home / "bin/fish").unlink()
         self.assertEqual(missing(), "fish\n")
+        (self.home / "bin/curl").unlink()
         (self.home / "bin/starship").unlink()
         self.assertEqual(missing(), "fish curl\n")
 

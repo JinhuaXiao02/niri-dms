@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 
 from core import resources
-from modules.shell import styles
+from modules.shell import effects, styles
 from modules.fastfetch import config as fetch
 from modules.terminals import config as terminals
 
@@ -49,14 +49,14 @@ def managed_starship(dst):
     subprocess.run([dst, "--version"], check=True, stdout=subprocess.DEVNULL)
 
 
-def stage_style(root, home, stage, *, installed=False):
+def stage_style(root, home, stage, *, installed=False, meslo=False):
     previous = home / LIB
     if installed and (previous.is_symlink() or not previous.resolve().is_relative_to(home)
                       or not (previous / ".managed").is_file()
                       or any((home / f).is_symlink() for f in STYLE_FILES)):
         raise ValueError("请检查现有的 NiriFlow Starship 目录")
-    icons = False
-    if shutil.which("fc-list"):
+    icons = meslo
+    if not icons and shutil.which("fc-list"):
         # The first monospace fallback can be a CJK font even with Nerd Fonts installed.
         font = subprocess.run(["fc-list", ":charset=f303", "-f", "%{family}\\n"],
                               text=True, capture_output=True, timeout=5)
@@ -81,15 +81,20 @@ def stage_runtime(root, home, stage):
     for name in FILES:
         dest = "." + name if name in ("zshenv", "zshrc") else name
         shutil.copyfile(root / "modules/shell" / name, target / dest)
-    stage_style(root, home, stage)
+    extra = effects.stage_font(home, stage)
+    meslo = bool(extra) or effects.has_family()
+    stage_style(root, home, stage, meslo=meslo)
+    effects.stage_profiles(root / "modules/shell", target, meslo, os.getenv("NIRIFLOW_PROMPT_EFFECTS", "auto"))
     managed_starship(target / "starship")
     (target / ".managed").touch()
+    return extra
 
 
 def strip_block(text):
     if BEGIN not in text and END not in text:
         return text
-    pattern = rf"(?m)^{BEGIN}\n(?:env (?:= )?ZDOTDIR=[^\n]+\n)?(?:shell |command = )[^\n]+\n{END}\n?"
+    hook = "|".join(map(re.escape, effects.HOOKS.values()))
+    pattern = rf"(?m)^{BEGIN}\n(?:env (?:= )?ZDOTDIR=[^\n]+\n)?(?:shell |command = )[^\n]+\n(?:(?:{hook})\n)?{END}\n?"
     if text.count(BEGIN) != 1 or text.count(END) != 1 or not re.search(pattern, text):
         raise ValueError("终端的 NiriFlow Shell 配置块异常，请先检查")
     return re.sub(pattern, "", text)
@@ -162,6 +167,10 @@ def prepare(root, home, stage, apps, *, standalone=False):
             previous_prompt = LIB + "/" in managed or fetch.LIB + "/starship" in managed
             use_prompt = previous_prompt if choice == prompt == "keep" else starship
             line = command(shell, use_prompt, home, app == "kitty", greeting)
+            if starship:
+                clean = effects.without_trial(clean, path.parent, app)
+            if starship or (use_prompt and effects.HOOKS[app] in managed.splitlines()):
+                line += "\n" + effects.HOOKS[app]
             if clean and not clean.endswith("\n"):
                 clean += "\n"
             clean += f"{BEGIN}\n{line}\n{END}\n"
@@ -170,8 +179,8 @@ def prepare(root, home, stage, apps, *, standalone=False):
         if standalone:
             targets += (name,)
     if starship:
-        stage_runtime(root, home, stage)
-        targets = (LIB,) + targets
+        extra = stage_runtime(root, home, stage)
+        targets = extra + (LIB,) + targets
     if mode != "keep":
         fetch.prepare(root, home, stage, mode, os.getenv("NIRIFLOW_FASTFETCH_IP", "keep"))
         targets = (fetch.LIB,) + targets

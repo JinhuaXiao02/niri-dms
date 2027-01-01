@@ -21,7 +21,9 @@ def prepare(root, home, stage, mode, ip):
     previous = json.loads(prefs.read_text()) if prefs.is_file() else {}
     reveal = (previous.get("ip") is True) if ip == "keep" else ip == "show"
     icons = False
-    if shutil.which("fc-list"):
+    if (stage / ".local/share/fonts/niriflow-meslo/.managed").is_file():
+        icons = "nerd"
+    elif shutil.which("fc-list"):
         result = subprocess.run(["fc-list", ":", "-f", "%{family}\\n"],
                                 text=True, capture_output=True, timeout=5)
         if "Nerd Font" in result.stdout:

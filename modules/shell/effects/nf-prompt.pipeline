@@ -1,0 +1,6 @@
+startgroup
+    animation_start command-finish
+    animation_stop 260 | command-start | alternate-screen-enter | window-focus-out
+    animation_step 16
+    shaders nf-prompt
+endgroup

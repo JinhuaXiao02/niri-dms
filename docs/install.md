@@ -115,6 +115,16 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
 
+### Starship 大图标与动效
+
+启用 Starship 会配置图标字体。首次默认 `--prompt-effects auto`，Kitty 使用短拖尾和命令结束高光，Ghostty 保留大图标。可用 `full` 在 Ghostty 中也开启动画，或用 `off` 仅放大图标。高光受 Kitty 版本和编译器限制，Ghostty 持续重绘可能增加耗电。详见[动效和依赖](../modules/shell/README.md#大图标与动效)。
+
+```bash
+./install.sh --terminal both --shell fish --prompt starship --prompt-effects auto
+```
+
+已有桌面运行 `./niriflow shell --prompt-effects auto`，重新打开终端即可。此命令不会重启桌面。
+
 ### Fastfetch 系统信息
 
 完整安装和终端安装可选择 Fastfetch 的显示时机。已有桌面可以直接运行 `./niriflow fastfetch install`，无需退出图形会话。单独安装会复用已有 Fastfetch，缺少时通过发行版包管理器安装。只读检查和仅配置安装跳过包管理器，需要预先装好 Fastfetch。

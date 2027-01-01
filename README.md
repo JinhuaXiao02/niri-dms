@@ -31,6 +31,7 @@ cd niriflow
 | `./niriflow shell` | [选择 Fish、Bash 或 Zsh 和 Starship 动态提示符](modules/shell/README.md)，仅影响新开的 Kitty 或 Ghostty |
 | `./niriflow fastfetch install` | [配置 Fastfetch 欢迎信息](modules/fastfetch/README.md)，跟随 DMS 取色，默认隐藏 IP |
 | `./niriflow shell --prompt-style capsule` | 切换到默认圆角胶囊，也可选 `powerline` 渐变色带或 `line` 极简双行 |
+| `./niriflow shell --prompt-effects auto` | 启用 [Starship 大图标与动效](modules/shell/README.md#大图标与动效)。可用 `full` 同时开启 Ghostty 动画，`off` 只放大图标 |
 | `./niriflow xwayland` | [安装跟随 DMS 配色的 X11 标题栏](modules/xwayland/README.md)，加 `--rollback` 回退 |
 | `./niriflow doctor` | 检查当前桌面、插件与版本矩阵 |
 | `./niriflow update --candidates` | 预检系统软件源候选版本，不安装 |

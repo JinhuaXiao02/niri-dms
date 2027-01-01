@@ -91,7 +91,7 @@ class Policy(unittest.TestCase):
             self.assertNotIn("{", asset.url)
             self.assertTrue(asset.url.startswith("https://"))
             self.assertRegex(asset.sha256, "^[a-f0-9]{64}$")
-        for name in ("bibata", "kitty", "lamco-rdp-server", "vmware-toolbox-cmd", "rustup", "starship"):
+        for name in ("bibata", "kitty", "lamco-rdp-server", "vmware-toolbox-cmd", "rustup", "starship", "meslo"):
             version = compatibility.baselines()[name]
             urls = [a.url for a in catalog.values() if a.group == name]
             self.assertTrue(urls and all(version in url for url in urls))

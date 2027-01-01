@@ -2,6 +2,10 @@
 # Only a new interactive installation suggests changing the terminal programs.
 select_shell() {
     local mode=$1 shell=$2 prompt=$3 style=${4:-} answer default=keep
+    local effects=${5:-} motion=auto record=$HOME/.local/lib/niriflow/shell/effects/mode
+    if [[ -f $record && ! -L $record ]]; then
+        case "$(<"$record")" in full) motion=full ;; off) motion=off ;; esac
+    fi
     local saved=capsule file=$HOME/.local/lib/niriflow/shell/starship.toml header
     if [[ -f $file && ! -L $file ]] && read -r header < "$file"; then
         case "$header" in
@@ -47,7 +51,19 @@ select_shell() {
                 break
             done
         fi
+        if [[ $prompt == starship && -z $effects && -z $3 ]]; then
+            echo 'Starship 大图标与动效。Ghostty 持续重绘会增加耗电。'
+            while true; do
+                read -r -p "1 仅 Kitty 动效  2 两者都开  3 只放大图标  [默认 $motion] " answer || return 2
+                case "$answer" in
+                    1|auto) effects=auto ;; 2|full) effects=full ;; 3|off) effects=off ;;
+                    '') effects=$motion ;; *) continue ;;
+                esac
+                break
+            done
+        fi
     fi
+    export NIRIFLOW_PROMPT_EFFECTS=${effects:-$motion}
     export NIRIFLOW_PROMPT_STYLE=${style:-$saved}
     export NIRIFLOW_SHELL=${shell:-keep} NIRIFLOW_PROMPT=${prompt:-keep}
 }
@@ -57,8 +73,15 @@ install_shell_packages() {
     if [[ $NIRIFLOW_SHELL != keep ]] && ! type -P "$NIRIFLOW_SHELL" >/dev/null; then
         missing+=("$NIRIFLOW_SHELL")
     fi
-    if [[ $NIRIFLOW_PROMPT == starship ]] && ! type -P starship >/dev/null; then
-        if ! type -P curl >/dev/null; then missing+=(curl); fi
+    if [[ $NIRIFLOW_PROMPT == starship ]]; then
+        if ! type -P curl >/dev/null && [[ ${NIRIFLOW_DOWNLOADS_OFFLINE:-0} != 1 ]]; then
+            missing+=(curl)
+        fi
+        if [[ $NIRIFLOW_PROMPT_EFFECTS != off && ${NIRI_DMS_TERMINALS:-} != ghostty &&
+              ${ID:-} =~ ^(arch|cachyos|endeavouros)$ && ! -x $HOME/.local/lib/niriflow/prompt-fx/bin/slangc ]] &&
+           ! type -P slangc >/dev/null && pacman -Si shader-slang >/dev/null 2>&1; then
+            missing+=(shader-slang)
+        fi
     fi
     if (( ${#missing[@]} )); then install_selected "${missing[@]}"; fi
 }

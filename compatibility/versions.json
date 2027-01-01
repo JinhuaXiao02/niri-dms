@@ -15,6 +15,7 @@
     "vmware-toolbox-cmd": {"version": "13.1.10", "policy": "tested", "feature": "VMware 剪贴板"}
   },
   "upstream": {
+    "meslo": "ryanoasis/nerd-fonts",
     "starship": "starship/starship",
     "niri": "niri-wm/niri",
     "dms": "duxlabs-dev/dux-shell",
@@ -25,5 +26,5 @@
     "xwayland-satellite": "Supreeeme/xwayland-satellite",
     "vmware-toolbox-cmd": "vmware/open-vm-tools"
   },
-  "assets": {"bibata": "2.0.7", "rustup": "1.28.2"}
+  "assets": {"bibata": "2.0.7", "rustup": "1.28.2", "meslo": "3.5.1"}
 }

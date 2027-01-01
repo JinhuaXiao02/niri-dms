@@ -33,6 +33,7 @@ case "$action" in
   install    初次安装                 terminal   终端选择
   shell      交互 Shell 与 Starship 提示符，可用 --rollback 回退
              shell --prompt-style capsule|powerline|line 切换样式
+             shell --prompt-effects auto|full|off 配置大图标与动效
   fastfetch  查看系统信息，fastfetch install 设置启动选项
   search     search open 打开搜索，search install 安装，search status 查看索引
   xwayland   安装 X11 动态标题栏，用 --rollback 回退

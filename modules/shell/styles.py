@@ -56,7 +56,10 @@ def formats(style):
 def build(template, style, icons):
     parts = formats(style)
     text = re.sub(r"@([a-z]+)@", lambda m: parts[m[1]], template)
-    if not icons:
+    if icons:
+        for symbol in ("", "", "󱔎", "", ""):
+            text = text.replace(symbol + " ", symbol + "  ")
+    else:
         text = text.replace('CachyOS = ""', 'CachyOS = "CachyOS"')
         for symbol, fallback in PLAIN.items():
             text = text.replace(symbol, fallback)
