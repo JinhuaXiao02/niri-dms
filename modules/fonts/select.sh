@@ -37,8 +37,20 @@ select_fonts() {
 
 install_fonts() {
     [[ $NIRIFLOW_FONTS != keep ]] || return 0
+    local fonttools=
+    if [[ ${NIRI_DMS_TERMINALS:-kitty} != ghostty ]] &&
+        ! python3 -IB -c 'from fontTools import subset' 2>/dev/null; then
+        case "$ID" in
+            arch|cachyos|endeavouros) fonttools=python-fonttools ;;
+            fedora|ubuntu|debian) fonttools=python3-fonttools ;;
+        esac
+    fi
     if type -P python3 >/dev/null && type -P fc-list >/dev/null && type -P curl >/dev/null &&
         python3 -B -c 'from modules.fonts.config import ready; raise SystemExit(not ready())'; then
+        if [[ -n $fonttools ]]; then
+            install_selected "$fonttools"
+            return
+        fi
         install_text '字体依赖已满足，跳过系统软件包安装。' \
             "Font dependencies already installed."
         return 0
@@ -73,5 +85,6 @@ install_fonts() {
     esac
     if ! type -P curl >/dev/null; then packages+=(curl); fi
     if ! type -P python3 >/dev/null; then packages+=(python3); fi
+    if [[ -n $fonttools ]]; then packages+=("$fonttools"); fi
     install_selected "${packages[@]}"
 }

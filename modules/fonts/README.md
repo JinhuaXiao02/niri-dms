@@ -26,4 +26,6 @@
 
 Fontconfig 用户规则优先匹配简中字体和 Noto Color Emoji。Kitty 与 Ghostty 额外映射汉字以及 Fastfetch、Starship 使用的图标码位，排除 Powerline 分隔符。这样即使安装了 FantasqueSansM Nerd Font Mono 和 Nimbus Mono PS，Memory 也不会因 U+EFC5 被错误匹配而显示成竖线。这些字符在其他终端程序中也会使用同样的图标字体。
 
+Kitty 中的 NiriFlow Fastfetch 另用一小份本机生成的图标字体。安装字体方案时通过 FontTools 从 Symbols Nerd Font 提取需要的字形，在两个字符格内按比例放大，保留原始图标的宽高比。生成结果和许可保存在 `~/.local/share/fonts/niriflow/kitty-fetch`。只安装 Ghostty 时不需要 FontTools。仅配置安装若缺少 FontTools 或 Symbols Nerd Font，会继续使用原有图标。
+
 配置保存到 `~/.config/niriflow/fonts` 和 `~/.config/fontconfig/conf.d/50-niriflow.conf`。按需下载的字体安装在 `~/.local/share/fonts/niriflow`。不删除系统字体，不清空其他 Fontconfig 规则。运行 `./niriflow restore --list` 找到备份，在原用户的 TTY 会话中运行 `./niriflow restore 备份名` 恢复配置及受管字体文件。系统软件包不随配置回退卸载。

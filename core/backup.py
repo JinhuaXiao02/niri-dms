@@ -150,7 +150,7 @@ def backup_targets(backup):
     families += [group + (fetch.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
     if fonts.STATE in manifest:
-        assets = tuple(fonts.FILES + "/" + key for key in ("symbols", "sarasa")
+        assets = tuple(fonts.FILES + "/" + key for key in ("symbols", "sarasa", "kitty-fetch")
                        if fonts.FILES + "/" + key in manifest)
         full = [group for group in families if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS
                 and terminals.SELECTION in group]

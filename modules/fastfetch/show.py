@@ -37,6 +37,27 @@ AWESOME = {"os": "", "kernel": "", "packages": "", "shell": "", "wm"
            "memory": "", "disk": "", "localip": "", "uptime": ""}
 
 
+def kitty_icon_map():
+    # Use a separate private-use range. The original code points are shared
+    # with Starship. A stale Kitty window must never use a newer ordering.
+    icons = set(OS_ICONS.values())
+    icons.update(icon for _, _, icon in SYSTEM + DESKTOP + HARDWARE + USAGE)
+    points = "".join(sorted(icons))
+    token = hashlib.sha256(points.encode()).hexdigest()[:16]
+    return {ord(icon): 0x10F600 + i for i, icon in enumerate(points)}, token
+
+
+def apply_kitty_icons(cfg):
+    if not os.getenv("KITTY_WINDOW_ID") or os.getenv("TERM") != "xterm-kitty":
+        return
+    mapping, token = kitty_icon_map()
+    if os.getenv("NIRIFLOW_KITTY_FETCH") != token:
+        return
+    for item in cfg["modules"]:
+        if isinstance(item, dict) and "key" in item:
+            item["key"] = item["key"].translate(mapping)
+
+
 def configuration(palette, width, height, icons, ip, layout="full", mode=None, distro=""):
     # The built-in CachyOS logo alone occupies 57 columns including padding.
     wide_logo = distro == "cachyos"
@@ -157,6 +178,8 @@ def main():
         if args.config:
             print(json.dumps(cfg, ensure_ascii=False, indent=2))
             return
+        if sys.stdout.isatty() and prefs["icons"] == "nerd":
+            apply_kitty_icons(cfg)
         # Passing JSON on stdin avoids a stale shared file and preserves the shell parent.
         with tempfile.TemporaryFile() as stream:
             stream.write(json.dumps(cfg).encode())

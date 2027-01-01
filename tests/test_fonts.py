@@ -25,7 +25,7 @@ class Fonts(unittest.TestCase):
         tools.mkdir(parents=True)
         self.env = dict(PATH=f"{tools}:/usr/bin:/bin", HOME=str(self.home),
                         NIRIFLOW_DOWNLOADS_OFFLINE="1", ID="fedora")
-        for exe in ("kitty", "ghostty", "curl"):
+        for exe in ("kitty", "ghostty", "curl", "sudo"):
             (tools / exe).symlink_to("/bin/true")
         fc = tools / "fc-list"
         fc.write_text("#!/bin/sh\ncat <<'EOF'\n" + "\n".join(sorted(
@@ -82,6 +82,36 @@ class Fonts(unittest.TestCase):
                 self.assertIn("U+" + cp, cfg)
             self.assertNotIn("U+E0B", cfg)
         self.assertNotIn("-calt", fonts.terminal_configs("JetBrains Mono", fonts.MONO_CJK, "", True)[1])
+
+    def test_kitty_fetch_assets(self):
+        from modules.fonts import fetch_icons
+        stage = self.home / "stage"
+        dest = fonts.FILES + "/kitty-fetch"
+        src = self.home / "source.ttf"
+        src.touch()
+        with patch.object(subprocess, "check_output", return_value=fonts.SYMBOLS), \
+                patch.object(fetch_icons, "build", side_effect=ImportError("no fontTools")):
+            self.assertEqual(fetch_icons.prepare(ROOT, stage, src, dest), "")
+            self.assertFalse((stage / dest / ".managed").exists())
+        private = self.home / dest
+        private.mkdir(parents=True)
+        (private / "other").write_text("personal")
+        self.install("--font-profile", "modern", "--terminal", "kitty", ok=False)
+        self.assertEqual((private / "other").read_text(), "personal")
+
+    def test_fonttools_package(self):
+        script = """
+            source modules/fonts/select.sh
+            python3() { [[ $* != *fontTools* ]]; }
+            install_selected() { echo "$@"; }
+            install_fonts
+        """
+        for distro, package in [("cachyos", "python-fonttools"), ("fedora", "python3-fonttools"),
+                                ("debian", "python3-fonttools")]:
+            for apps in ("kitty", "both", "ghostty"):
+                env = dict(self.env, ID=distro, NIRIFLOW_FONTS="modern", NIRI_DMS_TERMINALS=apps)
+                out = subprocess.check_output(["bash", "-ec", script], cwd=ROOT, env=env, text=True)
+                self.assertEqual(package in out.split(), apps != "ghostty")
 
     def test_invalid_or_link(self):
         self.install("--font-profile", "../escape", ok=False)

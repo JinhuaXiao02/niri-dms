@@ -91,6 +91,24 @@ class Fastfetch(unittest.TestCase):
         for folder in (self.home / ".local/state/niriflow/backups").iterdir():
             backup.backup_targets(folder)
 
+    def test_kitty_only_uses_matching_config(self):
+        mapping, token = show.kitty_icon_map()
+        self.assertEqual(len(mapping), len(set(mapping.values())))
+        self.assertTrue(all(0x100000 <= cp <= 0x10fffd for cp in mapping.values()))
+        palette = colors.prompt_colors(colors.DEFAULTS)
+        for term, window, installed in [("xterm-ghostty", "4", token), ("xterm-kitty", "", token),
+                                         ("xterm-kitty", "4", "old"), ("xterm-kitty", "4", token)]:
+            cfg = show.configuration(palette, 126, 32, "nerd", True, distro="cachyos")
+            before = json.loads(json.dumps(cfg))
+            with patch.dict(os.environ, TERM=term, KITTY_WINDOW_ID=window, NIRIFLOW_KITTY_FETCH=installed):
+                show.apply_kitty_icons(cfg)
+            if term == "xterm-kitty" and window and installed == token:
+                for item in before["modules"]:
+                    if isinstance(item, dict) and "key" in item:
+                        key = item["key"]
+                        item["key"] = chr(mapping[ord(key[0])]) + key[1:]
+            self.assertEqual(cfg, before)
+
     def test_once_is_per_session(self):
         with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.home), XDG_SESSION_ID="one"):
             self.assertTrue(show.claim_session())

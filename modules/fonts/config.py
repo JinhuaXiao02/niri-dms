@@ -170,6 +170,17 @@ def stage_profile(root, home, stage):
     kc, gc = terminal_configs(mono, zh, icon, ligatures == "on")
     for name in COMMON:
         safe(home, name)
+    if icon == SYMBOLS and os.getenv("NIRI_DMS_TERMINALS") != "ghostty":
+        from modules.fonts import fetch_icons
+        dest = FILES + "/kitty-fetch"
+        previous = safe(home, dest)
+        if previous.exists() and not (previous / ".managed").is_file():
+            raise ValueError(f"保留非项目字体目录 {previous}")
+        source = stage / FILES / "symbols/SymbolsNerdFont-Regular.ttf"
+        mapping = fetch_icons.prepare(root, stage, source, dest)
+        if mapping:
+            kc += mapping
+            extra += (dest,)
     store(stage, STATE + "/.managed", "")
     store(stage, STATE + "/selection", f"{profile} {ligatures}\n")
     store(stage, STATE + "/kitty.conf", kc)

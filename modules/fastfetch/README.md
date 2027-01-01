@@ -28,6 +28,8 @@ Kitty 和 Ghostty 中的新终端可在第一个提示符前显示系统信息�
 
 启动和手动查询时重新读取 DMS 主色与取色文件。无 DMS 时使用蓝灰色。图标优先使用 Nerd Font，其次为 Font Awesome，均不可用时采用文字标签。系统标志由 Fastfetch 根据发行版选择。
 
+Kitty 与 Ghostty 的图标渲染方式不同。针对默认的 12 pt JetBrains Mono，字体模块会为 Kitty 的 Fastfetch 标签单独调整大小。原有 Starship、Ghostty、重定向输出和 `--config` 仍使用原码位。已有安装可以先运行 `./niriflow fonts`，再运行 `./niriflow fastfetch install` 选择显示方式，重新打开 Kitty 生效。
+
 模块文件保存在 `~/.local/lib/niriflow/fastfetch`，通过受管终端的 Shell 启动参数加载，不修改登录 Shell、个人启动文件或 `~/.config/fastfetch`。Fish 会替换当前终端的欢迎函数，避免 CachyOS 默认重复显示。使用原生命令选项或在其他 Shell 中直接调用系统 Fastfetch 时遵循其原有配置，可能显示 IP。会话首次显示依赖 XDG 运行目录。没有可用的运行目录时按每次显示处理。
 
 仅需停用欢迎信息可选 `manual`。如需恢复完整安装前的终端配置，运行 `./niriflow restore --list` 找到备份，在图形桌面退出后用 `./niriflow restore 备份名` 恢复。

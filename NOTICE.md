@@ -13,7 +13,7 @@ Copyright © 2026 NiriFlow contributors. 本仓库中有权独立授权的原创
 | [Kitty 0.51.1](https://github.com/kovidgoyal/kitty/tree/v0.51.1) | [Wayland 标题栏补丁](modules/terminals/titlebar.patch) 基于 [Kovid Goyal 的窗口装饰源码](https://github.com/kovidgoyal/kitty/blob/v0.51.1/glfw/wl_client_side_decorations.c)（Copyright © 2021 Kovid Goyal，GPL3），调整透明度及焦点配色。安装时下载并校验上游源码，在本机编译。 |
 | [Ghostty](https://github.com/ghostty-org/ghostty) | 通过发行版安装，仓库提供终端配置和 GTK 样式。上游按 MIT 发布。 |
 | [Meslo Nerd Font](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1) | 按需下载 Nerd Fonts 发布的 Meslo 字体，安装时保留随包的 LICENSE.txt。参见[上游许可说明](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/LICENSE)。 |
-| [Symbols Nerd Font](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts/NerdFontsSymbolsOnly) | 按需安装普通宽度的独立图标字体，保留[上游许可](modules/fonts/Symbols-LICENSE.txt)。 |
+| [Symbols Nerd Font](https://github.com/ryanoasis/nerd-fonts/tree/v3.5.1/patched-fonts/NerdFontsSymbolsOnly) | 按需安装普通宽度的独立图标字体。Kitty 的 Fastfetch 子集在本机提取、缩放并改名为 NiriFlow Fetch，保留[上游许可](modules/fonts/Symbols-LICENSE.txt)。 |
 | [Sarasa Gothic](https://github.com/be5invis/Sarasa-Gothic/releases/tag/v1.0.44) | 中文方案按需使用 Sarasa Mono SC，保留[上游许可](modules/fonts/Sarasa-LICENSE.txt)。其他桌面及正文字体通过系统软件包提供。 |
 | [Slang](https://github.com/shader-slang/slang) | Kitty 的可选着色器编译工具，由 Kitty 或系统软件包提供。仓库仅包含 NiriFlow 的动效源码及配置。 |
 | [Fastfetch](https://github.com/fastfetch-cli/fastfetch) | 系统信息检测及发行版标志由系统安装的 Fastfetch 提供。NiriFlow 提供启动选项、布局与配色配置。 |
