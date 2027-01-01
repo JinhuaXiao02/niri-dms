@@ -80,6 +80,8 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 | `nf =2^8`、`nf 1.5 km to m` | 计算或换算，回车复制 |
 | `nf web Niri`、`nf gh NiriFlow` | 选中网页结果后才交给浏览器，可自定义引擎 |
 
+按 Ctrl + 空格打开搜索，点齿轮进入「独立搜索窗口」。预设宽度为小巧（460）、紧凑（默认 560）和原版（710）。也可自定义 400–1000 逻辑像素和 1–10 行结果（默认 5），下次打开生效。
+
 查看 `./niriflow search status` 获取本地索引状态，`./niriflow search refresh` 更新索引。更多选项和格式限制见[搜索插件指南](https://github.com/JinhuaXiao02/niriflow-plugins/tree/main/flowSearch)。
 
 ### DMS 截图
