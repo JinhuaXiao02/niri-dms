@@ -2,6 +2,8 @@
 
 ## 开发版
 
+- 安装时为雾凇拼音和两种朙月拼音补充小键盘回车规则。中文组词时可以直接提交原始英文，保留已有方案自定义文件。
+
 - 在 Kitty 中单独放大 Fastfetch 的 Nerd Font 图标，使默认字号下的大小接近 Ghostty。正文、Starship 和 Ghostty 保持原样。
 
 - Linux 文字控制台自动使用英文安装菜单，涵盖终端、字体、Shell、Fastfetch、媒体键、VMware 提示和远程防火墙。图形终端继续使用中文，也可通过 `NIRIFLOW_INSTALL_LANG` 手动切换。

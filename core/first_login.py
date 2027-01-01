@@ -6,8 +6,17 @@ COMMAND = ".local/bin/niriflow"
 LOCALE = ".config/systemd/user/niri.service.d/90-niriflow-locale.conf"
 PROFILE = ".config/fcitx5/profile"
 HOTKEYS = ".config/fcitx5/config"
-SCHEMA = ".local/share/fcitx5/rime/default.custom.yaml"
-TARGETS = (COMMAND, LOCALE, PROFILE, HOTKEYS, SCHEMA)
+RIME_DIR = ".local/share/fcitx5/rime"
+SCHEMA = f"{RIME_DIR}/default.custom.yaml"
+KEYPAD_FILES = {name: f"{RIME_DIR}/{name}.custom.yaml"
+                for name in ("luna_pinyin_simp", "luna_pinyin", "rime_ice")}
+TARGETS = (COMMAND, LOCALE, PROFILE, HOTKEYS, SCHEMA, *KEYPAD_FILES.values())
+
+# An editor binding only consumes KP_Enter during composition. A global Niri
+# remap would also change how applications receive an ordinary keypad Enter.
+KEYPAD_PATCH = """patch:
+  "editor/bindings/KP_Enter": commit_raw_input
+"""
 
 RIME = """[Groups/0]
 Name=Default
@@ -40,6 +49,21 @@ def desktop_language(system, home):
                 if value:
                     lang = value[1]
     return lang
+
+
+def uses_rime(home):
+    profile = home / PROFILE
+    if profile.is_symlink() or not profile.is_file() or not profile.resolve().is_relative_to(home):
+        return False
+    # A group can itself be named "rime" without containing the Rime engine.
+    in_item = False
+    for line in profile.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            in_item = bool(re.fullmatch(r"\[Groups/\d+/Items/\d+\]", line))
+        elif in_item and re.fullmatch(r"Name\s*=\s*rime", line):
+            return True
+    return False
 
 
 def stage_defaults(root, home, stage, system=Path("/"), *, command_only=False):
@@ -80,6 +104,15 @@ def stage_defaults(root, home, stage, system=Path("/"), *, command_only=False):
                 print("已配置 Rime。Ctrl+Shift+空格切换中英文输入，Ctrl+空格打开独立搜索。")
         else:
             print("已保留现有 Fcitx5 输入法配置。")
+
+        if PROFILE in created or uses_rime(home):
+            # Rime reads editor bindings from each schema, not default.custom.yaml.
+            # Only add missing files. Never replace user patches or symlinks.
+            for schema, target in KEYPAD_FILES.items():
+                source = schema + ".schema.yaml"
+                if any((folder / source).is_file() for folder in
+                       (system / "usr/share/rime-data", home / RIME_DIR)):
+                    add(target, KEYPAD_PATCH)
     else:
         print("未检测到 fcitx5-rime，未写入输入法配置。")
     return tuple(created)

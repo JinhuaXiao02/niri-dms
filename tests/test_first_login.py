@@ -20,7 +20,8 @@ class FirstLogin(unittest.TestCase):
         self.home.mkdir()
         self.stage = self.system / "stage"
         for f in ("etc/fedora-release", "usr/share/fcitx5/inputmethod/rime.conf",
-                  "usr/share/rime-data/luna_pinyin_simp.schema.yaml"):
+                  "usr/share/rime-data/luna_pinyin_simp.schema.yaml",
+                  "usr/share/rime-data/luna_pinyin.schema.yaml"):
             dest = self.system / f
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.touch()
@@ -30,7 +31,10 @@ class FirstLogin(unittest.TestCase):
         return defaults.stage_defaults(ROOT, self.home, self.stage, self.system)
 
     def test_zh_defaults(self):
-        self.assertEqual(set(self.prepare()), set(defaults.TARGETS))
+        self.assertEqual(set(self.prepare()), set(defaults.TARGETS) - {defaults.KEYPAD_FILES["rime_ice"]})
+        for schema in ("luna_pinyin_simp", "luna_pinyin"):
+            text = (self.stage / defaults.KEYPAD_FILES[schema]).read_text()
+            self.assertEqual(text, 'patch:\n  "editor/bindings/KP_Enter": commit_raw_input\n')
         self.assertIn("LANG=zh_CN.UTF-8", (self.stage / defaults.LOCALE).read_text())
         self.assertIn("Name=rime", (self.stage / defaults.PROFILE).read_text())
         self.assertIn("Control+Shift+space", (self.stage / defaults.HOTKEYS).read_text())
@@ -61,6 +65,55 @@ class FirstLogin(unittest.TestCase):
             backup.write(self.home / "manifest.json", dict.fromkeys(targets + (".bashrc",), False))
             with self.assertRaises(ValueError):
                 backup.backup_targets(self.home)
+
+    def test_existing_rime_ice_and_repeat(self):
+        profile = self.home / defaults.PROFILE
+        profile.parent.mkdir(parents=True)
+        profile.write_text("[Groups/0/Items/1]\nName=rime\n")
+        rime = self.home / defaults.RIME_DIR
+        rime.mkdir(parents=True)
+        (rime / "rime_ice.schema.yaml").touch()
+        custom = rime / "luna_pinyin_simp.custom.yaml"
+        original = 'patch:\n  "editor/bindings/KP_Enter": confirm\n'
+        custom.write_text(original)
+        link = rime / "luna_pinyin.custom.yaml"
+        link.symlink_to(self.home / "missing")
+        ice = defaults.KEYPAD_FILES["rime_ice"]
+        created = self.prepare()
+        self.assertEqual(created, (defaults.COMMAND, defaults.LOCALE, ice))
+        self.assertEqual((self.stage / ice).read_text(), defaults.KEYPAD_PATCH)
+        self.assertEqual(custom.read_text(), original)
+        self.assertTrue(link.is_symlink())
+        for name in created:
+            (self.home / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.stage / name).rename(self.home / name)
+        self.assertEqual(self.prepare(), ())
+
+    def test_group_name_is_not_an_engine(self):
+        profile = self.home / defaults.PROFILE
+        profile.parent.mkdir(parents=True)
+        profile.write_text("[Groups/0]\nName=rime\n[Groups/0/Items/0]\nName=keyboard-us\n")
+        self.assertEqual(self.prepare(), (defaults.COMMAND, defaults.LOCALE))
+
+    def test_command_only_and_external_rime(self):
+        self.assertEqual(defaults.stage_defaults(ROOT, self.home, self.stage, self.system,
+                                                 command_only=True), (defaults.COMMAND,))
+        (self.stage / defaults.COMMAND).unlink()
+        rime = self.home / defaults.RIME_DIR
+        rime.parent.mkdir(parents=True)
+        rime.symlink_to(self.system / "usr/share/rime-data")
+        self.assertEqual(self.prepare(), (defaults.COMMAND, defaults.LOCALE, defaults.PROFILE, defaults.HOTKEYS))
+        self.assertFalse(list(rime.glob("*.custom.yaml")))
+
+    def test_older_snapshot_without_keypad_files(self):
+        group = backup.PRE_STYLE_TARGETS + next(backup.terminals.variants())
+        targets = group + (defaults.COMMAND, defaults.PROFILE, defaults.HOTKEYS, defaults.SCHEMA)
+        backup.write(self.home / "manifest.json", dict.fromkeys(targets, False))
+        self.assertEqual(set(backup.backup_targets(self.home)), set(targets))
+        bad = targets + (defaults.RIME_DIR + "/other.custom.yaml",)
+        backup.write(self.home / "manifest.json", dict.fromkeys(bad, False))
+        with self.assertRaises(ValueError):
+            backup.backup_targets(self.home)
 
     def test_vmware_probe(self):
         node = self.system / "renderD128/device"

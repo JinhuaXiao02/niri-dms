@@ -30,6 +30,7 @@ Linux 文字控制台（如 Ctrl + Alt + F3 打开的 TTY）自动使用英文�
 - **VMware 图形**　在虚拟机关机时开启「显示器 → 加速 3D 图形」。完整安装、`--config-only` 和 `--check` 会预检 VMware 渲染能力。确认关闭 3D 时，交互安装默认取消，可明确选择继续。非交互安装和 `--check` 输出警告。权限不足时只提示无法确认。
 - **界面语言**　Fedora 可能在文本控制台将中文改成英文。安装器从 `/etc/locale.conf`、`~/.i18n` 和 `~/.config/locale.conf` 依次读取明确的 LANG 设置，优先采用用户选择。中文、日文和韩文环境使用 Niri 用户服务配置恢复图形会话的语言。新部署的 DMS Greeter 沿用系统语言，已有登录管理器和终端语言设置保持不变。上游 DMS Greeter 2.2.2 的简体中文词条尚未覆盖用户选择和自动登录等标签，缺少译文时会显示英文。
 - **中文输入**　已安装 fcitx5-rime 且没有 Fcitx5 用户配置时，首次部署提供英文键盘与 Rime。**Ctrl+Shift+空格** 切换，**Ctrl+空格** 仍打开搜索。检测到朙月拼音简化字方案时优先使用它。已有输入法组、快捷键和自定义方案会保留。已有用户可在 Fcitx5 配置工具里添加 Rime 并选择空闲的切换键。
+- **数字小键盘回车**　完整安装和 `--config-only` 会给已启用 Rime 的用户补齐雾凇拼音（`rime_ice`）、朙月拼音（`luna_pinyin`）及其简化字方案（`luna_pinyin_simp`）中缺少的方案补丁。中文组词时按小回车会提交原始英文并收起候选框，再按一次回车才执行命令。未组词时小回车仍由应用处理。安装器不替换已有的 `<方案名>.custom.yaml` 或符号链接。若已有自定义文件仍有此问题，可在对应文件的 `patch:` 下添加 `"editor/bindings/KP_Enter": commit_raw_input`，再用 Fcitx5 的 Rime 菜单重新部署。
 - **命令行**　完整安装、`--config-only` 和 `--search-only` 在 `~/.local/bin/niriflow` 空缺时创建指向当前仓库的链接，不覆盖同名程序或链接。保留仓库目录。若当前 shell 没有将 `~/.local/bin` 加入 PATH，请在仓库中运行 `./niriflow`。
 
 ### 外部资源
