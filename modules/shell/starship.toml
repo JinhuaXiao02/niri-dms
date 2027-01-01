@@ -1,0 +1,47 @@
+# A compact two-line prompt. Palette names are filled in from DMS.
+add_newline = true
+palette = "dms"
+format = '$hostname$os$directory$git_branch$git_status$python$conda$nodejs$rust$cmd_duration$line_break$character'
+
+[hostname]
+ssh_only = true
+format = '[$hostname](bold accent) '
+
+[os]
+disabled = false
+format = '[$symbol](bold accent) '
+[os.symbols]
+Arch = "Arch"
+CachyOS = "CachyOS"
+Fedora = "Fedora"
+Ubuntu = "Ubuntu"
+Debian = "Debian"
+Linux = "Linux"
+Unknown = "Linux"
+
+[directory]
+style = "bold accent"
+read_only = " ro"
+truncation_length = 4
+truncation_symbol = "…/"
+
+[git_branch]
+format = '[git:$branch](branch) '
+[git_status]
+format = '([$all_status$ahead_behind](branch) )'
+
+[python]
+format = '[py ($version)( \($virtualenv\))](detail) '
+version_format = '${raw}'
+[conda]
+format = '[($environment)](detail) '
+[nodejs]
+format = '[node $version](detail) '
+[rust]
+format = '[rust $version](detail) '
+[cmd_duration]
+min_time = 2000
+format = '[$duration](detail) '
+[character]
+success_symbol = '[❯](bold accent)'
+error_symbol = '[❯](bold failure)'

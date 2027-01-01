@@ -46,11 +46,16 @@ def assess(lines, channel, *, enforce=True, policy=None):
 
 def probe_components():
     for cmd, spec in matrix()["components"].items():
-        if not shutil.which(cmd):
+        program = shutil.which(cmd)
+        if cmd == "starship" and not program:
+            local = Path.home() / ".local/lib/niriflow/shell/starship"
+            if local.is_file() and os.access(local, os.X_OK):
+                program = str(local)
+        if not program:
             continue
         try:
             flag = {"ghostty": "+version", "xwayland-satellite": "-version"}.get(cmd, "--version")
-            result = subprocess.run([cmd, flag],
+            result = subprocess.run([program, flag],
                                     capture_output=True, text=True, timeout=6, check=True)
             first = result.stdout.splitlines()[0]
             if cmd == "vmware-toolbox-cmd":

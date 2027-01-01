@@ -10,6 +10,7 @@ from datetime import datetime
 
 from core import first_login, plugins as plugin_sources
 from modules.terminals import config as terminals
+from modules.shell import config as shell
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -134,6 +135,9 @@ def backup_targets(backup):
                  PRE_KITTY_TARGETS, PRE_SPLIT_TARGETS):
         families.extend((base, base + UPDATE_EXTRAS))
     families.extend(group + XWAYLAND for group in selected if plugin_sources.CHECKOUT in group)
+    families.extend(shell.variants())
+    families += [group + (shell.LIB,) for group in families
+                 if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
     families.append(XWAYLAND + (terminals.NIRI,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS, plugin_sources.SEARCH_BIND))

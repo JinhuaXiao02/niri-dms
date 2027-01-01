@@ -16,6 +16,7 @@ case "$action" in
         cd -- "$original_dir"
         exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
+    shell) exec ./install.sh --shell-only "$@" ;;
     xwayland) exec ./install.sh --xwayland-only "$@" ;;
     rdp) exec ./install.sh --lamco-only "$@" ;;
     migrate)
@@ -25,6 +26,7 @@ case "$action" in
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
     help|-h|--help) echo 'NiriFlow · Niri + DMS
   install    初次安装                 terminal   终端选择
+  shell      交互 Shell 与 Starship 提示符，可用 --rollback 回退
   search     search open 打开搜索，search install 安装，search status 查看索引
   xwayland   安装 X11 动态标题栏，用 --rollback 回退
   deps       查看资源缓存，--upstream 检查上游，--fetch bibata 预下载光标

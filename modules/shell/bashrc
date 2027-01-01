@@ -1,0 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC1090,SC1091
+if [[ -r ~/.bashrc ]]; then source ~/.bashrc; fi
+# shellcheck disable=SC1091
+source "$HOME/.local/lib/niriflow/shell/init.sh"

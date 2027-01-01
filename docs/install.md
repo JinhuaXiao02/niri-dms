@@ -107,6 +107,10 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 上表适用于已经装好本项目的桌面。退出 Niri 和 DMS 后，在 TTY 或其他桌面运行。也可直接运行 `./install.sh --terminal-only` 打开菜单。这个模式会保留其他桌面设置，不操作 Lamco、登录管理器和防火墙。**新装整个桌面时去掉 `--terminal-only`**，例如 `./install.sh --terminal ghostty`。
 
+完整安装和终端安装还可以选择交互 Shell 与提示符。首次交互安装推荐 Fish 和 Starship，已有终端配置或非交互执行时默认保留。可明确指定 `--shell keep|fish|bash|zsh` 和 `--prompt keep|starship`。例如 `./install.sh --terminal both --shell fish --prompt starship`。
+
+已有桌面可直接运行 `./niriflow shell --shell fish --prompt starship`，不用退出图形会话。只改一种终端时加 `--terminal kitty` 或 `--terminal ghostty`。下次新开终端时生效，`./niriflow shell --rollback` 移除启动配置。参见[模块说明和配色机制](../modules/shell/README.md)。
+
 安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。
 
 ### 终端外观

@@ -1,0 +1,6 @@
+# Only this terminal uses the temporary ZDOTDIR.
+export ZDOTDIR="$HOME"
+[[ ! -r "$ZDOTDIR/.zshenv" ]] || source "$ZDOTDIR/.zshenv"
+[[ -o interactive ]] || return
+typeset -g __nf_zdir=${ZDOTDIR:-$HOME}
+export ZDOTDIR="$HOME/.local/lib/niriflow/shell"

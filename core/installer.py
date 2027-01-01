@@ -11,6 +11,7 @@ from core import plugins as plugin_sources, compatibility, resources, first_logi
 from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS, CURSOR,
                          PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
 from modules.terminals import config as terminals
+from modules.shell import config as shell
 
 
 def stage_search_binding(stage):
@@ -137,6 +138,21 @@ def main(args):
         reload_units()
         print("已恢复备份。")
         return
+    if args == ["--shell-only"]:
+        apps, _ = terminals.selection()
+        if os.getenv("NIRIFLOW_SHELL") != "rollback":
+            for app in apps:
+                if not shutil.which(app):
+                    raise ValueError(f"未安装 {app}，请先安装终端")
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            targets = shell.prepare(ROOT, HOME, stage, apps, standalone=True)
+            if targets:
+                deploy(stage, targets, "终端 Shell 配置前")
+                print("已更新终端启动设置，新开终端生效。登录 Shell 不变。")
+            else:
+                print("保留现有 Shell 和提示符。")
+        return
     if args in (["--plugins-only"], ["--search-only"]):
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
@@ -160,6 +176,7 @@ def main(args):
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp).resolve()
         selected = terminals.prepare(ROOT, HOME, stage, apps, default)
+        selected += shell.prepare(ROOT, HOME, stage, apps)
         if args == ["--terminal-only"]:
             config = stage / terminals.NIRI
             config.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,23 @@
+# 终端 Shell 和 Starship
+
+在项目根目录运行 `./niriflow shell` 打开菜单。命令等同于 `./install.sh --shell-only`，默认针对已安装的 Kitty 和 Ghostty。完整安装、`--terminal-only`、`--check` 和 `--config-only` 也接受同样的 Shell 与提示符参数。后两种模式要求选中的 Shell 已安装。
+
+```bash
+./niriflow shell --shell fish --prompt starship
+./niriflow shell --terminal kitty --shell bash --prompt keep
+./niriflow shell --terminal ghostty --shell zsh --prompt starship
+./niriflow shell --rollback
+```
+
+- 首次交互安装在未检测到 Niri、终端和已有提示符等配置时推荐 Fish + Starship。已有桌面或无人值守安装默认保留。未选择 Starship 时不下载它。
+- 同时保留 Shell 和提示符会跳过模块。指定 Shell 并选 `--prompt keep` 时使用该 Shell 自己的提示符。仅开启 Starship 时沿用已知的终端 Shell 或账户登录 Shell。若终端指定了复杂命令，请明确选择 Shell。
+- 只管理终端配置中带标记的启动段和 `~/.local/lib/niriflow/shell`。不执行 chsh，也不写入用户的 Fish 配置、.bashrc、.zshrc、SSH 配置或全局 starship.toml。Fish 读完个人配置后执行初始化，Bash 和 Zsh 通过模块入口读取原有启动文件。自定义 ZDOTDIR 或已有提示符框架请先检查兼容性。
+- `--rollback` 只移除选定终端中的启动段，保留软件和运行文件供已打开的终端使用。需要恢复整个配置快照时，退出图形桌面后运行 `./niriflow restore --list` 和 `./niriflow restore 备份名`。
+
+## 配色与更新
+
+双行提示符按目录内容显示 Git、Python、虚拟环境、Node.js、Rust 等信息。命令超过两秒显示耗时。检测到兼容 Nerd Font 时使用图标，其他环境使用文字。
+
+在下一次绘制提示符时检查 DMS 配色、会话及设置文件的时间戳。文件有变化时，优先使用 NiriFlow 搜索插件提供的 DMS 主色及模式，搭配本机 DMS 取色文件。没有插件时使用本地文件，缺少有效颜色时使用默认蓝灰配色。项目终端的背景保持深色，过暗的提示符颜色会自动提亮。生成的 TOML 位于 `~/.cache/niriflow/shell/starship.toml`，可删除以重新生成。无需常驻进程。
+
+复用 PATH 中已有的 Starship。缺少时，从项目统一的下载清单按架构获取上游 Linux 发布包（x86_64、aarch64），验证 SHA-256 后解压在模块私有目录。可用 `./niriflow deps --fetch starship-x86_64` 预下载。系统包随发行版更新。私有版本随项目锁定，更新项目代码后用原参数重新运行 `./niriflow shell` 即可同步。

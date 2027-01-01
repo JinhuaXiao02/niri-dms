@@ -6,9 +6,19 @@ umask 077
 choice=
 preferred=
 playerctl_choice=
+shell_choice=
+prompt_choice=
 mode=()
 while (( $# )); do
     case "$1" in
+        --shell)
+            [[ -z $shell_choice && ${2:-} =~ ^(keep|fish|bash|zsh)$ ]] || { echo '请指定 --shell keep|fish|bash|zsh' >&2; exit 2; }
+            shell_choice=$2
+            shift 2 ;;
+        --prompt)
+            [[ -z $prompt_choice && ${2:-} =~ ^(keep|starship)$ ]] || { echo '请指定 --prompt keep|starship' >&2; exit 2; }
+            prompt_choice=$2
+            shift 2 ;;
         --playerctl)
             if [[ -n $playerctl_choice || ( ${2:-} != install && ${2:-} != skip ) ]]; then
                 echo '请只指定一次 --playerctl install 或 --playerctl skip。' >&2
@@ -36,14 +46,19 @@ if [[ -n $playerctl_choice && $# != 0 ]]; then
     exit 2
 fi
 case "${1:-}" in
+    --shell-only)
+        [[ -z $preferred ]] || exit 2
+        case "$choice" in ''|kitty|ghostty|both) ;; *) exit 2 ;; esac ;;
     ''|--check|--config-only|--terminal-only) ;;
-    *) [[ -z $choice && -z $preferred ]] || { echo '该模式不处理终端选项。' >&2; exit 2; } ;;
+    *) [[ -z $choice && -z $preferred && -z $shell_choice && -z $prompt_choice ]] || { echo '该模式不处理终端选项。' >&2; exit 2; } ;;
 esac
 case "${1:-}" in
     -h|--help)
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
+        echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
+        echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
@@ -53,6 +68,12 @@ case "${1:-}" in
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
         echo '--vmware-only 只检测和部署 VMware 客户机适配，保留桌面设置。'
         exit 0 ;;
+    --shell-only)
+        if [[ $# == 2 && $2 == --rollback && -z $shell_choice && -z $prompt_choice ]]; then
+            shell_choice=rollback
+            prompt_choice=keep
+            set -- --shell-only
+        elif [[ $# != 1 ]]; then exit 2; fi ;;
     --restore) [[ $# == 2 ]] || exit 2 ;;
     --xwayland-only)
         shift
@@ -69,6 +90,24 @@ esac
 if (( EUID == 0 )); then
     echo '请用普通用户执行，安装软件包时才会调用 sudo。' >&2
     exit 1
+fi
+unset NIRIFLOW_SHELL NIRIFLOW_PROMPT
+if [[ ${1:-} == --shell-only ]]; then
+    . ./modules/shell/select.sh
+    . /etc/os-release
+    export NIRI_DMS_TERMINALS=${choice:-kitty}
+    . ./distros/packages.sh
+    if [[ -z $choice ]]; then
+        if command -v kitty >/dev/null && command -v ghostty >/dev/null; then
+            NIRI_DMS_TERMINALS=both
+        elif command -v ghostty >/dev/null; then
+            NIRI_DMS_TERMINALS=ghostty
+        fi
+    fi
+    unset NIRI_DMS_DEFAULT
+    select_shell --shell-only "$shell_choice" "$prompt_choice"
+    if [[ $shell_choice != rollback ]]; then install_shell_packages; fi
+    exec python3 -IB core/installer.py --shell-only
 fi
 if [[ ${1:-} == --search-only ]]; then
     . /etc/os-release
@@ -114,7 +153,9 @@ unset NIRI_DMS_TERMINALS NIRI_DMS_DEFAULT NIRI_DMS_TITLEBAR NIRI_DMS_REUSE_BAR
 case "${1:-}" in
     ''|--check|--config-only|--terminal-only)
         . ./modules/terminals/select.sh
-        select_terminals "${1:-}" "$choice" "$preferred" ;;
+        select_terminals "${1:-}" "$choice" "$preferred"
+        . ./modules/shell/select.sh
+        select_shell "${1:-}" "$shell_choice" "$prompt_choice" ;;
 esac
 case "${1:-}" in
     ''|--terminal-only|--lamco-only)
@@ -131,6 +172,7 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         }
         install_terminal_packages
     fi
+    install_shell_packages
     if (( $# == 0 )) || [[ $NIRI_DMS_TERMINALS != ghostty ]]; then
         cache=${XDG_CACHE_HOME:-$HOME/.cache}
         mkdir -p "$cache"

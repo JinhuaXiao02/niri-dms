@@ -1,0 +1,4 @@
+export ZDOTDIR="$__nf_zdir"
+unset __nf_zdir
+[[ ! -r "$ZDOTDIR/.zshrc" ]] || source "$ZDOTDIR/.zshrc"
+source "$HOME/.local/lib/niriflow/shell/init.sh"

@@ -7,6 +7,7 @@
     {"niri": "26.12", "dms": "2.2.2", "environment": "Fedora 45 x86_64 / VMware"}
   ],
   "components": {
+    "starship": {"version": "1.28.1", "policy": "tested", "feature": "DMS 动态提示符"},
     "kitty": {"version": "0.51.1", "policy": "exact", "feature": "Wayland 自绘标题栏"},
     "ghostty": {"version": "1.4.0", "policy": "tested", "feature": "GTK 标题栏"},
     "lamco-rdp-server": {"version": "1.4.6", "policy": "exact", "feature": "主动断开与采集恢复"},
@@ -14,6 +15,7 @@
     "vmware-toolbox-cmd": {"version": "13.1.10", "policy": "tested", "feature": "VMware 剪贴板"}
   },
   "upstream": {
+    "starship": "starship/starship",
     "niri": "niri-wm/niri",
     "dms": "duxlabs-dev/dux-shell",
     "bibata": "ful1e5/Bibata_Cursor",

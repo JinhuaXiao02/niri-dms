@@ -2,6 +2,8 @@
 
 ## 开发版
 
+- 增加独立 Shell 模块。Kitty 和 Ghostty 支持 Fish、Bash、Zsh 与可选的 Starship 提示符。提示符跟随 DMS 配色，保留登录 Shell 和用户启动文件。
+
 - 集成 flowSearch 1.4.0。搜索窗口默认宽度改为 560，可在插件设置中选择宽度和可见行数。
 
 - 集成 flowSearch 1.3.0。独立窗口跟随 DMS 配色，复用设置、剪贴板与增量文件搜索，增加分类、表情和网页入口。

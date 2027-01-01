@@ -1,0 +1,150 @@
+"""Stage terminal-local shell choices without touching login or user startup files."""
+import os
+from pathlib import Path
+import pwd
+import re
+import shlex
+import shutil
+import subprocess
+import tarfile
+
+from core import resources
+from modules.terminals import config as terminals
+
+LIB = ".local/lib/niriflow/shell"
+FILES = ("bashrc", "init.sh", "init.fish", "zshenv", "zshrc", "starship.toml", "colors.py")
+BEGIN = "# >>> NiriFlow shell >>>"
+END = "# <<< NiriFlow shell <<<"
+SHELLS = ("fish", "bash", "zsh")
+
+
+def variants():
+    for kitty in ((), (terminals.KITTY[1],)):
+        for ghostty in ((), *((name,) for name in terminals.MAINS)):
+            if kitty or ghostty:
+                yield kitty + ghostty
+
+
+def managed_starship(dst):
+    existing = shutil.which("starship")
+    if existing and Path(existing).parent != Path.home() / LIB:
+        subprocess.run([existing, "--version"], check=True, stdout=subprocess.DEVNULL, timeout=5)
+        print("复用现有 Starship。")
+        return
+    key = "starship-" + os.uname().machine
+    archive = resources.fetch(key)
+    try:
+        with tarfile.open(archive, "r:gz") as tar:
+            member = tar.getmember("starship")
+            if not member.isfile() or not 0 < member.size <= 64 << 20:
+                raise ValueError("Starship 文件异常")
+            with tar.extractfile(member) as stream, dst.open("xb") as output:
+                shutil.copyfileobj(stream, output)
+    except (tarfile.TarError, EOFError, KeyError) as exc:
+        raise ValueError("Starship 归档不可用") from exc
+    dst.chmod(0o700)
+    subprocess.run([dst, "--version"], check=True, stdout=subprocess.DEVNULL)
+
+
+def stage_runtime(root, home, stage):
+    previous = home / LIB
+    if (previous.is_symlink() or not previous.parent.resolve().is_relative_to(home)
+            or (previous.exists() and not (previous / ".managed").is_file())):
+        raise ValueError(f"保留现有的非项目目录 {previous}")
+    target = stage / LIB
+    target.mkdir(parents=True)
+    for name in FILES:
+        dest = "." + name if name in ("zshenv", "zshrc") else name
+        shutil.copyfile(root / "modules/shell" / name, target / dest)
+    if shutil.which("fc-match"):
+        font = subprocess.run(["fc-match", "-f", "%{family}", "monospace:charset=f303"],
+                              text=True, capture_output=True, timeout=5)
+        if "Nerd" in font.stdout:
+            template = target / "starship.toml"
+            text = template.read_text().replace("git:$branch", " $branch")
+            for system, icon in {"Arch": "", "CachyOS": "", "Debian": "",
+                                 "Fedora": "", "Ubuntu": ""}.items():
+                text = text.replace(f'{system} = "{system}"', f'{system} = "{icon}"')
+            template.write_text(text)
+    managed_starship(target / "starship")
+    (target / ".managed").touch()
+
+
+def strip_block(text):
+    if BEGIN not in text and END not in text:
+        return text
+    pattern = rf"(?m)^{BEGIN}\n(?:env (?:= )?ZDOTDIR=[^\n]+\n)?(?:shell |command = )[^\n]+\n{END}\n?"
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or not re.search(pattern, text):
+        raise ValueError("终端的 NiriFlow Shell 配置块异常，请先检查")
+    return re.sub(pattern, "", text)
+
+
+def command(shell, starship, home, kitty):
+    program = shutil.which(shell) if shell in SHELLS else None
+    if not program or not os.path.isabs(program):
+        raise ValueError(f"请先安装 {shell}，或选择保留当前 Shell")
+    args, env = [program], ""
+    if starship:
+        if shell == "fish":
+            # Ghostty direct: takes one argument per word. Fish reads the file on stdin.
+            args += ["-C", "source<~/.local/lib/niriflow/shell/init.fish"]
+        elif shell == "bash":
+            args += ["--rcfile", str(home / LIB / "bashrc")]
+        else:
+            env = ("env " if kitty else "env = ") + f"ZDOTDIR={home / LIB}\n"
+    cmd = shlex.join(args)
+    if any(c in cmd + str(home) for c in "\r\n$"):
+        raise ValueError("Shell 路径包含不支持的字符")
+    if kitty:
+        return env + "shell " + cmd
+    # Ghostty direct: does not parse quoted arguments or spaces in paths.
+    if any(re.search(r"\s|['\"\\]", arg) for arg in args):
+        return env + "command = shell:exec " + cmd
+    return env + "command = direct:" + " ".join(args)
+
+
+def prepare(root, home, stage, apps, *, standalone=False):
+    choice = os.getenv("NIRIFLOW_SHELL", "keep")
+    prompt = os.getenv("NIRIFLOW_PROMPT", "keep")
+    rollback = choice == "rollback" and standalone
+    if choice == prompt == "keep":
+        return ()
+    starship = prompt == "starship"
+    main = next((name for name in terminals.MAINS if (home / name).exists()), terminals.MAINS[0])
+    mains = {"kitty": terminals.KITTY[1], "ghostty": main}
+    targets = ()
+    for app in apps:
+        name = mains[app]
+        path, target = home / name, stage / name
+        if path.is_symlink() or path.parent.is_symlink() or not path.parent.resolve().is_relative_to(home):
+            raise ValueError(f"请检查终端配置链接 {path}")
+        source = path if standalone else target
+        text = source.read_text() if source.exists() else ""
+        clean = strip_block(text)
+        if rollback:
+            if clean == text:
+                continue
+        else:
+            shell = choice
+            if shell == "keep":
+                # Never replace a custom command with a guessed login shell.
+                key = r"shell\s+" if app == "kitty" else r"command\s*=\s*"
+                shell = Path(pwd.getpwuid(os.getuid()).pw_shell).name
+                lines = re.findall(r"(?m)^[ \t]*" + key + r"(.+)$", text)
+                if lines:
+                    args = shlex.split(lines[-1].removeprefix("direct:").removeprefix("shell:exec "))
+                    if not args or (len(args) > 1 and clean == text) or Path(args[0]).name not in SHELLS:
+                        raise ValueError(f"{path} 已指定程序，请明确选择 --shell fish、bash 或 zsh")
+                    shell = Path(args[0]).name
+            line = command(shell, starship, home, app == "kitty")
+            if clean and not clean.endswith("\n"):
+                clean += "\n"
+            clean += f"{BEGIN}\n{line}\n{END}\n"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(clean)
+        if standalone:
+            targets += (name,)
+    if starship:
+        stage_runtime(root, home, stage)
+        targets = (LIB,) + targets
+    return targets
