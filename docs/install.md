@@ -53,6 +53,14 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 按 **Ctrl + 空格** 打开独立搜索，直接输入关键词即可混搜应用、文件、窗口和 DMS 设置。按 **Super + D** 或 **Super + 空格** 仍打开 DMS，原有 `nf` 前缀可用。Ubuntu 宿主机或输入法也可能占用 Ctrl + 空格，遇到冲突可先用 `niriflow search open` 打开，再点击搜索框齿轮录入新的快捷键。
 
+独立窗口每次打开时读取 DMS 的明暗模式和主题色。「全部、应用、文件、正文、窗口、网页、设置」可以点击或用 Ctrl+1 至 Ctrl+7 选择。右上角有剪贴板、表情和搜索设置。首次升级后若 DMS 缓存了旧版插件清单，重新登录即可载入新组件。
+
+- **剪贴板** 在窗口里按 Ctrl+Shift+V 或输入 `cb 关键词`，只在主动查询时读取当前 DMS 会话的历史，回车复制。普通混搜不显示剪贴板。
+- **设置** 输入 `? 壁纸` 或选设置分类，可直接定位 DMS 设置项。
+- **表情与拼音** Ctrl+. 优先调用已启用的 Emoji & Unicode Launcher，缺省使用 GTK 表情选择器。应用分类支持已启用的 Pinyin App Search，保留本地 ICU 拼音匹配。不自动安装这些可选插件。
+- **网页** 支持 `gpt 关键词`、`cl 关键词`、`yt 关键词`。选中后回车才交给浏览器，可在设置里删除短名或更改地址。
+- **文件** 优先查询已经运行的 Dux Search 增量索引，在本机再次过滤搜索范围并合并去重。只对选定目录查文件名，不会替你启动服务或改动其索引范围。正文、隐藏项和无服务时的搜索继续使用本地能力。
+
 完整安装会部署插件和独立窗口，安装 PyGObject、GTK 4、gtk4-layer-shell、ICU、Poppler、antiword 等依赖。已有桌面运行 `./install.sh --search-only`，会备份并替换项目自带的 Ctrl + 空格绑定，保留自定义绑定。仅配置安装跳过依赖。项目默认不扫描任何目录。
 
 点击搜索框齿轮或进入 **DMS 设置 → 插件 → NiriFlow 搜索** 添加目录。可选「仅名称」「名称和正文」「排除」。默认包含隐藏文件和隐藏目录名称，可关闭。隐藏项始终不提取正文。配置 `~/.config/niriflow/search.json` 和明文索引 `~/.cache/niriflow/search/` 仅保存在本机，请避开敏感目录。

@@ -86,7 +86,11 @@ def verify(root, version=None):
             raise ValueError(f"{name} 更新来源不匹配")
         verify_manifest(folder, version)
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
-    for name in ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py"):
+    helpers = ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py")
+    # The bridge is present from 1.3. Keep doctor usable on earlier installed versions.
+    if (repo / "flowSearch/Bridge.qml").is_file():
+        helpers += ("appearance.py", "dms_bridge.py")
+    for name in helpers:
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit
 

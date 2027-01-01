@@ -79,6 +79,9 @@ if [[ ${1:-} == --search-only ]]; then
         for _ in {1..12}; do
             sleep .35
             if dms ipc call plugins status flowSearch 2>/dev/null | grep -qx loaded; then
+                if ! dms ipc call flowSearch colors 2>/dev/null | grep -q '"primary"'; then
+                    echo 'DMS 尚未载入新的搜索组件，重新登录后才会显示实时配色和设置搜索。'
+                fi
                 echo 'NiriFlow 搜索已加载。运行 niriflow search open 或使用 Ctrl+空格，点击齿轮选择目录。'
                 exit 0
             fi

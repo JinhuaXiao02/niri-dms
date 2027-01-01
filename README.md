@@ -20,12 +20,14 @@ cd niriflow
 
 首次登录可用 **Ctrl+Shift+空格** 切换新配置的 Rime 和英文键盘，**Ctrl+空格** 打开 NiriFlow 搜索。已有输入法配置会保留。VMware 用户请先开启 3D 图形加速。详见[首次登录](docs/install.md#首次登录)。
 
+按 **Ctrl+空格** 打开搜索，在窗口内用 **Ctrl+1 至 7** 切换分类、**Ctrl+Shift+V** 查剪贴板、**Ctrl+.** 选表情。文件名搜索可复用已有的 Dux Search 服务。详见[搜索指南](docs/install.md#niriflow-搜索)。
+
 ## 日常命令
 
 | 命令 | 功能 |
 | --- | --- |
 | `./niriflow deps` | 查看本机组件和下载缓存。加 `--upstream` 对比上游正式版，`--fetch bibata` 预下载光标 |
-| `./niriflow search install` | [安装 Ctrl+空格独立搜索和 DMS 插件](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
+| `./niriflow search install` | [安装跟随 DMS 主题的独立搜索与插件](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
 | `./niriflow xwayland` | [安装跟随 DMS 配色的 X11 标题栏](modules/xwayland/README.md)，加 `--rollback` 回退 |
 | `./niriflow doctor` | 检查当前桌面、插件与版本矩阵 |
 | `./niriflow update --candidates` | 预检系统软件源候选版本，不安装 |
