@@ -1,7 +1,14 @@
 # shellcheck shell=bash
 # Only a new interactive installation suggests changing the terminal programs.
 select_shell() {
-    local mode=$1 shell=$2 prompt=$3 answer default=keep
+    local mode=$1 shell=$2 prompt=$3 style=${4:-} answer default=keep
+    local saved=capsule file=$HOME/.local/lib/niriflow/shell/starship.toml header
+    if [[ -f $file && ! -L $file ]] && read -r header < "$file"; then
+        case "$header" in
+            '# NiriFlow style powerline') saved=powerline ;;
+            '# NiriFlow style line') saved=line ;;
+        esac
+    fi
     if [[ -z $mode && ! -e $HOME/.config/niri/config.kdl &&
           ! -e $HOME/.config/kitty/kitty.conf && ! -e $HOME/.config/ghostty/config &&
           ! -e $HOME/.config/ghostty/config.ghostty && ! -e $HOME/.config/starship.toml &&
@@ -30,7 +37,18 @@ select_shell() {
                 break
             done
         fi
+        if [[ $prompt == starship && -z $style ]]; then
+            while true; do
+                read -r -p "Starship 样式：A 圆角胶囊  B 渐变色带  C 极简双行  [默认 $saved] " answer || return 2
+                case "${answer,,}" in
+                    a|1|capsule) style=capsule ;; b|2|powerline) style=powerline ;;
+                    c|3|line) style=line ;; '') style=$saved ;; *) continue ;;
+                esac
+                break
+            done
+        fi
     fi
+    export NIRIFLOW_PROMPT_STYLE=${style:-$saved}
     export NIRIFLOW_SHELL=${shell:-keep} NIRIFLOW_PROMPT=${prompt:-keep}
 }
 

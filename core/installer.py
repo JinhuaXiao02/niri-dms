@@ -134,9 +134,24 @@ def main(args):
         backup = Path(args[1]).expanduser().resolve()
         if backup.parent not in [folder.resolve() for folder in BACKUP_ROOTS]:
             raise ValueError(f"请指定 {BACKUP_ROOTS[0]} 下的备份目录")
-        deploy(backup, backup_targets(backup), "恢复前")
-        reload_units()
+        targets = backup_targets(backup)
+        deploy(backup, targets, "恢复前")
+        if shell.LIB in targets or targets == shell.STYLE_FILES:
+            # Restored templates retain their old mtime, but prompt hooks only
+            # regenerate the cache when the template is newer.
+            template = HOME / shell.LIB / "starship.toml"
+            if template.is_file() and not template.is_symlink() and not template.parent.is_symlink():
+                template.touch()
+        if targets != shell.STYLE_FILES:
+            reload_units()
         print("已恢复备份。")
+        return
+    if args == ["--style-only"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            shell.stage_style(ROOT, HOME, stage, installed=True)
+            deploy(stage, shell.STYLE_FILES, "提示符样式切换前")
+        print("已更新 Starship 样式。下次显示提示符时生效。")
         return
     if args == ["--shell-only"]:
         apps, _ = terminals.selection()

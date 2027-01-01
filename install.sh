@@ -8,9 +8,14 @@ preferred=
 playerctl_choice=
 shell_choice=
 prompt_choice=
+prompt_style=
 mode=()
 while (( $# )); do
     case "$1" in
+        --prompt-style)
+            [[ -z $prompt_style && ${2:-} =~ ^(capsule|powerline|line)$ ]] || { echo '请指定 --prompt-style capsule|powerline|line' >&2; exit 2; }
+            prompt_style=$2
+            shift 2 ;;
         --shell)
             [[ -z $shell_choice && ${2:-} =~ ^(keep|fish|bash|zsh)$ ]] || { echo '请指定 --shell keep|fish|bash|zsh' >&2; exit 2; }
             shell_choice=$2
@@ -41,6 +46,10 @@ while (( $# )); do
     esac
 done
 set -- "${mode[@]}"
+if [[ -n $prompt_style ]]; then
+    [[ $prompt_choice != keep ]] || { echo '--prompt-style 需要启用 Starship。' >&2; exit 2; }
+    prompt_choice=starship
+fi
 if [[ -n $playerctl_choice && $# != 0 ]]; then
     echo '--playerctl 仅用于完整安装。' >&2
     exit 2
@@ -59,6 +68,7 @@ case "${1:-}" in
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
+        echo '--prompt-style capsule|powerline|line 选择 Starship 样式，首次默认圆角胶囊。'
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
@@ -91,8 +101,12 @@ if (( EUID == 0 )); then
     echo '请用普通用户执行，安装软件包时才会调用 sudo。' >&2
     exit 1
 fi
-unset NIRIFLOW_SHELL NIRIFLOW_PROMPT
+unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE
 if [[ ${1:-} == --shell-only ]]; then
+    if [[ -n $prompt_style && -z $choice && -z $shell_choice && -f $HOME/.local/lib/niriflow/shell/.managed ]]; then
+        export NIRIFLOW_PROMPT_STYLE=$prompt_style
+        exec python3 -IB core/installer.py --style-only
+    fi
     . ./modules/shell/select.sh
     . /etc/os-release
     export NIRI_DMS_TERMINALS=${choice:-kitty}
@@ -105,7 +119,7 @@ if [[ ${1:-} == --shell-only ]]; then
         fi
     fi
     unset NIRI_DMS_DEFAULT
-    select_shell --shell-only "$shell_choice" "$prompt_choice"
+    select_shell --shell-only "$shell_choice" "$prompt_choice" "$prompt_style"
     if [[ $shell_choice != rollback ]]; then install_shell_packages; fi
     exec python3 -IB core/installer.py --shell-only
 fi
@@ -155,7 +169,7 @@ case "${1:-}" in
         . ./modules/terminals/select.sh
         select_terminals "${1:-}" "$choice" "$preferred"
         . ./modules/shell/select.sh
-        select_shell "${1:-}" "$shell_choice" "$prompt_choice" ;;
+        select_shell "${1:-}" "$shell_choice" "$prompt_choice" "$prompt_style" ;;
 esac
 case "${1:-}" in
     ''|--terminal-only|--lamco-only)

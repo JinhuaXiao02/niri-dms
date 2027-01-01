@@ -1,47 +1,59 @@
-# A compact two-line prompt. Palette names are filled in from DMS.
+# Shared Starship settings. The installer fills in each format once.
 add_newline = true
 palette = "dms"
-format = '$hostname$os$directory$git_branch$git_status$python$conda$nodejs$rust$cmd_duration$line_break$character'
+format = '@prompt@'
 
 [hostname]
 ssh_only = true
-format = '[$hostname](bold accent) '
+format = '[󰒋 $hostname](bold branch) '
 
 [os]
 disabled = false
-format = '[$symbol](bold accent) '
+format = '@os@'
 [os.symbols]
-Arch = "Arch"
-CachyOS = "CachyOS"
-Fedora = "Fedora"
-Ubuntu = "Ubuntu"
-Debian = "Debian"
-Linux = "Linux"
-Unknown = "Linux"
+Arch = ""
+CachyOS = ""
+Fedora = ""
+Ubuntu = ""
+Debian = ""
+Linux = ""
+Unknown = ""
 
 [directory]
-style = "bold accent"
-read_only = " ro"
-truncation_length = 4
+format = '@directory@'
+read_only = ' '
+truncation_length = 3
 truncation_symbol = "…/"
+truncate_to_repo = false
 
 [git_branch]
-format = '[git:$branch](branch) '
+format = '@git@'
+truncation_length = 20
 [git_status]
-format = '([$all_status$ahead_behind](branch) )'
+format = '@status@'
+modified = '~${count} '
+untracked = '?${count}'
+staged = '+${count}'
 
 [python]
-format = '[py ($version)( \($virtualenv\))](detail) '
+format = '@python@'
 version_format = '${raw}'
 [conda]
-format = '[($environment)](detail) '
+format = '@conda@'
 [nodejs]
-format = '[node $version](detail) '
+format = '@nodejs@'
 [rust]
-format = '[rust $version](detail) '
+format = '@rust@'
+
+[fill]
+symbol = ' '
 [cmd_duration]
 min_time = 2000
-format = '[$duration](detail) '
+format = '[ 󱎫 $duration ](detail)'
+[time]
+disabled = false
+time_format = "%H:%M"
+format = '@time@'
 [character]
 success_symbol = '[❯](bold accent)'
 error_symbol = '[❯](bold failure)'

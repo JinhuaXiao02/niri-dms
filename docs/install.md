@@ -109,6 +109,8 @@ git clone --depth 1 https://github.com/JinhuaXiao02/niriflow.git && cd niriflow 
 
 完整安装和终端安装还可以选择交互 Shell 与提示符。首次交互安装推荐 Fish 和 Starship，已有终端配置或非交互执行时默认保留。可明确指定 `--shell keep|fish|bash|zsh` 和 `--prompt keep|starship`。例如 `./install.sh --terminal both --shell fish --prompt starship`。
 
+选择 Starship 后可选 A 圆角胶囊（默认）、B 渐变色带或 C 极简双行，命令行参数为 `--prompt-style capsule|powerline|line`。三种样式都跟随 DMS 动态取色。已有 Starship 模块时，用 `./niriflow shell --prompt-style capsule` 即可切换，不必重装终端。
+
 已有桌面可直接运行 `./niriflow shell --shell fish --prompt starship`，不用退出图形会话。只改一种终端时加 `--terminal kitty` 或 `--terminal ghostty`。下次新开终端时生效，`./niriflow shell --rollback` 移除启动配置。参见[模块说明和配色机制](../modules/shell/README.md)。
 
 安装器同步 Ctrl + Alt + T、Niri 的 `TERMINAL`、DMS 的 `terminalOverride` 和 `~/.config/xdg-terminals.list`。已有终端不会被卸载，其他候选项保留在列表后面。列表也可能影响同一账户的其他桌面。选择记录在 `~/.local/state/niri-dms/terminal-selection`，不会随 `sync.sh` 公开。仅配置和只读检查也支持 `--terminal`、`--default-terminal`。

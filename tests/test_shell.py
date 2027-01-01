@@ -6,12 +6,13 @@ import pty
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from modules.shell import colors, config
+from modules.shell import colors, config, styles
 from core import backup
 
 
@@ -42,10 +43,13 @@ class Shell(unittest.TestCase):
         self.assertFalse(self.kitty.exists())
         master, slave = pty.openpty()
         try:
-            for expected in ("fish starship", "keep keep"):
-                os.write(master, b"\n\n")
+            for answer, expected in [(b"\n\n\n", "fish starship capsule"),
+                                     (b"\n\n", "keep keep capsule"),
+                                     (b"2\n2\nB\n", "fish starship powerline"),
+                                     (b"3\n2\nfoo\nc\n", "bash starship line")]:
+                os.write(master, answer)
                 p = subprocess.run(["bash", "-c", 'source modules/shell/select.sh; '
-                                    'select_shell "" "" ""; echo "$NIRIFLOW_SHELL $NIRIFLOW_PROMPT"'],
+                                    'select_shell "" "" ""; echo "$NIRIFLOW_SHELL $NIRIFLOW_PROMPT $NIRIFLOW_PROMPT_STYLE"'],
                                    stdin=slave, cwd=ROOT, env=self.env, check=True, text=True,
                                    capture_output=True, timeout=4)
                 self.assertEqual(p.stdout.splitlines()[-1], expected)
@@ -54,6 +58,50 @@ class Shell(unittest.TestCase):
         finally:
             os.close(master)
             os.close(slave)
+
+    def test_style_switch_is_scoped_and_remembered(self):
+        self.install("--shell", "fish", "--prompt", "starship")
+        runtime = self.home / config.LIB
+        template = runtime / "starship.toml"
+        self.assertTrue(template.read_text().startswith("# NiriFlow style capsule\n"))
+        previous = self.kitty.read_bytes(), self.ghostty.read_bytes()
+        self.install("--prompt-style", "powerline")
+        self.assertEqual(previous, (self.kitty.read_bytes(), self.ghostty.read_bytes()))
+        self.assertTrue(template.read_text().startswith("# NiriFlow style powerline\n"))
+        backups = self.home / ".local/state/niriflow/backups"
+        self.assertIn(config.STYLE_FILES, [backup.backup_targets(p) for p in backups.iterdir()])
+        self.install("--shell", "bash", "--prompt", "starship")
+        self.assertTrue(template.read_text().startswith("# NiriFlow style powerline\n"))
+        self.install("--prompt-style", "line")
+        self.assertTrue(template.read_text().startswith("# NiriFlow style line\n"))
+        for flags in [("--prompt-style", "bad"), ("--prompt", "keep"), ("--rollback",)]:
+            self.install("--prompt-style", "capsule", *flags, ok=False)
+        self.assertTrue(template.read_text().startswith("# NiriFlow style line\n"))
+        cached = self.home / "cache-timestamp"
+        cached.touch()
+        # Exercise restore without contacting an existing desktop on the host.
+        subprocess.run([sys.executable, "-IB", "core/installer.py", "--restore",
+                        max(backups.iterdir(), key=lambda p: p.stat().st_mtime_ns)],
+                       cwd=ROOT, env=self.env, capture_output=True, check=True)
+        self.assertTrue(template.read_text().startswith("# NiriFlow style powerline\n"))
+        self.assertGreaterEqual(template.stat().st_mtime_ns, cached.stat().st_mtime_ns)
+
+    def test_styles_and_dynamic_palette(self):
+        src = ROOT / "modules/shell"
+        for style in ("capsule", "powerline", "line"):
+            for icons in (True, False):
+                text = styles.build((src / "starship.toml").read_text(), style, icons)
+                self.assertNotIn("@", text)
+                conf = tomllib.loads(text)
+                self.assertEqual("$time" in conf["format"], style != "line")
+                self.assertIn("$git_status", conf["format"])
+                self.assertEqual("" in text, icons)
+                if not icons:
+                    self.assertNotRegex(text, r"[\ue000-\uf8ff\U000f0000-\U000ffffd]")
+        a = colors.prompt_colors(colors.DEFAULTS)
+        b = colors.prompt_colors(dict(colors.DEFAULTS, primary="#fff9cc"))
+        for key in ("accent", "mid", "pathbg", "line"):
+            self.assertNotEqual(a[key], b[key])
 
     def test_missing_dependencies_only(self):
         script = """

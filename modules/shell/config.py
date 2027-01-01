@@ -9,10 +9,12 @@ import subprocess
 import tarfile
 
 from core import resources
+from modules.shell import styles
 from modules.terminals import config as terminals
 
 LIB = ".local/lib/niriflow/shell"
-FILES = ("bashrc", "init.sh", "init.fish", "zshenv", "zshrc", "starship.toml", "colors.py")
+FILES = ("bashrc", "init.sh", "init.fish", "zshenv", "zshrc")
+STYLE_FILES = (LIB + "/colors.py", LIB + "/starship.toml")
 BEGIN = "# >>> NiriFlow shell >>>"
 END = "# <<< NiriFlow shell <<<"
 SHELLS = ("fish", "bash", "zsh")
@@ -46,6 +48,28 @@ def managed_starship(dst):
     subprocess.run([dst, "--version"], check=True, stdout=subprocess.DEVNULL)
 
 
+def stage_style(root, home, stage, *, installed=False):
+    previous = home / LIB
+    if installed and (previous.is_symlink() or not previous.resolve().is_relative_to(home)
+                      or not (previous / ".managed").is_file()
+                      or any((home / f).is_symlink() for f in STYLE_FILES)):
+        raise ValueError("请检查现有的 NiriFlow Starship 目录")
+    icons = False
+    if shutil.which("fc-list"):
+        # The first monospace fallback can be a CJK font even with Nerd Fonts installed.
+        font = subprocess.run(["fc-list", ":charset=f303", "-f", "%{family}\\n"],
+                              text=True, capture_output=True, timeout=5)
+        icons = "Nerd" in font.stdout
+    style = os.getenv("NIRIFLOW_PROMPT_STYLE", "capsule")
+    source = root / "modules/shell"
+    target = stage / LIB
+    target.mkdir(parents=True, exist_ok=True)
+    text = styles.build((source / "starship.toml").read_text(), style, icons)
+    shutil.copyfile(source / "colors.py", target / "colors.py")
+    (target / "starship.toml").write_text(text)
+    print("Starship", style, "·", "Nerd Font" if icons else "文字图标")
+
+
 def stage_runtime(root, home, stage):
     previous = home / LIB
     if (previous.is_symlink() or not previous.parent.resolve().is_relative_to(home)
@@ -56,16 +80,7 @@ def stage_runtime(root, home, stage):
     for name in FILES:
         dest = "." + name if name in ("zshenv", "zshrc") else name
         shutil.copyfile(root / "modules/shell" / name, target / dest)
-    if shutil.which("fc-match"):
-        font = subprocess.run(["fc-match", "-f", "%{family}", "monospace:charset=f303"],
-                              text=True, capture_output=True, timeout=5)
-        if "Nerd" in font.stdout:
-            template = target / "starship.toml"
-            text = template.read_text().replace("git:$branch", " $branch")
-            for system, icon in {"Arch": "", "CachyOS": "", "Debian": "",
-                                 "Fedora": "", "Ubuntu": ""}.items():
-                text = text.replace(f'{system} = "{system}"', f'{system} = "{icon}"')
-            template.write_text(text)
+    stage_style(root, home, stage)
     managed_starship(target / "starship")
     (target / ".managed").touch()
 

@@ -1,4 +1,4 @@
-"""Render only validated DMS foreground colors, never shell code."""
+"""Derive the prompt palette from validated DMS colors."""
 import json
 import os
 from pathlib import Path
@@ -67,12 +67,32 @@ def readable(value, fallback):
     return value
 
 
+def mix(a, b, weight):
+    return "#" + "".join(
+        f"{round(int(a[i:i+2], 16) * (1-weight) + int(b[i:i+2], 16) * weight):02x}"
+        for i in (1, 3, 5)
+    )
+
+
+def prompt_colors(colors):
+    values = {key: colors[role] for key, role in ROLES.items()}
+    dark = "#0d1821"
+    accent, detail = values["accent"], values["detail"]
+    values.update(
+        ink="#11172a", paper="#f1f5ff", pathbg=mix(dark, accent, .205),
+        gitbg=mix(dark, values["branch"], .16), envbg=mix(dark, "#69ebce", .135),
+        mint=mix(detail, "#65f4bb", .68), faint=mix(dark, detail, .66),
+        line=mix(dark, accent, .34), mid=mix(dark, accent, .44), cool=mix(dark, accent, .27),
+    )
+    return values
+
+
 def render(home):
     target = home / ".cache/niriflow/shell/starship.toml"
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    colors = palette(home)
+    colors = prompt_colors(palette(home))
     text = (DIR / "starship.toml").read_text() + "\n[palettes.dms]\n"
-    text += "".join(f'{key} = "{colors[role]}"\n' for key, role in ROLES.items())
+    text += "".join(f'{key} = "{value}"\n' for key, value in colors.items())
     with tempfile.NamedTemporaryFile("w", dir=target.parent, delete=False) as f:
         f.write(text)
     os.replace(f.name, target)

@@ -14,6 +14,24 @@
 - 只管理终端配置中带标记的启动段和 `~/.local/lib/niriflow/shell`。不执行 chsh，也不写入用户的 Fish 配置、.bashrc、.zshrc、SSH 配置或全局 starship.toml。Fish 读完个人配置后执行初始化，Bash 和 Zsh 通过模块入口读取原有启动文件。自定义 ZDOTDIR 或已有提示符框架请先检查兼容性。
 - `--rollback` 只移除选定终端中的启动段，保留软件和运行文件供已打开的终端使用。需要恢复整个配置快照时，退出图形桌面后运行 `./niriflow restore --list` 和 `./niriflow restore 备份名`。
 
+## 切换 Starship 样式
+
+安装时选 Starship 后可输入 A、B 或 C。首次回车默认 A，之后回车沿用上一次的选择。无人值守安装可显式指定，例如 `./install.sh --shell fish --prompt starship --prompt-style powerline`。
+
+| 样式 | 特点 | 切换命令 |
+| --- | --- | --- |
+| A 圆角胶囊（默认） | 分开显示目录、Git 和开发环境，右侧显示时间 | `niriflow shell --prompt-style capsule` |
+| B 渐变色带 | Powerline 连续色块，双箭头与时钟 | `niriflow shell --prompt-style powerline` |
+| C 极简双行 | 细线连接两行，保留状态，隐藏时钟 | `niriflow shell --prompt-style line` |
+
+![Kitty 中三种 Starship 提示符的实际效果](preview.png)
+
+图中使用相同的示例仓库和 DMS 配色。发行版图标和颜色随本机环境变化。
+
+已安装 NiriFlow Starship 时，单独切换样式只备份和更新模板与配色脚本，按回车刷新提示符。两个终端共用样式，已有配置中的 Shell 和启动参数保持不变。尚未安装时，样式参数会启用 Starship，不能与 `--prompt keep` 同用。若终端位于项目根目录，也可用 `./niriflow` 执行。
+
+Git 分支后面的 `~1` 表示有一项尚未暂存的修改，`+1` 表示一项已暂存的修改。图标和圆角需要 Nerd Font，缺少时自动换用文字和简单分隔符。在较窄的分屏里，包含长路径和多个开发环境的提示符可能换行，可选择 C。
+
 ## 配色与更新
 
 双行提示符按目录内容显示 Git、Python、虚拟环境、Node.js、Rust 等信息。命令超过两秒显示耗时。检测到兼容 Nerd Font 时使用图标，其他环境使用文字。

@@ -136,6 +136,7 @@ def backup_targets(backup):
         families.extend((base, base + UPDATE_EXTRAS))
     families.extend(group + XWAYLAND for group in selected if plugin_sources.CHECKOUT in group)
     families.extend(shell.variants())
+    families.append(shell.STYLE_FILES)
     families += [group + (shell.LIB,) for group in families
                  if KITTY_CONFIG in group or any(name in group for name in terminals.MAINS)]
     families.append(XWAYLAND + (terminals.NIRI,))
