@@ -66,6 +66,8 @@ def portable_niri(text):
                         'Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Kitty" { spawn "kitty"; }')
     # Ignore transformations made by the installer on a new machine.
     text = re.sub(r'(?m)^ *render-drm-device .*\n', '', text)
+    # Older installs enabled this timing diagnostic on every GPU.
+    text = re.sub(r'(?m)^[ \t]*emulate-zero-presentation-time[ \t]*\n', '', text)
     text = re.sub(r'(?m)^spawn-at-startup "/home/[^/]+/\.local/bin/dms-open-cheatsheet"$',
                   'spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"', text)
     return text.replace('spawn-at-startup "dms" "run"',

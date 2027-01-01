@@ -124,6 +124,10 @@ class Lifecycle(unittest.TestCase):
     def test_niri_fragments_and_old_template(self):
         config = self.home / sync.NIRI
         template = config.read_text()
+        self.assertNotIn("emulate-zero-presentation-time", template)
+        old_timing = template.replace("debug {\n", "debug {\n    emulate-zero-presentation-time\n")
+        self.assertNotEqual(old_timing, template)
+        self.assertEqual(sync.portable_niri(old_timing), template)
         fragments = {p.stem for p in (config.parent / "dms").glob("*.kdl")}
         self.assertEqual(fragments, {*sync.FRAGMENTS, "outputs"})
         for fragment in fragments:

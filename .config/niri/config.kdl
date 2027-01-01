@@ -313,7 +313,6 @@ window-rule {
 
 debug {
     honor-xdg-activation-with-invalid-serial
-    emulate-zero-presentation-time
 }
 
 // DMS 生成的配置片段。显示器布局保留目标机的设置。
