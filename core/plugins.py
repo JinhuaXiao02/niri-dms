@@ -90,6 +90,8 @@ def verify(root, version=None):
     # The bridge is present from 1.3. Keep doctor usable on earlier installed versions.
     if (repo / "flowSearch/Bridge.qml").is_file():
         helpers += ("appearance.py", "dms_bridge.py")
+    if "import emojis" in (repo / "flowSearch/launcher.py").read_text(encoding="utf-8"):
+        helpers += ("emojis.py", "emoji_picker.py")
     for name in helpers:
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit

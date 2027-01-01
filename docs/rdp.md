@@ -10,7 +10,7 @@
 
 **主动断开与自动重连**
 
-完整安装会在本机编译[插件仓库提供的服务端修正](https://github.com/JinhuaXiao02/niriflow-plugins/tree/37b360951523db2249ba7c37f870ac0b5a7a46b8/remoteDesktop)。点击断开后，服务端先发送 `Deactivate All`，再根据客户端能力发送断开原因和结束通知。已在 Fedora 虚拟机上用 RDM 和开启自动重连的 FreeRDP 验证。Android Windows App 尚未实测。客户端仍可发起新的登录。
+完整安装会在本机编译[插件仓库提供的服务端修正](https://github.com/JinhuaXiao02/niriflow-plugins/tree/713623f383ddd89b1c378bb9afd8a9b5d994da47/remoteDesktop)。点击断开后，服务端先发送 `Deactivate All`，再根据客户端能力发送断开原因和结束通知。已在 Fedora 虚拟机上用 RDM 和开启自动重连的 FreeRDP 验证。Android Windows App 尚未实测。客户端仍可发起新的登录。
 
 - 安装器校验构建脚本和上游源码的 SHA-256，安装系统编译依赖。已有 Rust 1.95+ 和 Cargo 时直接使用，否则在临时目录准备 Rust 1.95。首次构建需要数 GB 临时空间，可用 `CARGO_BUILD_JOBS=2 ./install.sh` 降低并发。构建完成后清理临时目录，系统编译依赖会保留。
 - 修正版放在 `~/.local/lib/dms-lamco-1.4.6`，由当前用户的 systemd 服务启动。原生包、PAM 认证和 GUI 保留。重复安装时检查修正版与服务启动路径，验证通过就跳过编译。已有其他版本时会提示不兼容，避免自动降级。系统包升级到其他版本后，启动器会在下次启动服务时使用系统版。

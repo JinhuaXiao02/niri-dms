@@ -15,6 +15,7 @@ search_deps() {
         ubuntu|debian) search_packages=(icu-devtools poppler-utils antiword python3-gi gir1.2-gtk-4.0 gir1.2-gtk4layershell-1.0) ;;
         *) echo "不支持的发行版 $ID" >&2; return 1 ;;
     esac
+    search_packages+=(wtype)
 }
 
 install_selected() {
@@ -28,9 +29,18 @@ install_selected() {
 
 install_search_packages() {
     search_deps
-    if command -v uconv >/dev/null && command -v pdftotext >/dev/null &&
-       command -v antiword >/dev/null && command -v wl-copy >/dev/null &&
+    local emoji_font=
+    if ! fc-list ':family=Noto Color Emoji' -f '%{family}\n' 2>/dev/null | grep -F 'Noto Color Emoji' >/dev/null; then
+        case "$ID" in
+            arch|cachyos|endeavouros) emoji_font=noto-fonts-emoji ;;
+            fedora) emoji_font=google-noto-color-emoji-fonts ;;
+            ubuntu|debian) emoji_font=fonts-noto-color-emoji ;;
+        esac
+    fi
+    if [[ -z $emoji_font ]] && command -v uconv >/dev/null && command -v pdftotext >/dev/null &&
+       command -v antiword >/dev/null && command -v wl-copy >/dev/null && command -v wtype >/dev/null &&
        python3 -IB -c 'import gi; gi.require_version("Gtk4LayerShell","1.0"); gi.require_version("Gtk","4.0"); from gi.repository import Gtk4LayerShell, Gtk' 2>/dev/null; then return; fi
+    if [[ -n $emoji_font ]]; then search_packages+=("$emoji_font"); fi
     install_selected "${search_packages[@]}" wl-clipboard
 }
 
@@ -54,7 +64,7 @@ desktop_deps() {
     search_deps
     desktop_packages=(niri "$@" "${term_deps[@]}" "${search_packages[@]}"
         wl-clipboard fcitx5 wireplumber xdg-desktop-portal-gtk xdg-desktop-portal-gnome)
-    desktop_tools=(nautilus cliphist wtype brightnessctl "${media_packages[@]}"
+    desktop_tools=(nautilus cliphist brightnessctl "${media_packages[@]}"
         fcitx5-rime ddcutil xwayland-satellite matugen)
 }
 

@@ -20,13 +20,14 @@ cd niriflow
 
 首次登录可用 **Ctrl+Shift+空格** 切换新配置的 Rime 和英文键盘，**Ctrl+空格** 打开 NiriFlow 搜索。新装候选框默认横排、每页 7 项，颜色跟随 DMS。已有输入法配置会保留。VMware 用户请先开启 3D 图形加速。详见[首次登录](docs/install.md#首次登录)。
 
-按 **Ctrl+空格** 打开搜索，在窗口内用 **Ctrl+1 至 7** 切换分类、**Ctrl+Shift+V** 查剪贴板、**Ctrl+.** 选表情。文件名搜索可复用已有的 Dux Search 服务。详见[搜索指南](docs/install.md#niriflow-搜索)。
+按 **Ctrl+.**（英文句号）直接打开表情面板，中文搜索后按回车输入，右键收藏。**Ctrl+空格** 打开搜索，在窗口内用 **Ctrl+1 至 7** 切换分类、**Ctrl+Shift+V** 查剪贴板。文件名搜索可复用已有的 Dux Search 服务。详见[搜索指南](docs/install.md#niriflow-搜索)。
 
 ## 日常命令
 
 | 命令 | 功能 |
 | --- | --- |
 | `./niriflow deps` | 查看本机组件和下载缓存。加 `--upstream` 对比上游正式版，`--fetch bibata` 预下载光标 |
+| `./niriflow emoji` | 打开表情面板，支持中文搜索、最近使用与收藏 |
 | `./niriflow search install` | [安装跟随 DMS 主题的独立搜索与插件](docs/install.md#niriflow-搜索)，默认不索引任何目录 |
 | `./niriflow shell` | [选择 Fish、Bash 或 Zsh 和 Starship 动态提示符](modules/shell/README.md)，仅影响新开的 Kitty 或 Ghostty |
 | `./niriflow fcitx5` | [补齐 Fcitx5 候选框外观和 Rime 配置](modules/fcitx5/README.md)，保留已有设置 |

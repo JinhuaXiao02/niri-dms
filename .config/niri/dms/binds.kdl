@@ -1,3 +1,4 @@
 binds {
     Ctrl+space hotkey-overlay-title="NiriFlow 搜索" { spawn-sh "exec python3 -IB ~/.config/dms/plugins/flowSearch/launcher.py"; }
+    Ctrl+period hotkey-overlay-title="NiriFlow 表情" { spawn-sh "exec python3 -IB ~/.config/dms/plugins/flowSearch/launcher.py emoji"; }
 }

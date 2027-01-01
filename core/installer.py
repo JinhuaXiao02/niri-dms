@@ -1,5 +1,6 @@
 """Install the portable subset of the snapshot. Invoked by install.sh."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,25 +19,55 @@ from modules.fcitx5 import config as fcitx
 
 
 def stage_search_binding(stage):
-    # Only replace the shortcut previously shipped by NiriFlow.
+    # Upgrade only the known DMS or NiriFlow launcher line. Keep custom keys.
     name = plugin_sources.SEARCH_BIND
     live = HOME / name
-    if not live.is_file() or live.is_symlink():
+    if not live.is_file() or live.is_symlink() or not live.resolve().is_relative_to(HOME):
         return ()
     text = live.read_text()
-    old = plugin_sources.OLD_BIND
-    if sum(line.strip() == old for line in text.splitlines()) != 1:
-        if "flowSearch/launcher.py" not in text:
-            print("保留自定义快捷键。可用 niriflow search open 启动独立搜索。")
+    lines = text.splitlines(keepends=True)
+    rules = (ROOT / name).read_text().splitlines()
+    search, = [line.strip() for line in rules if 'flowSearch/launcher.py"' in line]
+    emoji, = [line.strip() for line in rules if "flowSearch/launcher.py emoji" in line]
+    suffix = search.split(" ", 1)[1]
+    managed = [i for i, line in enumerate(lines)
+               if line.strip() == plugin_sources.OLD_BIND or
+               re.fullmatch(r"[\w+]+ " + re.escape(suffix), line.strip())]
+    if len(managed) != 1:
+        print("保留自定义快捷键。可用 niriflow search open 或 niriflow emoji 打开。")
         return ()
-    binding = next(line.strip() for line in (ROOT / name).read_text().splitlines()
-                   if "flowSearch/launcher.py" in line)
-    result = "".join(line.replace(old, binding) if line.strip() == old else line
-                     for line in text.splitlines(keepends=True))
+    i = managed[0]
+    lines[i] = lines[i].replace(plugin_sources.OLD_BIND, search)
+    main = HOME / ".config/niri/config.kdl"
+    files = [*live.parent.glob("*.kdl"), main]
+    bound = re.compile(r"(?im)^\s*(?:ctrl|control)\+(?:period|\.)[ \t{]")
+    if not any(f.is_file() and bound.search(f.read_text()) for f in files):
+        indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+        lines.insert(i + 1, indent + emoji + "\n")
+    elif emoji not in text:
+        print("Ctrl+. 已有绑定，保留原配置。可运行 niriflow emoji。")
+    result = "".join(lines)
+    if result == text:
+        return ()
     target = stage / name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(result)
     subprocess.run(["niri", "validate", "-c", str(target)], check=True)
+    if main.is_file():
+        # Validate includes and duplicate bindings across fragments as well.
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp)
+            for item in main.parent.iterdir():
+                if item.name not in ("dms", "config.kdl"):
+                    (tree / item.name).symlink_to(item)
+            (tree / "dms").mkdir()
+            for item in live.parent.iterdir():
+                (tree / "dms" / item.name).symlink_to(target if item == live else item)
+            candidate = tree / "config.kdl"
+            candidate.write_text(main.read_text())
+            subprocess.run(["niri", "validate", "-c", str(candidate)], check=True)
+    if text != live.read_text():
+        raise ValueError("快捷键已变化，请重新运行")
     return (name,)
 
 

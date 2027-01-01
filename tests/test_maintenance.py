@@ -81,7 +81,7 @@ class Lifecycle(unittest.TestCase):
             install.write(folder / "plugin.json", {"id": name, "requires_dms": ">=2.1.0",
                                                    "component": "./X.qml", "settings": "./X.qml"})
             (folder / "X.qml").write_text("import QtQuick\nItem {}\n")
-        for filename in ("search.py", "quick.py", "documents.py", "palette.py", "launcher.py", "rates.py", "binding.py"):
+        for filename in ("search.py", "quick.py", "documents.py", "palette.py", "launcher.py", "rates.py", "binding.py", "emojis.py", "emoji_picker.py"):
             (repo / "flowSearch" / filename).write_text("# mock\n")
         (repo / "remoteDesktop/rdp.py").write_text("# mock\n")
         self.cmd("git", "-C", str(repo), "add", ".")
@@ -383,12 +383,36 @@ class Lifecycle(unittest.TestCase):
         self.cmd("python3", "-IB", "core/installer.py", "--search-only")
         self.assertIn("flowSearch/launcher.py", binds.read_text())
         self.assertIn("Mod+I", binds.read_text())
+        self.assertEqual(binds.read_text().count("Ctrl+period"), 1)
+        self.assertIn("launcher.py emoji", binds.read_text())
         self.cmd("./restore.sh", "--latest")
         self.assertEqual(binds.read_text(), old)
         custom = old.replace("spotlight", "custom")
         binds.write_text(custom)
         self.cmd("python3", "-IB", "core/installer.py", "--search-only")
         self.assertEqual(binds.read_text(), custom)
+
+    def test_emoji_binding_upgrade_keeps_custom_keys(self):
+        path = self.home / plugins.SEARCH_BIND
+        before = path.read_text()
+        self.assertEqual(before.count("Ctrl+period"), 1)
+        legacy = "".join(line for line in before.splitlines(True) if "launcher.py emoji" not in line)
+        legacy = legacy.replace("Ctrl+space", "Alt+I")
+        path.write_text(legacy)
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertIn("Alt+I", path.read_text())
+        self.assertEqual(path.read_text().count("Ctrl+period"), 1)
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertEqual(path.read_text().count("Ctrl+period"), 1)
+        custom = legacy.replace("binds {", 'binds {\n    Ctrl+period { spawn "other"; }')
+        path.write_text(custom)
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertEqual(path.read_text(), custom)
+        path.write_text(legacy)
+        main = self.home / sync.NIRI
+        main.write_text(main.read_text() + '\nbinds {\n    Ctrl+period { spawn "other"; }\n}\n')
+        self.cmd("python3", "-IB", "core/installer.py", "--search-only")
+        self.assertEqual(path.read_text(), legacy)
 
     def test_search_sync_is_scoped_and_reversible(self):
         path = self.home / plugins.SETTINGS
