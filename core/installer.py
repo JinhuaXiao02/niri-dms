@@ -16,6 +16,7 @@ from modules.shell import config as shell
 from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
 from modules.fcitx5 import config as fcitx
+from modules.appearance import config as appearance
 
 
 def stage_search_binding(stage):
@@ -154,7 +155,7 @@ def prepare(stage, default):
     subprocess.run(["niri", "validate", "-c", str(config)], check=True)
     compatibility.assess([niri, result], "stable", enforce=False)
     print("配置检查通过。", result.strip())
-    return retire + first_login.stage_defaults(ROOT, HOME, stage)
+    return retire + appearance.stage_files(ROOT, stage) + first_login.stage_defaults(ROOT, HOME, stage)
 
 
 def reload_units():
@@ -189,7 +190,17 @@ def main(args):
                 template.touch()
         if targets != shell.STYLE_FILES and not (fetch.LIB in targets and SESSION not in targets):
             reload_units()
+        if appearance.LIB in targets:
+            appearance.activate(HOME)
         print("已恢复备份。")
+        return
+    if args == ["--appearance-only"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp).resolve()
+            deploy(stage, appearance.stage_files(ROOT, stage), "外观同步部署前")
+            reload_units()
+            appearance.activate(HOME)
+            print("已部署外观同步模块。")
         return
     if args == ["--fcitx5-only"]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -285,6 +296,7 @@ def main(args):
         if args != ["--check"]:
             deploy(stage, PRE_STYLE_TARGETS + selected + retire)
             reload_units()
+            appearance.activate(HOME)
             if not args:
                 print("桌面配置部署完成。")
             elif (shutil.which("kmscon-launch-gui") and shutil.which("niri-session")

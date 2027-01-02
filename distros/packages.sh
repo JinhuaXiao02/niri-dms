@@ -64,6 +64,10 @@ desktop_deps() {
     search_deps
     desktop_packages=(niri "$@" "${term_deps[@]}" "${search_packages[@]}"
         wl-clipboard fcitx5 wireplumber xdg-desktop-portal-gtk xdg-desktop-portal-gnome)
+    case "$ID" in
+        arch|cachyos|endeavouros) desktop_packages+=(python-xlib) ;;
+        fedora|ubuntu|debian) desktop_packages+=(python3-xlib) ;;
+    esac
     desktop_tools=(nautilus cliphist brightnessctl "${media_packages[@]}"
         fcitx5-rime ddcutil xwayland-satellite matugen)
 }

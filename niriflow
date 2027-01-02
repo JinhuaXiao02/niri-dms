@@ -21,6 +21,17 @@ case "$action" in
         cd -- "$original_dir"
         exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
+    appearance)
+        case "${1:-status}" in
+            install)
+                python3 -IB -c 'from gi.repository import Gio, GLib; import Xlib' || {
+                    echo '请先安装 PyGObject 和 python-xlib，详见 modules/appearance/README.md' >&2
+                    exit 1
+                }
+                exec python3 -IB core/installer.py --appearance-only ;;
+            status) exec systemctl --user --no-pager status niriflow-appearance.service ;;
+            *) echo '用法 ./niriflow appearance [install|status]' >&2; exit 2 ;;
+        esac ;;
     fcitx5) exec ./install.sh --fcitx5-only "$@" ;;
     fonts) exec ./install.sh --fonts-only "$@" ;;
     fastfetch)
@@ -38,6 +49,7 @@ case "$action" in
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
     help|-h|--help) echo 'NiriFlow · Niri + DMS
   install    初次安装                 terminal   终端选择
+  appearance 查看外观同步状态，appearance install 单独安装
   fcitx5     补齐候选框外观和 Rime 默认设置
   fonts      选择字体方案，默认 Inter 和 JetBrains Mono
   shell      交互 Shell 与 Starship 提示符，可用 --rollback 回退

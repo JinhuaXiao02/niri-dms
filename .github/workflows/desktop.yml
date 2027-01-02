@@ -27,6 +27,7 @@ jobs:
           python3 -B tests/test_shell.py
           python3 -B tests/test_playerctl.py
           python3 -B tests/test_first_login.py
+          python3 -B tests/test_appearance.py
           python3 -B tests/test_resources.py
           shellcheck -x modules/vmware/*.sh modules/xwayland/*.sh modules/xwayland/launch
           bash tests/vmware.sh

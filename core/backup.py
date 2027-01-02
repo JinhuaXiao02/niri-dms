@@ -15,6 +15,7 @@ from modules.shell import config as shell
 from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
 from modules.fcitx5 import config as fcitx
+from modules.appearance import config as appearance
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -175,6 +176,9 @@ def backup_targets(backup):
         if set(targets) == set(manifest) and all(
                 exists(backup / name) is manifest[name] for name in targets):
             return targets
+    if appearance.LIB in manifest:
+        families = [group + appearance.TARGETS for group in families
+                    if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS] + [appearance.TARGETS]
     for group in families:
         if added:
             if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS:

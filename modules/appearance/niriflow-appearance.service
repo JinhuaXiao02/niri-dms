@@ -1,0 +1,12 @@
+[Unit]
+Description=NiriFlow DMS appearance sync
+After=niri.service
+PartOf=niri.service graphical-session.target
+ConditionEnvironment=NIRI_SOCKET
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -IBu %h/.local/lib/niriflow/appearance/sync.py
+Restart=on-failure
+RestartSec=5
+Slice=session.slice
