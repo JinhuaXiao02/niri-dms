@@ -86,6 +86,9 @@ def verify(root, version=None):
             raise ValueError(f"{name} 更新来源不匹配")
         verify_manifest(folder, version)
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
+    guard = repo / "remoteDesktop/privacy.py"
+    if guard.is_file():
+        compile(guard.read_bytes(), "privacy.py", "exec")
     helpers = ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py")
     # The bridge is present from 1.3. Keep doctor usable on earlier installed versions.
     if (repo / "flowSearch/Bridge.qml").is_file():
@@ -95,6 +98,14 @@ def verify(root, version=None):
     for name in helpers:
         compile((repo / "flowSearch" / name).read_bytes(), name, "exec")
     return commit
+
+
+def dirty(repo):
+    # Older remoteDesktop releases wrote a bytecode cache when polled by DMS.
+    # Ignore only untracked interpreter output, never tracked or edited sources.
+    rows = git("-C", repo, "status", "--porcelain", "--untracked-files=all")
+    return any(not re.fullmatch(r"\?\? remoteDesktop/__pycache__/(privacy|rdp)\.cpython-\d+\.pyc", row)
+               for row in rows.splitlines())
 
 
 def stage_plugins(root, home, stage):
@@ -139,7 +150,7 @@ def stage_plugins(root, home, stage):
     if existing.exists() or existing.is_symlink():
         if (existing.is_symlink() or not (existing / ".git").is_dir()
                 or git("-C", existing, "config", "--get", "remote.origin.url") != URL
-                or git("-C", existing, "status", "--porcelain")):
+                or dirty(existing)):
             raise ValueError(f"已有仓库来源异常或存在未提交的改动，未覆盖 {existing}")
         if git("-C", existing, "rev-parse", "HEAD") == commit:
             source = str(existing)

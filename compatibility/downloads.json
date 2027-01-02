@@ -112,23 +112,51 @@
     }
   },
   "plugin-tools": {
-    "base": "https://raw.githubusercontent.com/JinhuaXiao02/niriflow-plugins/{revision}/tools/",
+    "base": "https://raw.githubusercontent.com/JinhuaXiao02/niriflow-plugins/{revision}/",
     "files": {
       "tools/build-lamco-disconnect.sh": {
-        "path": "build-lamco-disconnect.sh",
-        "sha256": "cf5c6fdc89ef01b8105bb311903645115dbc66674abab6b348a301b324926ff1"
-      },
-      "tools/lamco-capture.py": {
-        "path": "lamco-capture.py",
-        "sha256": "9f3e0e4d8f0aad50f7971039307224f54bc11a359b2f19576c2474ccbf559e91"
+        "path": "tools/build-lamco-disconnect.sh",
+        "sha256": "731a25b807542f7f0dbe3bd51a86dee63192a89f993a2de527270c26d93b02c6"
       },
       "tools/capture_gate.rs": {
-        "path": "capture_gate.rs",
+        "path": "tools/capture_gate.rs",
         "sha256": "3bbddf5a3fd4cdedef47a683cb8c5c19bd8a6ee3336f51df1d7066f3d309e40a"
       },
+      "tools/lamco-capture.py": {
+        "path": "tools/lamco-capture.py",
+        "sha256": "9f3e0e4d8f0aad50f7971039307224f54bc11a359b2f19576c2474ccbf559e91"
+      },
+      "tools/lamco-cursor.py": {
+        "path": "tools/lamco-cursor.py",
+        "sha256": "fb7bb4bf3230d9ab9e078c8d18114fc6b4e4c46ca9d09b72d5a298ed3100c254"
+      },
+      "tools/lamco-desktop.py": {
+        "path": "tools/lamco-desktop.py",
+        "sha256": "58daaa3e91ee72b30fa9a8e563972c31e2cc342b7db89540e2252e37e2887f3e"
+      },
       "tools/use-lamco-disconnect.sh": {
-        "path": "use-lamco-disconnect.sh",
-        "sha256": "f56cdf974c232df964197e3000a5518eb08bdd18151e85d5f6be5e03770cd49d"
+        "path": "tools/use-lamco-disconnect.sh",
+        "sha256": "43541227851f5e2edef286931693dedc1a8c5119fbc6a1144efd66eb09ba406f"
+      },
+      "rdp/privacy.py": {
+        "path": "remoteDesktop/privacy.py",
+        "sha256": "05d4757d29334c0e8dce8788dd1525e434fb26fcee1feececee8df5e269e8fc9"
+      },
+      "rdp/rdp.py": {
+        "path": "remoteDesktop/rdp.py",
+        "sha256": "9f9a443cf0062cbea5a20812a9e1f097323097878ffde0954ff50e560a6b1177"
+      },
+      "rdp/experimental-session": {
+        "path": "remoteDesktop/experimental-session",
+        "sha256": "801070e984bd89866b1d4df4e7b10940ae64f8720a6a3fae7fd1617bf6a11165"
+      },
+      "rdp/niriflow-rdp-privacy.service": {
+        "path": "remoteDesktop/niriflow-rdp-privacy.service",
+        "sha256": "e0be3b2f303a0fda74c21b72318982b61dfcb54051e967deda66404032849666"
+      },
+      "rdp/privacy.kdl": {
+        "path": "remoteDesktop/privacy.kdl",
+        "sha256": "bcbb313866f580f3029722812549aa8d8d910d431743ba588be3afe59ba89f7f"
       }
     }
   },
@@ -203,6 +231,23 @@
       "lamco-key": {
         "path": "key.gpg",
         "sha256": "31280958c7c1dd72d3ea355a7e6eca56879c74ea2b6446c1d259d7a1d462bca4"
+      }
+    }
+  },
+  "biri": {
+    "base": "https://github.com/barrulus/biri/releases/download/development/",
+    "files": {
+      "biri-fedora": {
+        "path": "biri-fedora44-x86_64.rpm",
+        "sha256": "ca3f0b61bcc1adfe8b879572801ad0ea006bb04d1d73ef4bdcce5aa8e1cbd031"
+      },
+      "biri-arch": {
+        "path": "biri-arch-x86_64.pkg.tar.zst",
+        "sha256": "d40abae759304da45fdcac8ec743d408869a879ad863507b370351845568e95f"
+      },
+      "biri-debian": {
+        "path": "biri-debian13-amd64.deb",
+        "sha256": "6c7c75d5c486aaa2e1a529e9667b8351a47ecb866f4e46afd07bfe44d572f2ec"
       }
     }
   }

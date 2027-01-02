@@ -8,6 +8,7 @@ install_language
 choice=
 preferred=
 playerctl_choice=
+rdp_backend=
 shell_choice=
 prompt_choice=
 prompt_style=
@@ -19,6 +20,10 @@ ligatures=
 mode=()
 while (( $# )); do
     case "$1" in
+        --rdp-backend)
+            [[ -z $rdp_backend && ${2:-} =~ ^(keep|niri|biri)$ ]] || { echo 'Use --rdp-backend keep|niri|biri' >&2; exit 2; }
+            rdp_backend=$2
+            shift 2 ;;
         --font-profile)
             [[ -z $font_profile && ${2:-} =~ ^(modern|gnome|noto|cjk|keep)$ ]] || { install_text '请指定 --font-profile modern|gnome|noto|cjk|keep' 'Specify --font-profile modern|gnome|noto|cjk|keep' >&2; exit 2; }
             font_profile=$2
@@ -73,6 +78,10 @@ while (( $# )); do
     esac
 done
 set -- "${mode[@]}"
+if [[ -n $rdp_backend && $# != 0 && ${1:-} != --lamco-only ]]; then
+    echo 'Use --rdp-backend with full installation or --lamco-only.' >&2
+    exit 2
+fi
 unset NIRIFLOW_FONTS NIRIFLOW_LIGATURES
 case "${1:-}" in
     ''|--check|--config-only|--fonts-only) ;;
@@ -118,7 +127,9 @@ An existing login manager is kept. New RDP installations start disabled.
   --plugins-only           Sync pinned plugins without changing settings
   --search-only            Enable search (no folders indexed by default)
   --vmware-only            Install VMware guest integration
-  --lamco-only             Install or update the Lamco fixes
+  --lamco-only             Update the RDP service and session guard
+  --rdp-backend keep|niri|biri  Optional privacy backend (default: keep, new: stock Niri)
+  --rdp-rollback           Restore the previous RDP installation while idle
   --rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all]  TCP 3389 (default keep)
 
   --terminal kitty|ghostty|both  [--default-terminal kitty|ghostty]
@@ -146,7 +157,9 @@ HELP
         echo '完整安装可交互选择。--terminal both 默认使用 Kitty，也可加 --default-terminal ghostty。'
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
-        echo '--lamco-only 仅安装或升级 Lamco 主动断开和采集恢复修正版，不改桌面和防火墙。'
+        echo '--lamco-only 安装或升级 Lamco 修正版和会话监控，不改防火墙。'
+        echo '--rdp-backend keep|niri|biri 保留当前选择、官方 Niri 或 Biri 纯黑防窥。'
+        echo '--rdp-rollback 空闲时恢复上一次远程模块安装前的状态。'
         echo '--search-only 安装搜索依赖并同步插件，启用 NiriFlow 搜索。默认不索引任何目录。'
         echo '--plugins-only 仅同步插件到项目锁定版本，保留设置，不安装软件或切换服务。'
         echo '--rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all] 仅配置 TCP 3389 入站规则，默认保留现状。'
@@ -169,7 +182,7 @@ HELP
         exit 2 ;;
     --vmware-only) [[ $# == 1 ]] || exit 2; exec ./modules/vmware/install.sh ;;
     --rdp-firewall) shift; exec python3 -I modules/rdp/firewall.py "$@" ;;
-    --fcitx5-only|--search-only|--terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
+    --rdp-rollback|--fcitx5-only|--search-only|--terminal-only|--lamco-only|--plugins-only|--config-only|--check) [[ $# == 1 ]] || exit 2 ;;
     '') [[ $# == 0 ]] || exit 2 ;;
     *) install_text '参数错误，请运行 ./install.sh --help' \
         "Invalid arguments. Run ./install.sh --help." >&2; exit 2 ;;
@@ -179,6 +192,7 @@ if (( EUID == 0 )); then
         "Run as a regular user. The installer calls sudo when needed." >&2
     exit 1
 fi
+if [[ ${1:-} == --rdp-rollback ]]; then exec python3 -IB modules/rdp/integration.py --rollback; fi
 if [[ ${1:-} == --fcitx5-only ]]; then exec python3 -IB core/installer.py "$@"; fi
 unset NIRIFLOW_SHELL NIRIFLOW_PROMPT NIRIFLOW_PROMPT_STYLE NIRIFLOW_PROMPT_EFFECTS
 . ./modules/fastfetch/select.sh
@@ -302,10 +316,11 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
 fi
 if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     . ./modules/rdp/package.sh
-    . ./modules/rdp/lamco-disconnect.sh
+    . ./modules/rdp/select.sh
+    select_rdp_backend "${1:-}"
     install_lamco
     if (( $# )); then
-        install_lamco_fix --lamco-only
+        install_rdp_stack --lamco-only
         exit 0
     fi
     python3 -I modules/rdp/firewall.py
@@ -319,7 +334,7 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     python3 -IB core/installer.py
     . ./modules/greeter/install.sh
     install_greeter
-    install_lamco_fix
+    install_rdp_stack
     install_text '安装完成。请在登录界面选择 Niri。' 'Installation complete. Select Niri at the login screen.'
     exit 0
 fi

@@ -30,13 +30,13 @@ download_verified() {
 }
 lamco_tool() {
     case "$1" in
-        lamco-capture.py|capture_gate.rs) : ;;
+        lamco-capture.py|lamco-cursor.py|lamco-desktop.py|capture_gate.rs) : ;;
         build-lamco-disconnect.sh)
             cat >"$1" <<'SH'
 set -eu
 bin=$XDG_CACHE_HOME/dms-lamco.test/target/release/lamco-rdp-server
 mkdir -p "$(dirname "$bin")"
-printf '%s\n' '#!/bin/bash' '# Desktop disconnect: Deactivate All queued' '# DMS capture: fresh frame sent' '# DMS capture: released idle stream' 'echo lamco-rdp-server 1.4.6' >"$bin"
+printf '%s\n' '#!/bin/bash' '# NiriFlow pointer' '# NiriFlowDesktop' '# Desktop disconnect: Deactivate All queued' '# DMS capture: fresh frame sent' '# DMS capture: released idle stream' 'echo lamco-rdp-server 1.4.6' >"$bin"
 SH
             ;;
         use-lamco-disconnect.sh)
@@ -100,6 +100,12 @@ test "$(cat "$sandbox/events")" = $'deps\ndeps'
 sed -i '/released idle stream/d' "$target/lamco-rdp-server"
 install_lamco_fix
 grep -q 'released idle stream' "$target/lamco-rdp-server"
+install_lamco_fix
+test "$(cat "$sandbox/events")" = deps
+: > "$sandbox/events"
+sed -i '/NiriFlowDesktop/d' "$target/lamco-rdp-server"
+install_lamco_fix
+grep -q NiriFlowDesktop "$target/lamco-rdp-server"
 install_lamco_fix
 test "$(cat "$sandbox/events")" = deps
 : > "$sandbox/events"

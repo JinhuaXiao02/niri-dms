@@ -3,6 +3,7 @@
 
 // 先载入 DMS 的配色和布局，再应用本文件的窗口规则。
 include optional=true "niriflow-xwayland.kdl"
+include optional=true "niriflow-rdp.kdl"
 include optional=true "dms/colors.kdl"
 include optional=true "dms/layout.kdl"
 include optional=true "dms/alttab.kdl"

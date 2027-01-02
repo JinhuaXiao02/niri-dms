@@ -14,6 +14,8 @@ cd niriflow
 ./install.sh
 ```
 
+远程桌面默认保留官方 Niri，支持断开后自动锁屏、按客户端切换鼠标和 **Ctrl+Alt+Esc** 只断开当前连接。可在菜单中选装 Biri 纯黑防窥。已有安装与回退步骤见[远程桌面指南](docs/rdp.md)。
+
 浅克隆可避免下载历史版本中的光标文件。首次部署会按需获取并校验 [Bibata 等外部资源](docs/install.md#外部资源)。
 
 从菜单选择 Kitty、Ghostty 或两者都装。已准备依赖时可以使用 `./install.sh --config-only`。已有桌面可单独用 `./niriflow terminal` 切换默认终端。普通更新不需要重装。支持范围和影响见[安装指南](docs/install.md)。

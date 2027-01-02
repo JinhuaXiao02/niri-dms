@@ -71,6 +71,7 @@ lamco_replace_binary() (
     grep -aFq 'Desktop disconnect: Deactivate All queued' "$tmp"
     grep -aFq 'DMS capture: fresh frame sent' "$tmp"
     grep -aFq 'DMS capture: released idle stream' "$tmp"
+    lamco_guard_present "$tmp"
     [[ $("$tmp" --version | head -1) == "lamco-rdp-server $lamco_version" ]]
     mkdir -p "$state"
     backup=$(mktemp -d "$state/lamco-capture.XXXXXXXX")
@@ -83,7 +84,7 @@ lamco_build_fix() (
     set -euo pipefail
     umask 077
     local work archive=lamco-rdp-server-$lamco_version.tar.xz
-    echo '构建 Lamco 主动断开、采集恢复和空闲释放修正版，需要下载源码并占用数 GB 临时空间。'
+    install_text '在本机编译 Lamco 修正版，需要数 GB 临时空间。' 'Building the patched Lamco server locally. Several GB of temporary storage required.'
     lamco_build_deps
     mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
     work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
@@ -92,6 +93,8 @@ lamco_build_fix() (
     cd "$work"
     lamco_tool build-lamco-disconnect.sh
     lamco_tool lamco-capture.py
+    lamco_tool lamco-cursor.py
+    lamco_tool lamco-desktop.py
     lamco_tool capture_gate.rs
     lamco_tool use-lamco-disconnect.sh
     download_verified lamco-source "$archive"
@@ -104,10 +107,14 @@ lamco_build_fix() (
     fi
 )
 
+lamco_guard_present() {
+    grep -aFq 'NiriFlow pointer' "$1" && grep -aFq 'NiriFlowDesktop' "$1"
+}
+
 lamco_ensure_capture() {
     local binary=$HOME/.local/lib/dms-lamco-$lamco_version/lamco-rdp-server
     if grep -aFq 'DMS capture: fresh frame sent' "$binary" &&
-       grep -aFq 'DMS capture: released idle stream' "$binary"; then
+       grep -aFq 'DMS capture: released idle stream' "$binary" && lamco_guard_present "$binary"; then
         echo '已确认 Lamco 主动断开、采集恢复和空闲释放修正，跳过构建。'
     else
         lamco_build_fix upgrade
@@ -162,5 +169,6 @@ install_lamco_fix() (
     lamco_verify_fix || { echo '未确认 Lamco 修正版配置生效。' >&2; exit 1; }
     grep -aFq 'DMS capture: fresh frame sent' "$base/lamco-rdp-server"
     grep -aFq 'DMS capture: released idle stream' "$base/lamco-rdp-server"
-    echo 'Lamco 主动断开、采集恢复和空闲释放修正版已配置。'
+    lamco_guard_present "$base/lamco-rdp-server"
+    echo 'Lamco 主动断开、采集恢复、鼠标适配和桌面会话检测已配置。'
 )

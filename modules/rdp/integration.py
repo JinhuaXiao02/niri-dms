@@ -1,0 +1,328 @@
+"""Transactional, per-user RDP components. Never start a listener here."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from core import backup, resources
+from core.backup import HOME, ROOT, BACKUPS, exists
+
+LIB = ".local/lib/niriflow/rdp-privacy"
+SYSTEMD = ".config/systemd/user"
+GUARD = "niriflow-rdp-privacy.service"
+UNIT = f"{SYSTEMD}/{GUARD}"
+WANTS = f"{SYSTEMD}/graphical-session.target.wants/{GUARD}"
+OVERRIDE = f"{SYSTEMD}/niri.service.d/95-niriflow-biri.conf"
+SERVICE = "app-io.lamco.rdp-server.service"
+CURSOR = f"{SYSTEMD}/{SERVICE}.d/95-niriflow-cursor.conf"
+KEY = ".config/niri/niriflow-rdp.kdl"
+HOOK = 'include optional=true "niriflow-rdp.kdl"'
+DROP = f"{SYSTEMD}/{SERVICE}.d/80-dms-disconnect.conf"
+BASE = ".local/lib/dms-lamco-1.4.6"
+UNDO = ".local/bin/lamco-rdp-rollback"
+STATE = HOME / ".local/state/niriflow/rdp"
+LAMCO = (BASE, DROP, UNDO)
+HELPERS = ("privacy.py", "rdp.py", "privacy.kdl", "experimental-session")
+FILES = tuple(f"{LIB}/{name}" for name in (*HELPERS, ".managed", "session.kdl", "niri", "LICENSE"))
+ALLOWED = set((*LAMCO, *FILES, UNIT, WANTS, OVERRIDE, CURSOR, KEY))
+BIRI = "[Service]\nExecStart=\nExecStart=%h/.local/lib/niriflow/rdp-privacy/experimental-session\nExecStartPost=-/usr/bin/unlink %h/.local/lib/niriflow/rdp-privacy/login-pending\n"
+POINTER = "[Service]\nEnvironment=NIRIFLOW_RDP_CURSOR=platform\n"
+KEYS = """binds {
+    Ctrl+Alt+Escape repeat=false allow-inhibiting=false allow-when-locked=true hotkey-overlay-title="断开当前远程连接或取消预览" { spawn "python3" "-IB" "{{HELPER}}" "emergency"; }
+}
+"""
+
+
+def ctl(*args):
+    return subprocess.check_output(["systemctl", "--user", *args], text=True).strip()
+
+
+def fingerprint(path):
+    if path.is_symlink():
+        return ["link", os.readlink(path)]
+    if path.is_file():
+        return ["file", resources.digest(path), path.stat().st_mode & 0o777]
+    if path.is_dir():
+        return ["directory", backup.inventory(path)]
+    if exists(path):
+        raise ValueError(f"Unsupported file: {path}")
+    return None
+
+
+def safe(path):
+    if not path.parent.resolve().is_relative_to(HOME):
+        raise ValueError(f"Unsafe destination: {path}")
+
+
+def check_ownership():
+    for name in ALLOWED:
+        path = HOME / name
+        safe(path)
+        if path.is_symlink() and name != WANTS:
+            raise ValueError(f"Refusing to replace a symlink: {path}")
+    folder = HOME / LIB
+    if folder.is_symlink() or (
+        folder.exists() and any(folder.iterdir()) and not (folder / ".managed").is_file()
+    ):
+        raise ValueError("Unmanaged remote desktop folder")
+    for name, expected in ((OVERRIDE, BIRI), (CURSOR, POINTER)):
+        path = HOME / name
+        if exists(path) and path.read_text().strip() != expected.strip():
+            raise ValueError(f"Preserving custom override: {name}")
+    if exists(HOME / WANTS) and (HOME / WANTS).resolve() != HOME / UNIT:
+        raise ValueError(f"Unexpected service link: {WANTS}")
+    if exists(HOME / UNIT) and f"%h/{LIB}/privacy.py worker" not in (HOME / UNIT).read_text():
+        raise ValueError(f"Preserving custom unit: {UNIT}")
+    if exists(HOME / KEY) and not (HOME / KEY).read_text().startswith("// NiriFlow RDP\n"):
+        raise ValueError(f"Preserving custom key: {KEY}")
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    path.chmod(0o600)
+
+
+def extract_biri(distro, target, work):
+    if platform.machine() != "x86_64":
+        raise ValueError("Biri requires x86_64. Use --rdp-backend niri.")
+    family = {
+        "arch": "arch",
+        "cachyos": "arch",
+        "endeavouros": "arch",
+        "fedora": "fedora",
+        "debian": "debian",
+        "ubuntu": "debian",
+    }[distro]
+    archive = resources.fetch("biri-" + family)
+    out = work / "package"
+    out.mkdir()
+    paths = ["usr/bin/niri", "usr/share/licenses/biri/LICENSE"]
+    if family == "fedora":
+        with subprocess.Popen(["rpm2cpio", str(archive)], stdout=subprocess.PIPE) as proc:
+            subprocess.run(
+                ["cpio", "-id", "--quiet", "--no-absolute-filenames", *("./" + p for p in paths)],
+                stdin=proc.stdout,
+                cwd=out,
+                check=True,
+            )
+            if proc.wait():
+                raise ValueError("Biri RPM extraction failed")
+    elif family == "arch":
+        subprocess.run(["bsdtar", "-xf", archive, *paths], cwd=out, check=True)
+    else:
+        subprocess.run(["dpkg-deb", "-x", archive, out], check=True)
+    for name in paths:
+        source = out / name
+        if not source.is_file() or source.is_symlink() or not source.resolve().is_relative_to(out):
+            raise ValueError("Unexpected Biri package layout")
+        dest = target / source.name
+        shutil.copyfile(source, dest)
+        dest.chmod(0o700 if source.name == "niri" else 0o600)
+
+
+def stage_files(stage, backend, distro):
+    check_ownership()
+    use_biri = backend == "biri" or (backend == "keep" and exists(HOME / OVERRIDE))
+    lib = stage / LIB
+    lib.mkdir(parents=True)
+    plugin = HOME / ".config/dms/plugins/remoteDesktop"
+    for name in (*HELPERS, GUARD):
+        dest = stage / UNIT if name == GUARD else lib / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        resources.fetch("rdp/" + name, dest, local=plugin / name)
+        dest.chmod(0o700 if name == "experimental-session" else 0o600)
+    write(lib / ".managed", "")
+    write(stage / CURSOR, POINTER)
+    link = stage / WANTS
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to("../" + GUARD)
+    # Preserve the system unit's GPU selection and any display-specific root.
+    env = shlex.split(ctl("show", "niri.service", "-p", "Environment", "--value"))
+    default = HOME / ".config/niri/config.kdl"
+    original = Path(next((x.split("=", 1)[1] for x in env if x.startswith("NIRI_CONFIG=")), str(default)))
+    if not original.resolve().is_relative_to(HOME / ".config/niri"):
+        raise ValueError("Custom NIRI_CONFIG outside ~/.config/niri; refusing to replace it")
+    hook = default.is_file() and HOOK in default.read_text().splitlines()
+    path = str(HOME / LIB / "privacy.py")
+    keys = KEYS.replace('"{{HELPER}}"', json.dumps(path, ensure_ascii=False))
+    if hook:
+        write(stage / KEY, "// NiriFlow RDP\n" + keys)
+    original_include = "include " + json.dumps(str(original), ensure_ascii=False) + "\n"
+    candidates = [UNIT, WANTS, CURSOR, KEY, OVERRIDE, *(f"{LIB}/{x}" for x in (*HELPERS, ".managed"))]
+    if use_biri:
+        if not original.is_file():
+            raise ValueError("Install the Niri configuration before selecting Biri")
+        if not exists(HOME / OVERRIDE):
+            start = ctl("show", "niri.service", "-p", "ExecStart", "--value")
+            if "path=niri ;" not in start and "path=/usr/bin/niri ;" not in start:
+                raise ValueError("Preserving custom niri.service launcher")
+        if backend == "biri" or not (HOME / LIB / "niri").exists():
+            extract_biri(distro, lib, stage)
+            candidates.extend((LIB + "/niri", LIB + "/LICENSE"))
+        binary = lib / "niri" if (lib / "niri").exists() else HOME / LIB / "niri"
+        version = subprocess.check_output([binary, "--version"], text=True).strip()
+        if version != "niri 26.12 (5812d9e)":
+            raise ValueError("Unverified Biri build: " + version)
+        write(lib / "session.kdl", original_include + ("" if hook else keys))
+        candidates.append(LIB + "/session.kdl")
+        for name in ("session.kdl", "privacy.kdl"):
+            subprocess.run([binary, "validate", "-c", lib / name], check=True)
+        write(stage / OVERRIDE, BIRI)
+    if original.is_file():
+        # Validate the same key on stock Niri before publication of its include.
+        extra = keys if hook and not exists(HOME / KEY) else ""
+        write(stage / "check.kdl", original_include + extra)
+        subprocess.run(["/usr/bin/niri", "validate", "-c", stage / "check.kdl"], check=True)
+    if not hook and not use_biri:
+        print(
+            "Existing Niri config lacks the optional RDP key include. Add the include described in docs/rdp.md."
+        )
+    return [name for name in candidates if fingerprint(stage / name) != fingerprint(HOME / name)]
+
+
+def running_biri():
+    binary = HOME / LIB / "niri"
+    if not binary.is_file():
+        return False
+    pid = ctl("show", "niri.service", "-p", "MainPID", "--value")
+    try:
+        return bool(pid.isdigit() and binary.samefile(f"/proc/{pid}/exe"))
+    except OSError:
+        return False
+
+
+def idle():
+    if ctl("show", SERVICE, "-p", "ActiveState", "--value") == "active":
+        count = subprocess.check_output(
+            [
+                "busctl",
+                "--user",
+                "--auto-start=no",
+                "get-property",
+                "io.lamco.RdpServer",
+                "/io/lamco/RdpServer",
+                "io.lamco.RdpServer.Manager",
+                "ActiveConnections",
+            ],
+            text=True,
+        )
+        if count.strip() != "u 0":
+            raise ValueError("Disconnect RDP clients first")
+    if os.environ.get("NIRI_SOCKET") and (HOME / LIB / "privacy.py").exists():
+        status = json.loads(
+            subprocess.check_output([sys.executable, "-IB", HOME / LIB / "privacy.py", "status"])
+        )
+        if status["masked"] or status["mode"] == "preview":
+            raise ValueError("Wait for the privacy mask to clear")
+
+
+def refresh():
+    ctl("daemon-reload")
+    print("RDP changes apply at next login. No client or desktop was restarted.")
+
+
+def install(args):
+    if (HOME / BASE / "disabled.conf").is_file() and not exists(HOME / DROP) and not args.explicit:
+        print("Keeping the previous Lamco rollback. Run ./niriflow rdp to re-enable.")
+        return
+    with tempfile.TemporaryDirectory(dir=STATE) as tmp:
+        stage = Path(tmp)
+        changes = stage_files(stage, args.backend, args.distro)
+        if LIB + "/niri" in changes and running_biri():
+            raise ValueError("Log out before upgrading Biri")
+        idle()
+        record = (*LAMCO, *changes)
+        before = {name: fingerprint(HOME / name) for name in record}
+        saved = backup.snapshot(record, "RDP")
+        try:
+            subprocess.run(
+                ["bash", "modules/rdp/server.sh", *(["--lamco-only"] if args.explicit else [])],
+                cwd=ROOT,
+                check=True,
+            )
+            idle()
+            backup.deploy(stage, changes, backup=saved)
+            after = {name: fingerprint(HOME / name) for name in record}
+            refresh()
+            if after != before:
+                write(saved / "after.json", json.dumps(after))
+                # The core snapshot remains self-verifying, including the RDP receipts.
+                data = backup.read(saved / "manifest.json")
+                data["entries"] = backup.inventory(saved)
+                backup.write(saved / "manifest.json", data)
+                write(STATE / "last", saved.name)
+            else:
+                shutil.rmtree(saved)
+                print("RDP is already up to date.")
+        except BaseException:
+            changed = [name for name in record if before[name] != fingerprint(HOME / name)]
+            if changed:
+                backup.deploy(saved, changed, "RDP recovery")
+                refresh()
+            raise
+
+
+def rollback():
+    if not (STATE / "last").is_file():
+        raise ValueError("No RDP snapshot available")
+    saved = (BACKUPS / (STATE / "last").read_text().strip()).resolve()
+    if saved.parent != BACKUPS or backup.read(saved / "manifest.json")["entries"] != backup.inventory(saved):
+        raise ValueError("Missing or changed RDP backup")
+    after = backup.read(saved / "after.json")
+    if not set(after) <= ALLOWED or not set(LAMCO) <= set(after):
+        raise ValueError("Unexpected RDP backup targets")
+    for name, expected in after.items():
+        safe(HOME / name)
+        if fingerprint(HOME / name) != expected:
+            raise ValueError(f"File changed after installation: {name}")
+    idle()
+    changes = [name for name in after if fingerprint(saved / name) != after[name]]
+    if (LIB + "/niri") in changes and running_biri():
+        raise ValueError("Log out of Biri before restoring the compositor")
+    backup.deploy(saved, changes, "RDP rollback")
+    refresh()
+    if not (HOME / LIB / ".managed").exists():
+        # Biri creates this transient selector on login, not at installation.
+        active = HOME / LIB / "active.kdl"
+        if (
+            active.is_file()
+            and not active.is_symlink()
+            and active.read_text().strip() in ('include "session.kdl"', 'include "privacy.kdl"')
+        ):
+            active.unlink()
+    (STATE / "last").unlink()
+    print("Restored the previous RDP configuration. Packages and firewall rules were retained.")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--backend", choices=["niri", "biri", "keep"], default="keep")
+    parser.add_argument("--distro")
+    parser.add_argument("--explicit", action="store_true")
+    parser.add_argument("--rollback", action="store_true")
+    args = parser.parse_args()
+    os.umask(0o077)
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (STATE / "lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        if args.rollback:
+            rollback()
+        else:
+            install(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        sys.exit(f"NiriFlow RDP: {error}")

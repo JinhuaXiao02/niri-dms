@@ -1,5 +1,4 @@
 """Transactional deployment and validated NiriFlow / niri-dms snapshots."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,7 +8,7 @@ import sys
 import tempfile
 from datetime import datetime
 
-from core import first_login, plugins as plugin_sources
+from core import first_login, plugins as plugin_sources, resources
 from modules.terminals import config as terminals
 from modules.shell import config as shell
 from modules.fastfetch import config as fetch
@@ -98,7 +97,7 @@ def inventory(directory):
         elif path.is_dir():
             entries[key] = ["directory"]
         elif path.is_file():
-            entries[key] = ["file", hashlib.sha256(path.read_bytes()).hexdigest()]
+            entries[key] = ["file", resources.digest(path)]
         else:
             raise ValueError(f"不支持的备份文件 {key}")
     return entries
@@ -198,8 +197,9 @@ def backup_targets(backup):
     raise ValueError("备份清单不完整")
 
 
-def deploy(stage, targets, kind="部署前"):
-    backup = snapshot(targets, kind)
+def deploy(stage, targets, kind="部署前", *, backup=None):
+    if backup is None:
+        backup = snapshot(targets, kind)
     changed = []
     try:
         for name in targets:

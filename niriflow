@@ -41,7 +41,9 @@ case "$action" in
         exec python3 -IB "$tool" "$@" ;;
     shell) exec ./install.sh --shell-only "$@" ;;
     xwayland) exec ./install.sh --xwayland-only "$@" ;;
-    rdp) exec ./install.sh --lamco-only "$@" ;;
+    rdp)
+        if [[ ${1:-} == --rollback ]]; then shift; exec ./install.sh --rdp-rollback "$@"; fi
+        exec ./install.sh --lamco-only "$@" ;;
     migrate)
         (( $# == 0 )) || exit 2
         ./install.sh --plugins-only

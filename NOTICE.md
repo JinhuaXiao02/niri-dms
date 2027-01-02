@@ -26,3 +26,5 @@ Copyright © 2026 NiriFlow contributors. 本仓库中有权独立授权的原创
 Lamco Development LLC 的 [Lamco RDP Server 1.4.6](https://github.com/lamco-admin/lamco-rdp-server/releases/tag/v1.4.6) 使用 [Business Source License 1.1 及附加条款](https://github.com/lamco-admin/lamco-rdp-server/blob/v1.4.6/LICENSE)。项目提供安装和本地构建工具，不分发修改后的服务端。构建产物沿用相应上游条款，不因安装脚本的 GPL 授权而改用 GPL。
 
 生产使用前请逐项核对上游关于竞争用途、实例数量、组织和用途等条件。虚拟机与实体机可分别计为不同实例。自行编译的修改版不能仅凭名称认定为发行方指定的 Community Edition。不确定时请向上游确认授权。可使用 `./install.sh --config-only` 只部署配置而跳过所有软件包安装。
+
+- [Biri](https://github.com/barrulus/biri) 是独立的 Niri 分支。选择纯黑防窥后，安装器从上游获取校验过的包，提取程序和随包 LICENSE 到用户目录。对应上游代码见 [5812d9e](https://github.com/barrulus/biri/tree/5812d9e4550160db5f4464442b02442b7afc2491)。本仓库不分发合成器或 Lamco 服务端二进制文件。
