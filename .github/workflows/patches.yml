@@ -22,9 +22,11 @@ jobs:
       - name: Build pinned sources as an unprivileged user
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src -e PATCH="${{ matrix.patch }}" fedora:latest bash -euc '
-            dnf install -y --setopt=install_weak_deps=False python3 git cargo rust gcc gcc-c++ make cmake clang clang-devel nasm pkgconf-pkg-config xz tar \
+            dnf install -y --setopt=install_weak_deps=False util-linux python3 git cargo rust gcc gcc-c++ make cmake clang clang-devel nasm pkgconf-pkg-config xz tar \
               dbus-devel systemd-devel libinput-devel libxkbcommon-devel mesa-libgbm-devel wayland-devel libseat-devel \
               pipewire-devel pango-devel cairo-gobject-devel libdisplay-info-devel fuse3-devel pam-devel openssl-devel libva-devel
+            command -v curl
+            command -v runuser
             useradd -m tester
             runuser -u tester -- python3 -IB core/patch_checks.py "$PATCH"
           '
