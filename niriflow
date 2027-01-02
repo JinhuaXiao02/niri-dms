@@ -11,7 +11,7 @@ if (( $# )); then shift; fi
 case "$action" in
     install|restore|update|sync) exec "./$action.sh" "$@" ;;
     deps) exec python3 -IB core/resources.py "$@" ;;
-    menu|status|repair|uninstall|undo-uninstall)
+    menu|status|integrity|repair|undo-repair|uninstall|undo-uninstall)
         if [[ ${1:-} == --lang && $# -ge 2 ]]; then
             exec ./install.sh --lang "$2" "--$action" "${@:3}"
         fi
@@ -61,6 +61,7 @@ case "$action" in
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
     help|-h|--help) install_text 'NiriFlow · Niri + DMS
   menu       安装与维护菜单             status     环境检测
+  integrity  只检查安装完整性           undo-repair 撤销文件修复
   uninstall  卸载用户配置               undo-uninstall 撤销卸载
   install    初次安装                 terminal   终端选择
   appearance 查看外观同步状态，appearance install 单独安装
@@ -80,6 +81,7 @@ case "$action" in
   sync       预览可公开的设置         version    版本
 更新参数见 ./niriflow update --help。默认使用 stable 通道。' 'NiriFlow · Niri + DMS
   menu       Install and maintain      status     Inspect this machine
+  integrity  Check installation        undo-repair Undo file repair
   uninstall  Remove user integration   undo-uninstall  Restore it
   install    Install the desktop       terminal   Select a terminal
   appearance View sync status or run appearance install

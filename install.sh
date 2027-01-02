@@ -13,7 +13,7 @@ install_language
 # opens the manager. --full bypasses it without changing the module questions.
 case "${1:-}" in
     --full) shift ;;
-    --menu|--status|--repair|--uninstall|--undo-uninstall)
+    --menu|--status|--repair|--integrity|--undo-repair|--uninstall|--undo-uninstall)
         exec python3 -IB core/manager.py "$@" ;;
     '')
         if [[ $# == 0 ]]; then
@@ -38,6 +38,9 @@ fetch_ip=
 font_profile=
 ligatures=
 mode=()
+nf_full_install=0
+nf_record_packages=0
+resume=0
 while (( $# )); do
     case "$1" in
         --rdp-backend)
@@ -136,7 +139,9 @@ Run ./install.sh in a terminal to open installation and maintenance.
   --menu                   Open the menu explicitly
   --status                 Detect the desktop and show a recommendation
   --full                   Go directly to the full installer
-  --repair                 Open diagnostics and repair
+  --repair                 Preview and repair missing components
+  --integrity              Check locally without changes
+  --undo-repair            Undo the latest file repair
   --uninstall [--dry-run | --yes]  Remove managed user files with a backup
   --undo-uninstall [--dry-run | --yes]  Undo the last uninstall
 Sign out of Niri and DMS before redeploying or removing the desktop.
@@ -171,7 +176,7 @@ HELP
             exit 0
         fi
         echo '在终端直接运行 ./install.sh 打开安装与维护菜单。'
-        echo '--menu 打开菜单，--status 查看检测结果，--full 直接完整安装，--repair 诊断与修复。'
+        echo '--menu 打开菜单，--status 查看检测结果，--full 直接完整安装，--repair 诊断与修复。--integrity 只检查，--undo-repair 撤销文件修复。'
         echo '--uninstall 卸载当前用户的受管文件，--undo-uninstall 撤销卸载。可加 --dry-run 预览或 --yes 确认。'
         echo '安装菜单语言可通过 ./install.sh --lang auto|en|zh 或 NIRIFLOW_INSTALL_LANG=auto、en 或 zh 选择。'
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
@@ -321,8 +326,16 @@ esac
 if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
     . ./modules/terminals/kitty.sh
     if (( $# == 0 )); then
-        install_packages "$playerctl_choice"
-        install_fonts
+        . ./modules/rdp/select.sh
+        nf_full_install=1
+        nf_record_packages=1
+        resume=${NIRIFLOW_RESUME_STEP:-0}
+        [[ $resume =~ ^[0-7]$ ]] || exit 2
+        if (( resume == 0 )); then
+            install_packages "$playerctl_choice"
+            python3 -IB core/progress.py step 1
+        fi
+        if (( resume <= 1 )); then install_fonts; fi
     else
         [[ -f $HOME/.config/niri/config.kdl && -f $HOME/.local/state/dms/session.json ]] || {
             install_text '请先运行完整安装。' \
@@ -330,14 +343,18 @@ if (( $# == 0 )) || [[ $1 == --terminal-only ]]; then
         }
         install_terminal_packages
     fi
-    install_shell_packages
-    install_fastfetch
-    if (( $# == 0 )) || [[ $NIRI_DMS_TERMINALS != ghostty ]]; then
+    if (( resume <= 1 )); then
+        install_shell_packages
+        install_fastfetch
+        if (( nf_full_install )); then python3 -IB core/progress.py step 2; fi
+    fi
+    nf_record_packages=0
+    if (( resume <= 5 )) && { (( $# == 0 )) || [[ $NIRI_DMS_TERMINALS != ghostty ]]; }; then
         cache=${XDG_CACHE_HOME:-$HOME/.cache}
         mkdir -p "$cache"
         terminal_work=$(mktemp -d "$cache/niri-terminals.XXXXXXXX")
         trap 'rm -rf -- "$terminal_work"' EXIT
-        if [[ $NIRI_DMS_TERMINALS != ghostty ]]; then prepare_kitty_backend "$terminal_work"; fi
+        if (( $# )) && [[ $NIRI_DMS_TERMINALS != ghostty ]]; then prepare_kitty_backend "$terminal_work"; fi
     fi
     if (( $# )); then
         python3 -IB core/installer.py --terminal-only
@@ -353,24 +370,40 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
         install_text "远程服务未安装完成，请单独执行 ./niriflow rdp。" "Remote service installation is incomplete. Run ./niriflow rdp separately." >&2
         exit 1
     fi
-    install_lamco
+    if (( resume <= 2 )); then install_lamco; fi
     if (( $# )); then
         install_rdp_stack --lamco-only
         exit 0
     fi
-    python3 -I modules/rdp/firewall.py
-    ./modules/vmware/install.sh
-    xw_tmp=$terminal_work/xwayland
-    mkdir "$xw_tmp"
-    ./modules/xwayland/install.sh --auto "$xw_tmp"
-    if [[ -f $xw_tmp/cached ]]; then export NIRIFLOW_XWAYLAND=cached
-    elif [[ -f $xw_tmp/xwayland-satellite ]]; then export NIRIFLOW_XWAYLAND=$xw_tmp/xwayland-satellite
+    if (( resume <= 2 )); then python3 -IB core/progress.py step 3; fi
+    if (( resume <= 3 )); then
+        if [[ ${NIRIFLOW_KEEP_FIREWALL:-0} != 1 ]]; then python3 -I modules/rdp/firewall.py; fi
+        python3 -IB core/progress.py step 4
     fi
-    python3 -IB core/installer.py
-    . ./modules/greeter/install.sh
-    install_greeter
+    if (( resume <= 4 )); then
+        ./modules/vmware/install.sh
+        python3 -IB core/progress.py step 5
+    fi
+    if (( resume <= 5 )); then
+        if [[ $NIRI_DMS_TERMINALS != ghostty ]]; then prepare_kitty_backend "$terminal_work"; fi
+        xw_tmp=$terminal_work/xwayland
+        mkdir "$xw_tmp"
+        ./modules/xwayland/install.sh --auto "$xw_tmp"
+        if [[ -f $xw_tmp/cached ]]; then export NIRIFLOW_XWAYLAND=cached
+        elif [[ -f $xw_tmp/xwayland-satellite ]]; then export NIRIFLOW_XWAYLAND=$xw_tmp/xwayland-satellite
+        fi
+        python3 -IB core/installer.py
+        python3 -IB core/progress.py step 6
+    fi
+    if (( resume <= 6 )); then
+        . ./modules/greeter/install.sh
+        install_greeter
+        python3 -IB core/progress.py step 7
+    fi
     install_rdp_stack
-    install_text '安装完成。请在登录界面选择 Niri。' 'Installation complete. Select Niri at the login screen.'
+    python3 -IB core/progress.py step 8
+    python3 -IB core/manager.py --post-install
+    install_text '安装流程结束。请核对上方检查结果，在登录界面选择 Niri。' 'Setup finished. Review the report above and select Niri at login.'
     exit 0
 fi
 exec python3 -IB core/installer.py "$@"

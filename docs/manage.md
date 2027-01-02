@@ -4,17 +4,34 @@
 
 Run `./install.sh` from the NiriFlow checkout as your regular user. The menu reads local information without fetching updates, installing packages or changing the desktop. Press **0** to go back or exit. Linux TTYs use English automatically. Use `./install.sh --lang en` or `./install.sh --lang zh` to override the menu language.
 
-| Menu | When to use it |
-| --- | --- |
-| 1. Update or migrate | Review a fast-forward to main, check system packages separately, migrate old plugin paths or check upstream releases. Project updates use the same review, backup and rollback mechanism as the DMS settings page. |
-| 2. Install or redeploy | For a fresh system choose full installation. Existing KDE and GNOME installations and login managers stay installed. Configuration-only deployment also replaces managed preferences. Choose validation to check templates first. |
-| 3. Install a module | Select a terminal, fonts, shell, Fastfetch, search, input method, appearance, XWayland, remote desktop, firewall or VMware integration. |
-| 4. Plugins only | Keep your current Niri layout and install the four pinned plugins. Configure their dependencies separately. |
-| 5. Diagnostics and repair | Check compatibility, verify package candidates, repair plugin links or restore missing desktop entry files. Custom files are not overwritten by the missing-file repair. |
-| 6. Backup and recovery | Save or list configuration snapshots, restore by name, undo a project update, roll back RDP or undo an uninstall. |
-| 7. Uninstall | Review the exact user paths and confirm removal. The project checkout remains available for recovery. |
+## First run
 
-If your older checkout has no menu, save local edits and run `git pull --ff-only` on main once. If you already have NiriFlow, use **1 → 1** to update the project. For system packages use **1 → 2**. Arch and CachyOS perform a whole-system upgrade. Only select redeployment when you want to replace managed desktop settings. Fonts, appearance and terminal settings may be shared with other desktops.
+**1 Recommended installation** previews Kitty, Inter, JetBrains Mono, Fish, Starship Capsule and Fastfetch on each terminal. Existing login managers and firewall settings stay in place. New remote access is off. **2 Custom installation** offers individual choices, selected features or configuration-only deployment. **3 Check environment** shows the local setup. KDE and GNOME can coexist. Full deployment replaces managed settings and can change shared fonts and terminal preferences.
+
+## Existing installations
+
+| Menu | Actions |
+| --- | --- |
+| 1 Check updates and repair | Inspect locally, review repairs, then separately preview updates from main. No uploads. |
+| 2 Manage features | Desktop, terminal, search and input, remote desktop and plugins. VMware integration appears in VMware guests only. |
+| 3 Backup and recovery | Create snapshots and choose available restore points for settings, repairs, updates, RDP or uninstall. |
+| 4 Advanced maintenance | Separate system upgrades, diagnostics, template checks, redeployment, migration and removal. Arch and CachyOS upgrade the entire system. |
+
+## Interrupted installation and repair
+
+After interruption run `./install.sh` again and choose **1 Continue installation**. Completed stages are skipped. A pending desktop deployment will back up and replace managed settings. The failed stage may still require working repositories, networking or build tools. Restart setup if interrupted before Python was available.
+
+```bash
+./install.sh --integrity     # offline, read-only report
+./install.sh --repair        # review and resume or repair
+./install.sh --undo-repair   # undo the latest file repair
+```
+
+Keep `install.json`, `managed.json` and `repair-files/` under `~/.local/state/niriflow/` private. They can contain personal settings. Repair uses local copies, Git links and verified caches first. Only missing packages are requested. The package manager may resolve extra dependencies. Edited settings are preserved. Missing links and broken cursors can be repaired individually. Later edits block undo. File undo leaves packages, repositories and firewall rules intact.
+
+Older and configuration-only installations check known components only. Review ambiguous files, dependencies and remote services manually under Manage features. Standalone modules do not rewrite the package list from full installation. For older menus, save edits and run `git pull --ff-only` on main first.
+
+DMS Update shows the same checks. Review fixes in the terminal and select **Check again** afterwards. Sign out before repairing desktop entries. System updates, backups and advanced reports expand separately.
 
 ## Removal and recovery
 

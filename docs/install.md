@@ -14,7 +14,7 @@ Linux 文字控制台（如 Ctrl + Alt + F3 打开的 TTY）自动使用英文�
 
 也可以把 `--lang en`、`--lang zh` 或 `--lang auto` 放在 `./install.sh` 后的首个参数。可以只为本次安装指定语言，例如 `NIRIFLOW_INSTALL_LANG=en ./install.sh`。改用 `zh` 强制中文，`auto` 恢复自动识别。用 `./install.sh --help` 可先检查显示语言。
 
-已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。运行 `./install.sh` 打开[安装与维护菜单](manage.zh-CN.md)。项目更新选 1 → 1，更新系统包选 1 → 2。只有新装或明确希望替换本机配置时才选 2。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开所选终端，Super + Shift + / 查看快捷键。
+已克隆仓库时，先执行 `git pull --ff-only` 获取新脚本。运行 `./install.sh` 打开[安装与维护菜单](manage.zh-CN.md)。新装选推荐或自定义安装。已有安装选 1 检查更新与修复，更新系统包选 4 → 1。需要重装时进入高级维护。安装软件时按提示输入 sudo 密码并确认软件源和软件包。已有图形登录界面时，安装后注销并选择 **Niri**。首次安装登录管理器时，请保存工作后重启。按 Super + Space 打开启动器，Ctrl + Alt + T 打开所选终端，Super + Shift + / 查看快捷键。
 
 | 系统 | 桌面依赖 | Lamco RDP 原生包 |
 | --- | --- | --- |

@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md)
 
+## Installation integrity and recovery
+
+Menus now follow the state of the installation. Added offline checks, installer checkpoints, selective repair and guarded file recovery. The DMS updater 1.4.0 groups compatibility and patch results under Advanced.
+
 ## Installation and maintenance
 
 Added a bilingual environment-aware menu, separate project and system updates, module selection, repair and reversible per-user removal.

@@ -19,6 +19,9 @@ search_deps() {
 }
 
 install_selected() {
+    if [[ ${nf_record_packages:-0} == 1 ]]; then
+        python3 -IB core/progress.py packages "$@"
+    fi
     case "$ID" in
         arch|cachyos|endeavouros) sudo pacman -S --needed "$@" ;;
         fedora) system_dnf install "$@" ;;
@@ -125,10 +128,26 @@ select_playerctl() {
 
 install_packages() {
     select_playerctl "${1:-}"
+    if [[ ${nf_full_install:-0} == 1 ]]; then
+        select_rdp_backend
+        local media=${playerctl_choice:-install}
+        if [[ ${#media_packages[@]} == 0 ]] && ! type -P playerctl >/dev/null; then media=skip; fi
+        if ! command -v python3 >/dev/null; then
+            # Minimal systems bootstrap Python in the first package transaction.
+            nf_record_packages=0
+        else
+            NF_BACKEND=${rdp_backend:-keep} NF_MEDIA=$media python3 -IB core/progress.py begin
+        fi
+    fi
     case "$ID" in
         arch|cachyos|endeavouros) install_arch ;;
         fedora) install_fedora ;;
         ubuntu|debian) install_apt ;;
         *) install_text "未配置 $ID 自动安装。装好依赖后请使用 --config-only。" "No automatic installer for $ID. Install dependencies, then use --config-only." >&2; return 1 ;;
     esac
+    if [[ ${nf_full_install:-0} == 1 && ${nf_record_packages:-0} == 0 ]]; then
+        NF_BACKEND=${rdp_backend:-keep} NF_MEDIA=$media python3 -IB core/progress.py begin
+        nf_record_packages=1
+        python3 -IB core/progress.py packages "${desktop_packages[@]}"
+    fi
 }

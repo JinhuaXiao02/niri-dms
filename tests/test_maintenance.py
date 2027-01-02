@@ -149,16 +149,169 @@ class Lifecycle(unittest.TestCase):
         self.cmd("./install.sh", "--undo-uninstall", "--yes", ok=False)
         self.assertFalse((self.home / sync.NIRI).exists())
 
+    def test_repair_only_missing_and_undo(self):
+        settings = self.home / install.fonts.DMS
+        settings.write_text('{"favorite": true}')
+        personal = self.home / ".config/niri/dms/outputs.kdl"
+        personal.write_text("// local monitor")
+        target = self.home / ".config/niri/dms/input.kdl"
+        original = target.read_bytes()
+        target.unlink()
+        link = self.home / first_login.COMMAND
+        link.unlink()
+        report = self.cmd("./install.sh", "--lang", "en", "--integrity")
+        self.assertIn("Installation integrity", report)
+        self.assertIn(".config/niri/dms", report)
+        self.cmd("./install.sh", "--repair", answer="n\n")
+        self.assertFalse(target.exists())
+        self.cmd("./install.sh", "--repair", answer="y\n")
+        self.assertEqual(target.read_bytes(), original)
+        self.assertEqual(personal.read_text(), "// local monitor")
+        self.assertEqual(settings.read_text(), '{"favorite": true}')
+        self.assertTrue(link.is_symlink())
+        self.assertIn("未发现缺失", self.cmd("./install.sh", "--integrity"))
+        self.cmd("./install.sh", "--undo-repair", answer="y\n")
+        self.assertFalse(link.exists())
+        self.assertFalse(target.exists())
+        self.assertEqual(personal.read_text(), "// local monitor")
+
+    def test_repair_cursor_from_cache_and_failed_retry(self):
+        target = self.home / install.CURSOR / "cursors/left_ptr"
+        target.write_bytes(b"broken")
+        archive = next(p for p in (self.home / ".cache/niriflow/downloads").iterdir()
+                       if len(p.name) == 64)
+        archive.rename(self.temp / "saved")
+        self.cmd("./install.sh", "--repair", ok=False, answer="y\n")
+        self.assertEqual(target.read_bytes(), b"broken")
+        (self.temp / "saved").rename(archive)
+        self.cmd("./install.sh", "--repair", answer="y\n")
+        self.assertEqual(target.read_bytes(), b"Xcur-test")
+        target.write_bytes(b"user")
+        self.cmd("./install.sh", "--undo-repair", answer="y\n", ok=False)
+        self.assertEqual(target.read_bytes(), b"user")
+
+    def test_repair_plugin_link_offline(self):
+        link = self.home / plugins.DIRECTORY / "flowSearch"
+        link.unlink()
+        self.env["GIT_CONFIG_COUNT"] = "0"
+        self.cmd("./install.sh", "--repair", answer="y\n")
+        self.assertEqual(plugins.verify(self.home), self.revision)
+        self.cmd("./install.sh", "--undo-repair", answer="y\n")
+        self.assertFalse(link.is_symlink())
+
+    def test_repair_tampered_image(self):
+        dest = self.home / install.KITTY_CONFIG
+        entry = install.read(self.home / ".local/state/niriflow/managed.json")[install.KITTY_CONFIG]
+        image = self.home / ".local/state/niriflow/repair-files" / entry["image"]
+        image.write_text("do not trust")
+        dest.unlink()
+        self.cmd("./install.sh", "--repair", answer="y\n", ok=False)
+        self.assertFalse(dest.exists())
+
+    def test_dynamic_maintenance_and_uninstall(self):
+        out = self.cmd("./install.sh", "--lang", "en", answer="2\n0\n0\n")
+        self.assertIn("Check updates and repair", out)
+        self.assertIn("Advanced maintenance", out)
+        self.assertNotIn("Recommended installation", out)
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        out = self.cmd("./install.sh", "--lang", "en", answer="0\n")
+        self.assertIn("Undo uninstall", out)
+        self.assertNotIn("Continue installation", out)
+
+    def test_full_resume_does_not_repeat_deployment(self):
+        # Only intercept privileged actions, builds and user services. Real CLI,
+        # Git checkout, resource validation, file deployment and journal.
+        def write(name, data):
+            path = self.repo / name
+            path.write_text("#!/usr/bin/env bash\n" + data + "\n")
+            path.chmod(0o755)
+
+        write("modules/terminals/kitty.sh", "prepare_kitty_backend() { :; }")
+        write("modules/rdp/package.sh", "install_lamco() { echo lamco >>\"$HOME/steps\"; }")
+        write("modules/vmware/install.sh", "echo vmware >>\"$HOME/steps\"")
+        write("modules/xwayland/install.sh", "echo x11 >>\"$HOME/steps\"")
+        write("modules/greeter/install.sh", 'install_greeter() { echo login >>\"$HOME/steps\"; test -f "$HOME/online"; }')
+        with (self.repo / "modules/rdp/select.sh").open("a") as f:
+            f.write('\ninstall_rdp_stack() { echo "$rdp_backend" >>\"$HOME/steps\"; }\n')
+        with (self.repo / "distros/packages.sh").open("a") as f:
+            f.write('\ninstall_arch() { echo packages >>\"$HOME/steps\"; }\n'
+                    'install_fedora() { install_arch; }\ninstall_apt() { install_arch; }\n')
+        self.env["NIRIFLOW_KEEP_FIREWALL"] = "1"
+        flags = ["--full", "--font-profile", "keep", "--terminal", "both", "--default-terminal",
+                 "ghostty", "--playerctl", "skip", "--shell", "keep", "--fastfetch", "keep",
+                 "--prompt", "keep", "--rdp-backend", "dpms"]
+        result = self.cmd("./install.sh", *flags, ok=False)
+        state = self.home / ".local/state/niriflow/install.json"
+        self.assertTrue(state.exists(), result)
+        self.assertEqual(install.read(state)["step"], 6)
+        self.assertEqual(install.read(state)["options"]["playerctl"], "skip")
+        config = self.home / sync.NIRI
+        config.write_text("// my changes")
+        (self.home / "online").touch()
+        self.assertIn("继续安装", self.cmd("./install.sh", answer="0\n"))
+        self.cmd("./install.sh", "--repair", answer="y\n")
+        self.assertEqual(install.read(state)["step"], 8)
+        self.assertEqual(config.read_text(), "// my changes")
+        self.assertEqual((self.home / "steps").read_text().splitlines(),
+                         ["packages", "lamco", "vmware", "x11", "login", "login", "dpms"])
+
+    def test_approved_packages_only_and_consistent_status(self):
+        from core.progress import OPTIONS
+        record = self.home / ".local/state/niriflow/install.json"
+        chosen = {k: values.split()[0] for k, (_, values) in OPTIONS.items()}
+        chosen.update({"font-profile": "keep", "playerctl": "skip"})
+        install.write(record, dict(step=8, options=chosen, packages=["kitty", "fastfetch"]))
+        for exe in ("rpm", "pacman", "dpkg-query"):
+            self.tool(exe, 'if test -e "$HOME/transactions"; then echo fastfetch; fi; echo kitty; exit 1')
+        (self.home / "update-ok").touch()
+        self.env["NIRIFLOW_INSTALL_LANG"] = "en"
+        report = self.cmd("./install.sh", "--integrity")
+        self.assertIn("+ fastfetch", report)
+        self.assertNotIn("playerctl", report)
+        self.assertNotIn("+ kitty", report)
+        self.assertFalse((self.home / "transactions").exists())
+        data = json.loads(self.cmd("./niriflow", "update-center", "status"))
+        self.assertEqual(data["integrity"]["packages"], ["fastfetch"])
+        self.cmd("./install.sh", "--repair", answer="y\n")
+        transaction = (self.home / "transactions").read_text()
+        self.assertIn("fastfetch", transaction)
+        self.assertNotIn("kitty", transaction)
+        self.assertNotIn("playerctl", transaction)
+
+    def tool(self, name, content):
+        path = self.temp / "bin" / name
+        path.write_text("#!/bin/sh\n" + content + "\n")
+        path.chmod(0o755)
+
+    def test_protect_foreign_plugins_and_corrupt_progress(self):
+        link = self.home / plugins.DIRECTORY / "flowSearch"
+        link.unlink()
+        link.mkdir()
+        (link / "mine").write_text("mine")
+        report = self.cmd("./install.sh", "--lang", "en", "--repair", answer="y\n")
+        self.assertIn("Review manually", report)
+        self.assertEqual((link / "mine").read_text(), "mine")
+        state = self.home / ".local/state/niriflow/install.json"
+        install.write(state, dict(step=3, options={"shell": "--uninstall"}, packages=[]))
+        self.cmd("./install.sh", "--repair", answer="y\n", ok=False)
+        self.assertFalse((self.home / "transactions").exists())
+
+    def test_vmware_feature_visibility(self):
+        for kind in ("vmware", "kvm", "none"):
+            self.tool("systemd-detect-virt", f"echo {kind}")
+            out = self.cmd("./install.sh", "--lang", "en", answer="2\n0\n0\n")
+            self.assertEqual("VMware guest integration" in out, kind == "vmware")
+
     def test_repair_and_remove_protect_running_session(self):
         path = self.home / ".local/bin/niriflow-session"
         path.unlink()
         self.assertIn("安装不完整", self.cmd("./install.sh", "--status"))
         self.env["NIRI_SOCKET"] = "/tmp/busy"
-        self.cmd("./install.sh", "--repair", answer="4\ny\n", ok=False)
+        self.cmd("./install.sh", "--repair", answer="y\n", ok=False)
         self.cmd("./install.sh", "--uninstall", "--yes", ok=False)
         self.assertTrue((self.home / sync.NIRI).exists())
         self.env.pop("NIRI_SOCKET")
-        self.cmd("./install.sh", "--repair", answer="4\ny\n")
+        self.cmd("./install.sh", "--repair", answer="y\n")
         self.assertTrue(path.is_file())
         self.assertTrue(path.stat().st_mode & 0o100)
 

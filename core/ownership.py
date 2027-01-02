@@ -71,6 +71,7 @@ def remember(saved, names):
         if name in b.shell.STYLE_FILES:
             if b.shell.LIB in record:
                 record[b.shell.LIB]["last"] = stamp(b.HOME / b.shell.LIB)
+                remember_image(b.shell.LIB, record[b.shell.LIB])
             continue
         if name not in ALLOWED:
             raise ValueError(tr("Unknown managed path: {0}").format(name))
@@ -79,6 +80,7 @@ def remember(saved, names):
             entry = record[FRAGMENTS]
             entry["last"] = stamp(b.HOME / FRAGMENTS)
             entry["fields"]["binds.kdl"] = stamp(new)
+            remember_image(FRAGMENTS, entry)
             continue
         if name == FRAGMENTS and plugins.SEARCH_BIND in record:
             # A previous search-only deployment predates the desktop snapshot.
@@ -98,6 +100,7 @@ def remember(saved, names):
             record[name] = baseline(saved, name)
         entry = record[name]
         entry.update(last=after, fields=attributes(new, name))
+        remember_image(name, entry)
     if record:
         path = safe(b.HOME, RECEIPT)
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -123,3 +126,40 @@ def source(entry, name):
     if not saved.is_dir() or stamp(old) != entry["original"]:
         raise ValueError(tr("Installation backup missing or modified: {0}").format(name))
     return old
+
+
+# Keep a content-addressed copy of generated settings, not whole plugin clones,
+# credentials, system packages or compositor builds. Repeated installs reuse it.
+RECOVERABLE = frozenset((*b.CONFIG_FILES, b.TERMINALS, *b.terminals.KITTY,
+                         *b.terminals.GHOSTTY, *b.terminals.MAINS, b.terminals.SELECTION,
+                         *b.appearance.TARGETS, b.fonts.STATE, b.fonts.FC, b.fetch.LIB,
+                         b.shell.LIB, b.terminals.BAR, *ASSETS, b.shell.effects.FONT_DIR, *first_login.TARGETS)) - {b.CURSOR, plugins.LOCK}
+
+
+def image(key):
+    import re
+    if not re.fullmatch("[a-f0-9]{64}", key):
+        raise ValueError(tr("Invalid install record"))
+    base = b.HOME / ".local/state/niriflow/repair-files"
+    if base.resolve() != base:
+        raise ValueError(tr("Unsafe target: {0}").format(base))
+    return base / key
+
+
+def remember_image(name, item):
+    path = safe(b.HOME, name)
+    item.pop("image", None)
+    if name == b.CURSOR and path.is_dir() and not path.is_symlink():
+        item["cursor"] = b.inventory(path)
+    if name not in RECOVERABLE or not b.exists(path):
+        return
+    dest = image(item["last"])
+    dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not b.exists(dest):
+        with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+            new = Path(temp) / "copy"
+            b.copy(path, new)
+            if stamp(new) != item["last"]:
+                raise ValueError(tr("Concurrent change detected. Restore stopped."))
+            new.rename(dest)
+    item["image"] = item["last"]

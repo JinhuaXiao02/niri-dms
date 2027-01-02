@@ -401,6 +401,20 @@ def start(kind, token):
     return {"started": True}
 
 
+def open_menu(mode):
+    if mode not in ("care", "recovery"):
+        raise ValueError(tr("Unknown update request"))
+    terminal = next((t for t in ("kitty", "ghostty", "foot", "x-terminal-emulator")
+                     if shutil.which(t)), None)
+    if not terminal:
+        raise ValueError(tr("Open a terminal to continue."))
+    command = [sys.executable, "-IB", str(ROOT / "core/manager.py"), "--" + mode]
+    subprocess.Popen([terminal] + ([] if terminal == "kitty" else ["-e"]) + command,
+                     cwd=ROOT, start_new_session=True, env=dict(os.environ, NIRIFLOW_INSTALL_LANG=LANG),
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"opened": True}
+
+
 def main(args):
     check_home()
     os.environ["GIT_TERMINAL_PROMPT"] = "0"
@@ -410,11 +424,22 @@ def main(args):
         execute(*args[1:])
         return
     with contextlib.redirect_stdout(io.StringIO()):
-        if args in (["status"], ["compatibility"]):
-            info = installed()
-            reply = dict(current=info, result=progress(),
-                         health=update_health.report(info, STATE, refresh=args == ["compatibility"]),
-                         canUndo=(STATE / "undo.json").is_file())
+        if len(args) == 2 and args[0] == "open":
+            reply = open_menu(args[1])
+        elif args in (["status"], ["compatibility"]):
+            from core import integrity
+            try:
+                audit = integrity.inspect()
+            except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
+                audit = dict(actions=[], review=[tr("Local check failed. Run ./install.sh --integrity for details.")])
+            try:
+                info = installed()
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                reply = dict(result=progress(), integrity=audit, error=message(error))
+            else:
+                reply = dict(current=info, result=progress(), integrity=audit,
+                             health=update_health.report(info, STATE, refresh=args == ["compatibility"]),
+                             canUndo=(STATE / "undo.json").is_file())
         elif args == ["progress"]:
             reply = dict(result=progress())
         elif len(args) == 2 and args[0] == "check":

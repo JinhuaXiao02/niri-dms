@@ -127,7 +127,11 @@ def restore(args):
         raise ValueError(tr("Choose a backup listed by ./restore.sh --list"))
     # An uninstall snapshot may include managed service files. Its after-state
     # and fixed allowlist must be checked by the dedicated undo path.
-    from core import removal
+    from core import integrity, progress, removal
+    repair = progress.state(integrity.UNDO)
+    if repair.is_file() and path.resolve() == (install.BACKUPS / install.read(repair)["snapshot"]).resolve():
+        subprocess.run([install.ROOT / "install.sh", "--undo-repair"], check=True)
+        return
     last = removal.pointer()
     if last.is_file() and path.resolve() == (install.BACKUPS / install.read(last)["snapshot"]).resolve():
         subprocess.run([install.ROOT / "install.sh", "--undo-uninstall"], check=True)

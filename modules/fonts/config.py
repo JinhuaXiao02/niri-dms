@@ -73,13 +73,13 @@ def store(stage, name, text):
     path.write_text(text, encoding="utf-8")
 
 
-def provision(root, home, stage, profile):
+def provision(root, home, stage, profile, *, only=None):
     available = installed()
     source = root / "modules/fonts"
     extra = ()
     for key, family, file in (("symbols", SYMBOLS, "SymbolsNerdFont-Regular.ttf"),
                               ("sarasa", "Sarasa Mono SC", "SarasaMonoSC-Regular.ttf")):
-        if family in available or (key == "sarasa" and profile != "cjk"):
+        if (only and key != only) or family in available or (key == "sarasa" and profile != "cjk"):
             continue
         dest = FILES + "/" + key
         old = safe(home, dest)

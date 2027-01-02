@@ -1,5 +1,6 @@
 """Interactive front door. Route actions to the same installers and checks as the CLI."""
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import backup, compatibility, ownership, plugins, update_center
 from core.installer import check_home
 from core.i18n import tr
-from core import removal
+from core import removal, integrity, progress
 
 ROOT = backup.ROOT
 HOME = backup.HOME
@@ -44,7 +45,7 @@ def info():
                     partial.append(name)
         try:
             plugins.verify(HOME)
-        except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError):
+        except (ValueError, OSError, KeyError, TypeError, SyntaxError, AttributeError, subprocess.SubprocessError):
             partial.append(tr("Plugin files or lock"))
     niri = output(["niri", "--version"])
     dms = output(["dms", "version"])
@@ -58,6 +59,8 @@ def info():
     legacy_links = (HOME / plugins.OLD_CHECKOUT).is_dir() or (HOME / ".local/bin/niri-dms-start").is_file()
     if not pin and legacy_links:
         state, recommendation = tr("Legacy NiriFlow"), tr("Check the old checkout and migrate plugin links")
+    elif progress.pending() and not removal.pointer().exists():
+        state, recommendation = tr("Incomplete"), tr("Continue installation")
     elif partial:
         state, recommendation = tr("Incomplete"), tr("Check and repair missing components")
     elif marker or legacy or pin or legacy_links:
@@ -72,11 +75,11 @@ def info():
     else:
         state, recommendation = tr("New installation"), tr("Install the desktop and check graphical login")
     return dict(niri=niri, dms=dms, desktop=desktop, dm=dm, state=state, advice=recommendation,
-                pin=pin, partial=partial)
+                pin=pin, partial=partial, fresh=not (marker or legacy or pin or links or legacy_links or ownership.load()))
 
 
-def summary():
-    data = info()
+def summary(data=None, compact=False):
+    data = data or info()
     label = output(["git", "rev-parse", "--short", "HEAD"])
     print("\n  NiriFlow  " + compatibility.matrix()["version"] + "  " + label)
     print("  " + "-" * 52)
@@ -84,10 +87,15 @@ def summary():
         system = update_center.distro()
     except (OSError, StopIteration):
         system = "?"
-    for name, value in [(tr("System"), system), (tr("Current desktop"), data["desktop"]),
+    rows = [(tr("System"), system), (tr("Current desktop"), data["desktop"]),
                         (tr("Login manager"), data["dm"]), ("Niri", data["niri"]), ("DMS", data["dms"]),
-                        (tr("Plugin revision"), data["pin"]), ("NiriFlow", data["state"])]:
+                        (tr("Plugin revision"), data["pin"]), ("NiriFlow", data["state"])]
+    for name, value in (rows[:3] + rows[-1:] if compact else rows):
         print(f"  {name}   {value or tr('Not detected')}")
+    if compact:
+        if data["fresh"]:
+            print("  " + data["advice"])
+        return
     sessions = {f.stem for d in ("wayland-sessions", "xsessions")
                 for f in (Path("/usr/share") / d).glob("*.desktop")}
     if sessions:
@@ -144,109 +152,210 @@ def reviewed(kind):
     return 0
 
 
-def update():
-    choice = choose(tr("Updates"), [
-        tr("Check and update NiriFlow from main"),
-        tr("Preview and update system packages"),
-        tr("Migrate legacy plugin links and repository URL"),
-        tr("Check upstream releases only")])
-    if choice in (1, 2):
-        return reviewed("project" if choice == 1 else "system")
-    if choice == 3 and confirm():
-        return call("niriflow", "migrate")
-    if choice == 4:
-        return call("niriflow", "deps", "--upstream")
+def report(plan):
+    print("\n  " + tr("Installation integrity"))
+    if plan["limited"]:
+        print(tr("No full install record. Checking known components only."))
+    for line in plan["actions"]:
+        print("  +", line)
+        for part in plan["files"].get(line, []):
+            print("      ", part)
+    for line in plan["review"]:
+        print("  !", tr("Review manually"), line)
+    if not plan["actions"] and not plan["review"]:
+        print(tr("No gaps found in checked components."))
+    if plan["logout"]:
+        print(tr("Sign out of Niri and DMS before applying these changes."))
+    if plan["packages"]:
+        print(tr("Review packages in the terminal. File rollback does not uninstall packages."))
 
 
-def install():
-    choice = choose(tr("Install or redeploy"), [
-        tr("Full installation including dependencies"),
-        tr("Reapply desktop settings only"),
-        tr("Validate the proposed configuration without deploying")])
-    if choice == 3:
-        return call("install.sh", "--check")
-    if choice:
-        print(tr("Sign out of Niri and DMS first. Managed files will be backed up and replaced. Other desktops and login managers stay installed."))
-        if choice == 1:
-            print(tr("The installer may add repositories, install packages and configure graphical login."))
-        if confirm():
-            return call("install.sh", "--full" if choice == 1 else "--config-only")
+def check(repairs_only=False):
+    plan = integrity.inspect()
+    report(plan)
+    if plan["resume"]:
+        data = progress.pending()
+        if data["step"] <= 5:
+            print(tr("Remaining installation includes desktop deployment. Managed settings will be backed up and replaced."))
+        if not confirm():
+            return 0
+        removal.require_idle()
+        if data != progress.pending():
+            raise ValueError(tr("Installation changed. Review the current state again."))
+        env = dict(os.environ, NIRIFLOW_RESUME_STEP=str(data["step"]))
+        if data.get("keep_firewall"):
+            env["NIRIFLOW_KEEP_FIREWALL"] = "1"
+        return subprocess.run([ROOT / "install.sh", "--full", *progress.args(data["options"])],
+                              cwd=ROOT, env=env).returncode
+    if plan["actions"]:
+        print(tr("Repair the listed components only?"))
+        if not confirm():
+            return 0
+        integrity.repair(plan)
+        plan = integrity.inspect()
+        report(plan)
+        if plan["actions"]:
+            return 1
+    if not repairs_only:
+        print(tr("Check for updates from main"))
+        try:
+            return reviewed("project")
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            print(update_center.message(exc))
+            return 1
+    return 0
+
+
+def invoke(label, *command, idle=False):
+    if idle:
+        removal.require_idle()
+    print(label)
+    if confirm():
+        return call(*command)
+
+
+def full(custom=False):
+    removal.require_idle()
+    print(tr("Sign out of Niri and DMS first. Managed files will be backed up and replaced. Other desktops and login managers stay installed."))
+    print(tr("The installer may add repositories, install packages and configure graphical login."))
+    # The CLI's --full remains the interactive, step-by-step installer.
+    if custom:
+        return invoke(tr("Full installation including dependencies"), "install.sh", "--full")
+    print(tr("Kitty · Inter / JetBrains Mono · Fish · Starship (Capsule) · Fastfetch (every terminal)"))
+    print(tr("Media keys enabled. Keep remote backend and firewall. New remote access stays off."))
+    if confirm():
+        return subprocess.run([ROOT / "install.sh", "--full", "--terminal", "kitty",
+            "--font-profile", "modern", "--ligatures", "off", "--shell", "fish", "--prompt", "starship",
+            "--prompt-style", "capsule", "--prompt-effects", "auto", "--fastfetch", "always",
+            "--playerctl", "install", "--rdp-backend", "keep"], cwd=ROOT,
+            env=dict(os.environ, NIRIFLOW_KEEP_FIREWALL="1")).returncode
+
+
+def dispatch(title, options):
+    entries = [(name, action) for name, action in options if action is not None]
+    n = choose(title, [name for name, _ in entries])
+    if n:
+        return entries[n - 1][1]()
 
 
 def modules():
-    entries = [
-        (tr("Terminal"), "terminal"), (tr("Fonts"), "fonts"),
-        (tr("Shell and Starship"), "shell"), ("Fastfetch", "fastfetch", "install"),
-        (tr("Search and emoji"), "search", "install"), ("Fcitx5 / Rime", "fcitx5"),
-        (tr("Appearance sync"), "appearance", "install"), ("XWayland", "xwayland"),
-        (tr("Remote desktop (keep current backend)"), "rdp"),
-        (tr("Remote desktop with Niri privacy patch"), "rdp", "--rdp-backend", "dpms"),
-        (tr("Use stock Niri"), "rdp", "--rdp-backend", "niri"),
-        (tr("Remote desktop firewall"), "install", "--rdp-firewall"),
-        (tr("VMware guest integration"), "install", "--vmware-only")]
-    choice = choose(tr("Select a module"), [x[0] for x in entries])
-    if choice and confirm():
-        return call("niriflow", *entries[choice - 1][1:])
+    def group(title, entries):
+        def run(entry):
+            label, *args = entry
+            return invoke(label, "niriflow", *args, idle=args[0] == "terminal")
+        return title, lambda: dispatch(title, [(entry[0], lambda e=entry: run(e)) for entry in entries])
+
+    vm = output(["systemd-detect-virt"]) == "vmware"
+    return dispatch(tr("Manage features"), [
+        group(tr("Desktop and appearance"), [
+            (tr("Fonts"), "fonts"), (tr("Appearance sync"), "appearance", "install"),
+            ("XWayland", "xwayland"), (tr("Restore stock XWayland"), "xwayland", "--rollback")]),
+        group(tr("Terminal and shell"), [(tr("Terminal"), "terminal"),
+            (tr("Shell and Starship"), "shell"), ("Fastfetch", "fastfetch", "install")]),
+        group(tr("Search and input"), [(tr("Search and emoji"), "search", "install"),
+            (tr("Fcitx5 / Rime"), "fcitx5")]),
+        group(tr("Remote desktop"), [
+            (tr("Remote desktop (keep current backend)"), "rdp"),
+            (tr("Remote desktop with Niri privacy patch"), "rdp", "--rdp-backend", "dpms"),
+            (tr("Use stock Niri"), "rdp", "--rdp-backend", "niri"),
+            (tr("Remote desktop firewall"), "install", "--rdp-firewall")]),
+        (tr("Install or update plugins only"), lambda: invoke(tr("DMS plugins"), "install.sh", "--plugins-only")),
+        (tr("VMware guest integration"), (lambda: invoke(tr("VMware guest integration"),
+            "install.sh", "--vmware-only")) if vm else None)])
+
+
+def restore_config():
+    if call("restore.sh", "--list"):
+        return 1
+    name = input(tr("Backup name (empty cancels) > ")).strip()
+    if name and name == Path(name).name and not name.startswith("-") and confirm():
+        removal.require_idle()
+        if removal.pointer().is_file() and name == backup.read(removal.pointer())["snapshot"]:
+            return removal.run(undo=True)
+        if progress.state(integrity.UNDO).is_file() and name == backup.read(progress.state(integrity.UNDO))["snapshot"]:
+            return integrity.undo() or 0
+        return call("restore.sh", name)
+
+
+def restore():
+    def undo():
+        print(tr("Undo repaired files only. System packages are kept."))
+        if confirm():
+            integrity.undo()
+            return 0
+    return dispatch(tr("Restore"), [
+        (tr("List or restore configuration backups"), restore_config),
+        (tr("Undo file repair"), undo if progress.state(integrity.UNDO).is_file() else None),
+        (tr("Undo the last project update"), (lambda: reviewed("rollback"))
+            if (update_center.STATE / "undo.json").is_file() else None),
+        (tr("Restore previous RDP integration"), (lambda: invoke(tr("Restore previous RDP integration"),
+            "niriflow", "rdp", "--rollback")) if (removal.rdp.STATE / "last").is_file() else None),
+        (tr("Undo uninstall"), (lambda: removal.run(undo=True)) if removal.pointer().is_file() else None)])
 
 
 def recovery():
-    choice = choose(tr("Backup and recovery"), [
-        tr("Back up current settings"), tr("List backups"), tr("Restore a named configuration backup"),
-        tr("Undo the last project update"), tr("Restore previous RDP integration"),
-        tr("Undo uninstall")])
-    if choice == 1:
-        return call("update.sh", "--backup-only")
-    if choice == 2:
-        return call("restore.sh", "--list")
-    if choice == 3:
-        if call("restore.sh", "--list"):
-            return 1
-        name = input(tr("Backup name (empty cancels) > ")).strip()
-        if name and name == Path(name).name and not name.startswith("-") and confirm():
-            removal.require_idle()
-            if removal.pointer().is_file() and name == backup.read(removal.pointer())["snapshot"]:
-                return removal.run(undo=True)
-            return call("restore.sh", name)
-    if choice == 4:
-        return reviewed("rollback")
-    if choice == 5 and confirm():
-        return call("niriflow", "rdp", "--rollback")
-    if choice == 6:
-        return removal.run(undo=True)
+    return dispatch(tr("Backup and recovery"), [
+        (tr("Back up current settings"), lambda: call("update.sh", "--backup-only")),
+        (tr("Restore"), restore)])
 
 
-def repair():
-    choice = choose(tr("Diagnostics and repair"), [
-        tr("Check the installed desktop and compatibility"),
-        tr("Preview system package candidates"),
-        tr("Repair plugin links and the command entry"),
-        tr("Repair missing desktop files only"),
-        tr("Validate installer defaults")])
-    if choice == 1:
-        return call("niriflow", "doctor")
-    if choice == 2:
-        return call("niriflow", "update", "--candidates")
-    if choice == 3 and confirm():
-        return call("install.sh", "--plugins-only")
-    if choice == 4:
-        return removal.repair()
-    if choice == 5:
-        return call("install.sh", "--check")
+def advanced():
+    return dispatch(tr("Advanced maintenance"), [
+        (tr("Preview and update system packages"), lambda: reviewed("system")),
+        (tr("Check the installed desktop and compatibility"), lambda: call("niriflow", "doctor")),
+        (tr("Validate installer defaults"), lambda: call("install.sh", "--check")),
+        (tr("Reapply desktop settings only"), lambda: invoke(
+            tr("Reapply desktop settings only"), "install.sh", "--config-only", idle=True)),
+        (tr("Full installation including dependencies"), lambda: full(True)),
+        (tr("Migrate legacy plugin links and repository URL"),
+            (lambda: invoke(tr("Migrate legacy plugin links and repository URL"), "niriflow", "migrate"))
+            if (HOME / plugins.OLD_CHECKOUT).exists() or "niri-dms" in output(["git", "remote", "get-url", "origin"]) else None),
+        (tr("Uninstall NiriFlow"), removal.run)])
+
+
+def custom():
+    return dispatch(tr("Custom installation"), [
+        (tr("Full installation including dependencies"), lambda: full(True)),
+        (tr("Manage features"), modules),
+        (tr("Reapply desktop settings only"), lambda: invoke(tr("Reapply desktop settings only"),
+            "install.sh", "--config-only", idle=True))])
+
+
+def environment():
+    summary()
+    if shutil.which("niri") and shutil.which("dms"):
+        compatibility.assess([output(["niri", "--version"]), output(["dms", "version"])],
+                             "stable", enforce=False)
+    else:
+        print(tr("Missing desktop programs will be installed by the full installer."))
+    return 0
 
 
 def menu():
     while True:
-        summary()
-        n = choose(tr("Installation and maintenance"), [
-            tr("Update or migrate"), tr("Install or redeploy"), tr("Install a module"),
-            tr("Install or update plugins only"), tr("Diagnostics and repair"),
-            tr("Backup and recovery"), tr("Uninstall NiriFlow")])
+        data = info()
+        plan = integrity.inspect()
+        if plan["actions"]:
+            data["state"] = tr("Incomplete")
+        summary(data, compact=True)
+        if plan["resume"]:
+            print(tr("Continue installation"), "·", progress.STEPS[progress.pending()["step"]])
+        elif plan["actions"] or plan["review"]:
+            print(tr("Check these items"), len(plan["actions"]) + len(plan["review"]))
+        if data["fresh"] and not plan["resume"]:
+            entries = [(tr("Recommended installation"), full),
+                       (tr("Custom installation"), custom),
+                       (tr("Check environment"), environment)]
+            if removal.pointer().is_file():
+                entries.append((tr("Undo uninstall"), lambda: removal.run(undo=True)))
+        else:
+            label = tr("Continue installation") if plan["resume"] else tr("Check updates and repair")
+            entries = [(label, check), (tr("Manage features"), modules),
+                       (tr("Backup and recovery"), recovery), (tr("Advanced maintenance"), advanced)]
+        n = choose(tr("Installation and maintenance"), [key for key, _ in entries])
         if not n:
             return 0
-        if n == 4:
-            result = call("install.sh", "--plugins-only") if confirm() else None
-        else:
-            result = {1: update, 2: install, 3: modules, 5: repair, 6: recovery, 7: removal.run}[n]()
+        result = entries[n - 1][1]()
         if result is not None:
             return result
 
@@ -257,9 +366,27 @@ def main(args):
     if args in ([], ["--menu"]):
         return menu()
     if args == ["--status"]:
-        return summary()
+        summary()
+        return report(integrity.inspect())
     if args == ["--repair"]:
-        return repair()
+        return check(True)
+    if args in (["--integrity"], ["--post-install"]):
+        if args == ["--post-install"] and sys.stdin.isatty():
+            return check(True)
+        report(integrity.inspect())
+        return 0
+    if args in (["--care"], ["--recovery"]):
+        try:
+            return check() if args == ["--care"] else recovery()
+        except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            print(update_center.message(error))
+            return 1
+        finally:
+            if sys.stdin.isatty():
+                input(tr("Press Enter to close…"))
+    if args == ["--undo-repair"]:
+        print(tr("Undo repaired files only. System packages are kept."))
+        return integrity.undo() if confirm() else 0
     if args[0] in ("--uninstall", "--undo-uninstall") and args[1:] in ([], ["--dry-run"], ["--yes"]):
         return removal.run(undo=args[0] == "--undo-uninstall", dry="--dry-run" in args, yes="--yes" in args)
     raise ValueError(tr("Invalid maintenance options. See ./install.sh --help"))
