@@ -27,4 +27,5 @@ Lamco Development LLC 的 [Lamco RDP Server 1.4.6](https://github.com/lamco-admi
 
 生产使用前请逐项核对上游关于竞争用途、实例数量、组织和用途等条件。虚拟机与实体机可分别计为不同实例。自行编译的修改版不能仅凭名称认定为发行方指定的 Community Edition。不确定时请向上游确认授权。可使用 `./install.sh --config-only` 只部署配置而跳过所有软件包安装。
 
-- [Biri](https://github.com/barrulus/biri) 是独立的 Niri 分支。选择纯黑防窥后，安装器从上游获取校验过的包，提取程序和随包 LICENSE 到用户目录。对应上游代码见 [5812d9e](https://github.com/barrulus/biri/tree/5812d9e4550160db5f4464442b02442b7afc2491)。本仓库不分发合成器或 Lamco 服务端二进制文件。
+- 可选 Niri 防窥补丁基于 [Niri v26.12](https://github.com/niri-wm/niri/tree/v26.12) 和上游锁定的 [Smithay](https://github.com/Smithay/smithay/tree/907cdaa774f9d7d62a2767a4de98bd4c6780df12)。构建脚本和修改见 `modules/rdp/dpms/`。Niri 的 GPL 许可随生成的程序安装在用户目录，其他依赖沿用各自许可。此功能由 NiriFlow 维护。
+- [Biri](https://github.com/barrulus/biri) 是独立的 Niri 分支。维护现有 Biri 安装时，安装器从上游获取校验过的包，提取程序和随包 LICENSE 到用户目录。对应上游代码见 [5812d9e](https://github.com/barrulus/biri/tree/5812d9e4550160db5f4464442b02442b7afc2491)。本仓库不分发合成器或 Lamco 服务端二进制文件。

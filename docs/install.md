@@ -1,6 +1,6 @@
 # 安装指南
 
-[远程桌面选项与回退](rdp.md) · 新安装默认使用官方 Niri，保留已有选择。完整安装可选 `--rdp-backend keep|niri|biri`。
+[远程桌面选项与回退](rdp.md) · 新安装默认使用官方 Niri，保留已有选择。完整安装可选 `--rdp-backend keep|niri|dpms`。
 
 ## 在新设备上安装
 

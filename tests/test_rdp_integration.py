@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core import backup, plugins, resources
 from modules.rdp import integration as rdp
+from modules.rdp.dpms import display_refresh as display
 
 
 class Module(unittest.TestCase):
@@ -109,6 +110,66 @@ class Module(unittest.TestCase):
             rdp.rollback()
             self.assertFalse(f.exists())
             self.assertFalse((self.state / "last").exists())
+
+    def test_patch_requires_matching_base(self):
+        cfg = self.home / ".config/niri/config.kdl"
+        rdp.write(cfg, "")
+        with patch.object(rdp, "ctl", return_value="path=niri ;"), patch.object(
+            subprocess, "check_output", return_value="niri 27.01"
+        ), self.assertRaisesRegex(ValueError, "26.12"):
+            rdp.stage_dpms(self.home / "temp", cfg, "", [])
+
+    def test_patch_install_and_restore(self):
+        cfg = self.home / ".config/niri/config.kdl"
+        rdp.write(cfg, rdp.HOOK)
+        rdp.write(self.home / rdp.OVERRIDE, rdp.BIRI)
+        self.args.backend = "dpms"
+
+        def fake_build(stage, lib):
+            for target in rdp.DPMS_BINARY:
+                rdp.write(stage / target, "test")
+
+        def fetch(name, dest, local):
+            dest.write_text(f"%h/{rdp.LIB}/privacy.py worker")
+
+        with patch.object(rdp, "ctl", return_value=""), patch.object(
+            rdp.build, "compile_binary", side_effect=fake_build
+        ), patch.object(resources, "fetch", side_effect=fetch), patch.object(
+            subprocess, "check_output", return_value=rdp.build.VERSION
+        ), patch.object(subprocess, "run"), patch.object(rdp, "idle"):
+            rdp.install(self.args)
+            self.assertTrue((self.home / rdp.DPMS).exists())
+            self.assertFalse((self.home / rdp.OVERRIDE).exists())
+            self.assertEqual((self.home / rdp.REFRESH_LINK).resolve(), self.home / rdp.REFRESH_UNIT)
+            rdp.rollback()
+            self.assertFalse((self.home / rdp.DPMS).exists())
+            self.assertFalse((self.home / rdp.REFRESH_LINK).is_symlink())
+            self.assertEqual((self.home / rdp.OVERRIDE).read_text(), rdp.BIRI)
+
+    def test_refresh_needs_removed_source_and_new_connector(self):
+        log = "DMS capture: tracking connector, node_id: 42, name: eDP-1, generation: 1"
+        self.assertFalse(display.stale(log, "HDMI-A-2"))
+        log += "\nDMS capture: output removed, blocking stale frames and input, node: 42, global: 8"
+        self.assertTrue(display.stale(log, "HDMI-A-2"))
+        self.assertFalse(display.stale(log, "eDP-1"))
+        with patch.object(display, "service", return_value=(1, "abc")), patch.object(
+            display, "outputs", return_value={"HDMI-A-2", "eDP-1"}
+        ):
+            self.assertIsNone(display.candidate())
+
+    def test_refresh_rechecks_busy_and_deduplicates(self):
+        job = display.Refresh()
+        who = (1, "abc")
+        with patch.object(display, "candidate", return_value=(who, "HDMI-A-2")), patch.object(
+            display, "idle", side_effect=[True, False, True, True]
+        ), patch.object(display, "service", return_value=who), patch.object(
+            display.time, "sleep"
+        ), patch.object(display, "restart") as restart:
+            self.assertEqual(job.check(), 2)
+            restart.assert_not_called()
+            job.check()
+            job.check()
+            restart.assert_called_once()
 
     def test_failed_build_restores_binary(self):
         binary = self.home / rdp.BASE / "lamco-rdp-server"

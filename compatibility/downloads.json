@@ -140,7 +140,7 @@
       },
       "rdp/privacy.py": {
         "path": "remoteDesktop/privacy.py",
-        "sha256": "2f98eb696040c1ac0d4ead2d60fdce9600431e1622eb74647ee9d86ab4a43372"
+        "sha256": "27455727e5cfe85e849bb29ab54fd3a42b5ce0b6ee9dd0995e3d37b38b30522d"
       },
       "rdp/rdp.py": {
         "path": "remoteDesktop/rdp.py",
@@ -248,6 +248,19 @@
       "biri-debian": {
         "path": "biri-debian13-amd64.deb",
         "sha256": "6c7c75d5c486aaa2e1a529e9667b8351a47ecb866f4e46afd07bfe44d572f2ec"
+      }
+    }
+  },
+  "niri-dpms": {
+    "base": "https://codeload.github.com/",
+    "files": {
+      "niri-source": {
+        "path": "niri-wm/niri/tar.gz/refs/tags/v26.12",
+        "sha256": "5f569b775f50b1962c910d24009886977ee53cfd71b484a9cf43fe7ae59e1faf"
+      },
+      "smithay-source": {
+        "path": "Smithay/smithay/tar.gz/907cdaa774f9d7d62a2767a4de98bd4c6780df12",
+        "sha256": "350e2636f6b4fb6bf782a9331083fcd26b68fadd195741debd45b34aad2540cf"
       }
     }
   }

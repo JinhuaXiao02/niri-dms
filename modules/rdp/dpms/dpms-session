@@ -1,0 +1,23 @@
+#!/bin/sh
+# Executed by the user's niri.service. Keep the distribution compositor intact.
+set -eu
+umask 077
+base="$HOME/.local/lib/niriflow/rdp-privacy"
+server="$HOME/.local/lib/dms-lamco-1.4.6/lamco-rdp-server"
+fallback() {
+    echo "NiriFlow: privacy patch unavailable, falling back to system Niri." >&2
+    unset NIRIFLOW_DPMS_CLIENT NIRIFLOW_LOCAL_CONTROL NIRIFLOW_LOCAL_HELPER
+    exec /usr/bin/niri --session
+}
+case "$(/usr/bin/niri --version)" in
+    'niri 26.12'|'niri 26.12 '*) ;;
+    *) fallback ;;
+esac
+[ ! -e "$base/dpms-pending" ] && [ -x "$server" ] && [ -x "$base/niri-dpms" ] || fallback
+[ "$(/usr/bin/lamco-rdp-server --version | head -1)" = 'lamco-rdp-server 1.4.6' ] || fallback
+"$base/niri-dpms" validate -c "$base/dpms.kdl" || fallback
+export NIRIFLOW_DPMS_CLIENT="$server"
+export NIRIFLOW_LOCAL_CONTROL="$XDG_RUNTIME_DIR/niriflow-rdp/local-control"
+export NIRIFLOW_LOCAL_HELPER="$base/privacy.py"
+touch "$base/dpms-pending"
+exec "$base/niri-dpms" --session --config "$base/dpms.kdl"

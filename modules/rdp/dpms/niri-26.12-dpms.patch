@@ -1,0 +1,242 @@
+diff --git a/src/handlers/image_copy_capture.rs b/src/handlers/image_copy_capture.rs
+index 36f29cc..fb61443 100644
+--- a/src/handlers/image_copy_capture.rs
++++ b/src/handlers/image_copy_capture.rs
+@@ -32,6 +32,8 @@ use crate::window::mapped::{Mapped, MappedId};
+
+ /// Output capture session.
+ pub struct ImageCopySession {
++    /// Only continuous output capture by the explicitly configured executable.
++    pub keep_remote_frames: bool,
+     pub session: Session,
+     pub damage_tracker: OutputDamageTracker,
+     /// Frame waiting for output damage.
+@@ -66,7 +68,29 @@ pub struct ImageCopyCursorSession {
+     pub frames_requested: u8,
+ }
+
++// Compare executable identity once per capture, never per pointer event.
++// A missing path or a missing Wayland credential leaves normal wake behavior.
++fn configured_remote(creds: Option<Credentials>) -> bool {
++    use std::os::unix::fs::MetadataExt;
++    let Some(creds) = creds else { return false };
++    let Some(path) = std::env::var_os("NIRIFLOW_DPMS_CLIENT") else { return false };
++    let path = std::path::Path::new(&path);
++    if !path.is_absolute() { return false; }
++    let Ok(expected) = path.metadata() else { return false };
++    let Ok(actual) = std::fs::metadata(format!("/proc/{}/exe", creds.pid)) else {
++        return false;
++    };
++    expected.is_file() && expected.dev() == actual.dev() && expected.ino() == actual.ino()
++}
++
+ impl ImageCopySession {
++    pub fn remote_output(&self) -> Option<Output> {
++        if self.keep_remote_frames && self.frames_requested != 0 {
++            return source_output(&self.session.source());
++        }
++        None
++    }
++
+     /// Whether this session is reported as a cast.
+     pub fn is_cast(&self) -> bool {
+         self.frames_requested >= 2
+@@ -333,6 +357,7 @@ impl ImageCopyCaptureHandler for State {
+         let session_id = source_session_id(&session.source());
+         let credentials = session_credentials(&self.niri.display_handle, session.client());
+         self.niri.image_copy_sessions.push(ImageCopySession {
++            keep_remote_frames: configured_remote(credentials),
+             session,
+             damage_tracker,
+             pending_frame: None,
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 4e960f5..a634bc5 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -601,7 +601,10 @@ impl SessionLockHandler for State {
+
+     fn unlock(&mut self) {
+         self.niri.unlock();
+-        self.niri.activate_monitors(&mut self.backend);
++        // Respect an existing DPMS-off state across a remote unlock.
++        if !self.niri.remote_screen_asleep() {
++            self.niri.activate_monitors(&mut self.backend);
++        }
+         self.niri.notify_activity();
+     }
+
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index f7660b6..7e6c908 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -176,6 +176,40 @@ impl ShouldInterceptResult {
+ }
+
+ impl State {
++    // Only a virtual input owner also capturing a live output can opt out
++    // of DPMS wake. Real devices and unrelated virtual clients still wake it.
++    fn remote_input<I: InputBackend + 'static>(&self, event: &InputEvent<I>) -> bool
++    where
++        I::Device: 'static,
++    {
++        use smithay::reexports::wayland_server::Resource;
++        use smithay::wayland::virtual_pointer::VirtualPointerDevice;
++
++        let device = match event {
++            InputEvent::Keyboard { event } => event.device(),
++            InputEvent::PointerMotion { event } => event.device(),
++            InputEvent::PointerMotionAbsolute { event } => event.device(),
++            InputEvent::PointerButton { event } => event.device(),
++            InputEvent::PointerAxis { event } => event.device(),
++            _ => return false,
++        };
++        let device = &device as &dyn Any;
++        let owner = if let Some(kbd) = device.downcast_ref::<VirtualKeyboardDevice>() {
++            kbd.client()
++        } else if let Some(pointer) = device.downcast_ref::<VirtualPointerDevice>() {
++            pointer.wl_seat().and_then(|seat| seat.client())
++        } else {
++            None
++        };
++        let Some(owner) = owner else { return false };
++        let Some(creds) = crate::utils::get_credentials_for_client(&self.niri.display_handle, &owner)
++        else { return false };
++        self.niri.image_copy_sessions.iter().any(|session| {
++            session.credentials.is_some_and(|c| c.pid == creds.pid)
++                && session.remote_output().is_some_and(|o| self.niri.output_exists(&o))
++        })
++    }
++
+     pub fn process_input_event<I: InputBackend + 'static>(&mut self, event: InputEvent<I>)
+     where
+         I::Device: 'static, // Needed for downcasting.
+@@ -191,12 +225,12 @@ impl State {
+                 self.niri.notify_activity();
+             }
+         } else {
+-            // Power on monitors if they were off.
++            // Keep lock handling, shortcuts and idle notifications intact.
++            // A physical input still wakes the output directly.
+             if should_activate_monitors(&event) {
+-                self.niri.activate_monitors(&mut self.backend);
+-
+-                // Notify the idle-notifier of activity only if we're also powering on the
+-                // monitors.
++                if !self.remote_input(&event) {
++                    self.niri.activate_monitors(&mut self.backend);
++                }
+                 self.niri.notify_activity();
+             }
+         }
+@@ -1004,7 +1038,11 @@ impl State {
+                 self.niri.deactivate_monitors(&mut self.backend);
+             }
+             Action::PowerOnMonitors => {
+-                self.niri.activate_monitors(&mut self.backend);
++                // Idle managers can request a wake via IPC on remote activity.
++                // This restriction ends with the capture or a local wake.
++                if !self.niri.remote_screen_asleep() {
++                    self.niri.activate_monitors(&mut self.backend);
++                }
+             }
+             Action::ToggleDebugTint => {
+                 self.backend.toggle_debug_tint();
+diff --git a/src/niri.rs b/src/niri.rs
+index d89cfd2..807d4ce 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -4708,6 +4708,18 @@ impl Niri {
+         self.idle_notifier_state.set_is_inhibited(is_inhibited);
+     }
+
++    pub(crate) fn remote_screen_asleep(&self) -> bool {
++        !self.monitors_active && self.image_copy_sessions.iter().any(|s| {
++            s.remote_output().is_some_and(|output| self.output_exists(&output))
++        })
++    }
++
++    fn remote_frames(&self, output: &Output) -> bool {
++        !self.monitors_active && self.image_copy_sessions.iter().any(|s| {
++            s.remote_output().as_ref() == Some(output)
++        })
++    }
++
+     pub fn refresh_window_states(&mut self, backend: &Backend) {
+         let _span = tracy_client::span!("Niri::refresh_window_states");
+
+@@ -4715,7 +4727,10 @@ impl Niri {
+         let all_invisible = !monitors_active || self.output_state.is_empty();
+
+         let config = self.config.borrow();
+-        self.layout.with_windows_mut(|mapped, _output| {
++        self.layout.with_windows_mut(|mapped, output| {
++            let captured = !self.monitors_active && backend.is_active() && output.is_some_and(|o| {
++                self.image_copy_sessions.iter().any(|s| s.remote_output().as_ref() == Some(o))
++            });
+             mapped.update_tiled_state(config.prefer_no_csd);
+
+             // We already mark windows as visible elsewhere.
+@@ -4724,7 +4739,7 @@ impl Niri {
+             // inactive monitors, newly mapped windows, screencast stop, etc.
+             if mapped.is_marked_visible()
+                 && !mapped.is_window_cast_target()
+-                && (all_invisible || !mapped.has_scanout_output())
++                && ((all_invisible && !captured) || !mapped.has_scanout_output())
+             {
+                 mapped.mark_invisible(&self.event_loop);
+             }
+@@ -5382,7 +5397,8 @@ impl Niri {
+         let monitors_active = self.monitors_active && backend.is_active();
+
+         let mut res = RenderResult::Skipped;
+-        if monitors_active {
++        let send_frames = monitors_active || (backend.is_active() && self.remote_frames(output));
++        if send_frames {
+             let state = self.output_state.get_mut(output).unwrap();
+             state.unfinished_animations_remain = self.layout.are_animations_ongoing(Some(output));
+             state.unfinished_animations_remain |=
+@@ -5405,8 +5421,11 @@ impl Niri {
+                     .any(|mapped| mapped.are_animations_ongoing());
+             }
+
+-            // Render.
+-            res = backend.render(self, output, target_presentation_time);
++            // Never submit to KMS while asleep. The existing estimated
++            // vblank path paces animations and off-screen capture.
++            if monitors_active {
++                res = backend.render(self, output, target_presentation_time);
++            }
+         } else {
+             // Keep estimated VBlank timer from queueing unnecessary redraws during animations.
+             let state = self.output_state.get_mut(output).unwrap();
+@@ -5486,7 +5505,7 @@ impl Niri {
+         //
+         // However, this should probably be restricted to sending frame callbacks to more surfaces,
+         // to err on the safe side.
+-        self.send_frame_callbacks(output, monitors_active);
++        self.send_frame_callbacks(output, send_frames);
+         backend.with_primary_renderer(|renderer| {
+             #[cfg(feature = "xdp-gnome-screencast")]
+             {
+@@ -5585,8 +5604,8 @@ impl Niri {
+         if output_state.unfinished_animations_remain {
+             self.queue_redraw(&output);
+         } else {
+-            let monitors_active = self.monitors_active && backend.is_active();
+-            self.send_frame_callbacks(&output, monitors_active);
++            let send_frames = backend.is_active() && (self.monitors_active || self.remote_frames(&output));
++            self.send_frame_callbacks(&output, send_frames);
+         }
+     }
+
+@@ -6472,6 +6491,10 @@ impl Niri {
+             });
+
+             let (damage, states) = s.damage_tracker.damage_output(1, elements).unwrap();
++            if !self.monitors_active && s.keep_remote_frames {
++                // Track visibility of windows created after DPMS-off too.
++                self.update_primary_scanout_output(output, &states);
++            }
+             let Some(damage) = damage else {
+                 // No damage, capture the frame later.
+                 continue;

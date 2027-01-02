@@ -1,0 +1,166 @@
+diff --git a/src/input/local_guard.rs b/src/input/local_guard.rs
+new file mode 100644
+index 0000000..86e372b
+--- /dev/null
++++ b/src/input/local_guard.rs
+@@ -0,0 +1,109 @@
++// An opt-in, session-scoped local input filter. Never grab evdev devices.
++// Virtual Wayland input continues through the usual seat and session lock.
++use super::*;
++use std::any::TypeId;
++use std::io::Read;
++use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
++use std::path::PathBuf;
++use smithay::backend::winit::WinitInput;
++
++type Login = (i32, u64);
++
++#[derive(Default)]
++pub(crate) struct LocalGuard {
++    cancelled: Option<Login>,
++    // Only presses consumed here need their corresponding releases consumed.
++    keys: HashSet<(String, u32)>,
++    buttons: HashSet<(String, u32)>,
++}
++
++fn lease() -> Option<Login> {
++    let path = PathBuf::from(std::env::var_os("NIRIFLOW_LOCAL_CONTROL")?);
++    if !path.is_absolute() { return None; }
++    let file = std::fs::OpenOptions::new().read(true)
++        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW).open(path).ok()?;
++    let meta = file.metadata().ok()?;
++    if !meta.is_file() || meta.len() > 100 || meta.mode() & 0o077 != 0
++        || meta.uid() != unsafe { libc::geteuid() } { return None; }
++    let mut buf = String::new();
++    file.take(101).read_to_string(&mut buf).ok()?;
++    let mut fields = buf.split_whitespace();
++    let pid: u32 = fields.next()?.parse().ok()?;
++    let owner: i32 = fields.next()?.parse().ok()?;
++    let epoch: u64 = fields.next()?.parse().ok()?;
++    let stamp: u64 = fields.next()?.parse().ok()?;
++    if fields.next().is_some() || pid != std::process::id() { return None; }
++    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
++    if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) } != 0 { return None; }
++    let now = ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64;
++    (now.checked_sub(stamp)? < 1_500_000_000).then_some((owner, epoch))
++}
++
++pub(super) fn restore_requested() -> bool {
++    lease() == Some((0, 0))
++}
++
++impl State {
++    fn protected_login(&self) -> Option<Login> {
++        if self.niri.monitors_active || self.niri.image_copy_sessions.is_empty() { return None; }
++        let login = lease()?;
++        if login.0 <= 0 || login.1 == 0 || self.niri.local_guard.cancelled == Some(login) {
++            return None;
++        }
++        self.niri.image_copy_sessions.iter().any(|s| {
++            s.credentials.is_some_and(|c| c.pid == login.0)
++                && s.remote_output().is_some_and(|out| self.niri.output_exists(&out))
++        }).then_some(login)
++    }
++
++    pub(super) fn filter_local_input<I: InputBackend + 'static>(&mut self, event: &InputEvent<I>) -> bool {
++        use InputEvent::*;
++        if TypeId::of::<I>() != TypeId::of::<LibinputInputBackend>()
++            && TypeId::of::<I>() != TypeId::of::<WinitInput>() { return false; }
++        let login = self.protected_login();
++        let guard = &mut self.niri.local_guard;
++        match event {
++            DeviceRemoved { device } => {
++                let id = device.id();
++                guard.keys.retain(|(dev, _)| *dev != id);
++                guard.buttons.retain(|(dev, _)| *dev != id);
++                false
++            }
++            Keyboard { event } => {
++                let code = event.key_code().raw();
++                if code == 116 + 8 { return false; } // Physical power button
++                if event.state() == KeyState::Released {
++                    return !guard.keys.is_empty() && guard.keys.remove(&(event.device().id(), code));
++                }
++                let Some(login) = login else {
++                    if !guard.keys.is_empty() { guard.keys.remove(&(event.device().id(), code)); }
++                    return false;
++                };
++                guard.keys.insert((event.device().id(), code));
++                // Linux evdev + 8. Neither remote modifiers nor keymap changes count.
++                if code == 9 && guard.keys.iter().any(|(_, k)| matches!(*k, 37 | 105))
++                    && guard.keys.iter().any(|(_, k)| matches!(*k, 64 | 108)) {
++                    // Release locally even when the supervisor or bus is wedged.
++                    guard.cancelled = Some(login);
++                    if let Ok(path) = std::env::var("NIRIFLOW_LOCAL_HELPER") {
++                        self.spawner.spawn(vec!["/usr/bin/python3".into(), "-IB".into(), path,
++                            format!("release-{}-{}", login.0, login.1)], None);
++                    }
++                }
++                true
++            }
++            PointerButton { event } => {
++                if login.is_none() && guard.buttons.is_empty() { return false; }
++                let key = (event.device().id(), event.button_code());
++                if event.state() == ButtonState::Released { return guard.buttons.remove(&key); }
++                if login.is_some() { guard.buttons.insert(key); true }
++                else { guard.buttons.remove(&key); false }
++            }
++            PointerMotion { .. } | PointerMotionAbsolute { .. } | PointerAxis { .. }
++            | GestureSwipeBegin { .. } | GestureSwipeUpdate { .. } | GestureSwipeEnd { .. }
++            | GesturePinchBegin { .. } | GesturePinchUpdate { .. } | GesturePinchEnd { .. }
++            | GestureHoldBegin { .. } | GestureHoldEnd { .. } => login.is_some(),
++            _ => false,
++        }
++    }
++}
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 7e6c908..33c866a 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -68,6 +68,7 @@ use crate::window::mapped::MappedId;
+ use crate::window::Mapped;
+
+ pub mod backend_ext;
++pub(crate) mod local_guard;
+ pub mod click_grab;
+ pub mod move_grab;
+ pub mod pick_color_grab;
+@@ -215,6 +216,9 @@ impl State {
+         I::Device: 'static, // Needed for downcasting.
+     {
+         let _span = tracy_client::span!("process_input_event");
++        if self.filter_local_input(&event) {
++            return;
++        }
+
+         // Make sure some logic like workspace clean-up has a chance to run before doing actions.
+         self.niri.advance_animations();
+@@ -1040,7 +1044,7 @@ impl State {
+             Action::PowerOnMonitors => {
+                 // Idle managers can request a wake via IPC on remote activity.
+                 // This restriction ends with the capture or a local wake.
+-                if !self.niri.remote_screen_asleep() {
++                if !self.niri.remote_screen_asleep() || local_guard::restore_requested() {
+                     self.niri.activate_monitors(&mut self.backend);
+                 }
+             }
+diff --git a/src/niri.rs b/src/niri.rs
+index 807d4ce..abd5631 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -373,6 +373,7 @@ pub struct Niri {
+     pub seat: Seat<State>,
+     /// Scancodes of the keys to suppress.
+     pub suppressed_keys: HashSet<Keycode>,
++    pub(crate) local_guard: crate::input::local_guard::LocalGuard,
+     /// Button codes of the mouse buttons to suppress.
+     pub suppressed_buttons: HashSet<u32>,
+     /// Binds whose release action is pending, keyed by the key code.
+@@ -3100,6 +3101,7 @@ impl Niri {
+             popups: PopupManager::default(),
+             popup_grab: None,
+             suppressed_keys: HashSet::new(),
++            local_guard: Default::default(),
+             suppressed_buttons: HashSet::new(),
+             pending_release_binds: HashMap::new(),
+             pending_mouse_release_binds: HashMap::new(),

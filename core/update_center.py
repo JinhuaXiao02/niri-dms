@@ -120,6 +120,8 @@ def installed():
         dms=pair[1],
         guard=guard,
         biri=build,
+        dpms=(remote.build.VERSION if remote.build.current(HOME / remote.LIB) else "待检查")
+        if guard and (HOME / remote.DPMS).is_file() else "",
         version=compatibility.matrix()["version"],
         distro=distro(),
     )
@@ -156,6 +158,13 @@ def remote_plan(info, policy, catalog):
     for item in (*remote.HELPERS, remote.GUARD):
         path = HOME / remote.UNIT if item == remote.GUARD else lib / item
         needs |= not resources.valid(path, files["rdp/" + item]["sha256"])
+    if info.get("dpms"):
+        needs |= not remote.build.current(lib)
+        for src, dest in (("dpms-session", lib / "dpms-session"),
+                          ("display_refresh.py", lib / "display_refresh.py"),
+                          (remote.REFRESH, HOME / remote.REFRESH_UNIT)):
+            needs |= not resources.valid(dest, resources.digest(remote.build.HERE / src))
+        needs |= not (HOME / remote.REFRESH_LINK).is_symlink()
     biri = False
     if info["biri"]:
         spec = policy["biri"]
@@ -179,6 +188,8 @@ def project_plan(info):
     if sync and info["plugins"] and plugins.dirty(HOME / plugins.CHECKOUT):
         raise ValueError("插件目录有本地改动，更新前请先保存。")
     guard, biri = remote_plan(info, policy, json_at(target, "compatibility/downloads.json"))
+    if info.get("dpms") and info["project"] != target:
+        guard |= bool(git("diff", "--name-only", info["project"], target, "--", "modules/rdp/dpms"))
     actions = []
     if target != info["project"]:
         actions.append("项目代码")

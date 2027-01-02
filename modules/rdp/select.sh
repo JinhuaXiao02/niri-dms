@@ -5,14 +5,14 @@ select_rdp_backend() {
     if [[ -z ${rdp_backend:-} && -t 0 && ${1:-} != --lamco-only ]]; then
         install_text '远程桌面 · 两项都支持自动锁屏和鼠标适配。' \
             'Remote desktop: both choices support auto-lock and client-specific cursors.'
-        install_text '1. 保留当前选择（新安装使用官方 Niri）  2. 官方 Niri  3. Biri 纯黑防窥（独立合成器，下次登录生效）' \
-            '1. Keep (new: stock Niri)  2. Stock Niri  3. Biri privacy (separate compositor, next login)'
+        install_text '1. 保留当前选择（新安装使用官方 Niri）  2. 官方 Niri  3. Niri 26.12 防窥补丁（本机编译，关屏和键鼠保护，下次登录生效）' \
+            '1. Keep (new: stock Niri)  2. Stock Niri  3. Patched Niri 26.12 (local build, display and input privacy, next login)'
         while true; do
             read -r -p '[1/2/3, Enter=1] ' answer || return 1
             case "$answer" in
                 ''|1) rdp_backend=keep; break ;;
                 2) rdp_backend=niri; break ;;
-                3) rdp_backend=biri; break ;;
+                3) rdp_backend=dpms; break ;;
             esac
         done
     fi
@@ -29,6 +29,20 @@ install_rdp_stack() {
             fedora) packages+=(python3-gobject) ;;
             debian|ubuntu) packages+=(python3-gi) ;;
         esac
+    fi
+    if [[ $rdp_backend == dpms || ( $rdp_backend == keep && -f $HOME/.config/systemd/user/niri.service.d/95-niriflow-dpms.conf ) ]]; then
+        if ! python3 -B -c 'from modules.rdp.dpms.build import current;from pathlib import Path;import sys;sys.exit(not current(Path.home()/".local/lib/niriflow/rdp-privacy"))'; then
+            install_text '首次编译防窥补丁需要 Rust 和数 GB 临时空间。' 'Building the Niri patch requires Rust and several GB of temporary space.'
+            if [[ ${NIRIFLOW_UI_UPDATE:-0} != 1 ]]; then
+                case "$ID" in
+                    fedora) packages+=(cargo gcc clang clang-devel mesa-libgbm-devel libxkbcommon-devel wayland-devel libinput-devel dbus-devel systemd-devel libseat-devel pipewire-devel pango-devel cairo-gobject-devel libdisplay-info-devel) ;;
+                    arch|cachyos|endeavouros)
+                        packages+=(base-devel clang libinput libdisplay-info libxkbcommon wayland mesa dbus systemd seatd pipewire pango cairo)
+                        if ! command -v cargo >/dev/null; then packages+=(rust); fi ;;
+                    ubuntu|debian) packages+=(cargo gcc clang libclang-dev libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev) ;;
+                esac
+            fi
+        fi
     fi
     if [[ $rdp_backend == biri ]]; then
         case "$ID" in

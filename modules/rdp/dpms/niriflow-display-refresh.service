@@ -1,0 +1,18 @@
+[Unit]
+Description=NiriFlow refresh idle Lamco after a display change
+After=niri.service
+PartOf=graphical-session.target
+ConditionEnvironment=NIRI_SOCKET
+ConditionPathExists=%h/.config/systemd/user/niri.service.d/95-niriflow-dpms.conf
+
+[Service]
+ExecStart=/usr/bin/python3 -IB %h/.local/lib/niriflow/rdp-privacy/display_refresh.py
+Restart=on-failure
+RestartSec=8
+UMask=0077
+NoNewPrivileges=yes
+Environment=LC_ALL=C.UTF-8
+Environment=SYSTEMD_COLORS=0
+
+[Install]
+WantedBy=graphical-session.target

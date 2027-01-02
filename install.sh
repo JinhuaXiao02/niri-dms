@@ -21,7 +21,7 @@ mode=()
 while (( $# )); do
     case "$1" in
         --rdp-backend)
-            [[ -z $rdp_backend && ${2:-} =~ ^(keep|niri|biri)$ ]] || { echo 'Use --rdp-backend keep|niri|biri' >&2; exit 2; }
+            [[ -z $rdp_backend && ${2:-} =~ ^(keep|niri|dpms|biri)$ ]] || { echo 'Use --rdp-backend keep|niri|dpms' >&2; exit 2; }
             rdp_backend=$2
             shift 2 ;;
         --font-profile)
@@ -128,7 +128,7 @@ An existing login manager is kept. New RDP installations start disabled.
   --search-only            Enable search (no folders indexed by default)
   --vmware-only            Install VMware guest integration
   --lamco-only             Update the RDP service and session guard
-  --rdp-backend keep|niri|biri  Optional privacy backend (default: keep, new: stock Niri)
+  --rdp-backend keep|niri|dpms  Optional privacy backend (default: keep, new: stock Niri)
   --rdp-rollback           Restore the previous RDP installation while idle
   --rdp-firewall [--source keep|IP|CIDR|lan|tailscale|all]  TCP 3389 (default keep)
 
@@ -158,7 +158,7 @@ HELP
         echo '已有 playerctl 时直接复用。缺少时询问是否安装，回车或非交互默认安装。--playerctl skip 保留绑定，缺少该工具时媒体键不可用。'
         echo '--xwayland-only 安装 X11 动态标题栏，加 --rollback 回退。不会退出当前 X11 应用。'
         echo '--lamco-only 安装或升级 Lamco 修正版和会话监控，不改防火墙。'
-        echo '--rdp-backend keep|niri|biri 保留当前选择、官方 Niri 或 Biri 纯黑防窥。'
+        echo '--rdp-backend keep|niri|dpms 保留当前选择、官方 Niri 或 Niri 关屏防窥补丁。'
         echo '--rdp-rollback 空闲时恢复上一次远程模块安装前的状态。'
         echo '--search-only 安装搜索依赖并同步插件，启用 NiriFlow 搜索。默认不索引任何目录。'
         echo '--plugins-only 仅同步插件到项目锁定版本，保留设置，不安装软件或切换服务。'

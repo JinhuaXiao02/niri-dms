@@ -14,6 +14,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from core import backup, resources, compatibility
+from modules.rdp.dpms import build
 from core.backup import HOME, ROOT, BACKUPS, exists
 
 LIB = ".local/lib/niriflow/rdp-privacy"
@@ -45,7 +46,19 @@ FILES = tuple(
         "build.json",
     )
 )
-ALLOWED = set((*LAMCO, *FILES, UNIT, WANTS, OVERRIDE, CURSOR, KEY))
+DPMS = f"{SYSTEMD}/niri.service.d/95-niriflow-dpms.conf"
+REFRESH = "niriflow-display-refresh.service"
+REFRESH_UNIT = f"{SYSTEMD}/{REFRESH}"
+REFRESH_LINK = f"{SYSTEMD}/graphical-session.target.wants/{REFRESH}"
+DPMS_UNIT = f"""[Service]
+ExecStart=
+ExecStart=%h/{LIB}/dpms-session
+ExecStartPost=-/usr/bin/unlink %h/{LIB}/dpms-pending
+"""
+DPMS_FILES = (DPMS, REFRESH_UNIT, REFRESH_LINK, f"{LIB}/dpms-session",
+              f"{LIB}/display_refresh.py", f"{LIB}/dpms.kdl")
+DPMS_BINARY = tuple(f"{LIB}/{name}" for name in ("niri-dpms", "LICENSE.niri", "dpms.json"))
+ALLOWED = set((*DPMS_FILES, *DPMS_BINARY, *LAMCO, *FILES, UNIT, WANTS, OVERRIDE, CURSOR, KEY))
 BIRI = "[Service]\nExecStart=\nExecStart=%h/.local/lib/niriflow/rdp-privacy/experimental-session\nExecStartPost=-/usr/bin/unlink %h/.local/lib/niriflow/rdp-privacy/login-pending\n"
 POINTER = "[Service]\nEnvironment=NIRIFLOW_RDP_CURSOR=platform\n"
 KEYS = """binds {
@@ -79,17 +92,21 @@ def check_ownership():
     for name in ALLOWED:
         path = HOME / name
         safe(path)
-        if path.is_symlink() and name != WANTS:
+        if path.is_symlink() and name not in (WANTS, REFRESH_LINK):
             raise ValueError(f"Refusing to replace a symlink: {path}")
     folder = HOME / LIB
     if folder.is_symlink() or (
         folder.exists() and any(folder.iterdir()) and not (folder / ".managed").is_file()
     ):
         raise ValueError("Unmanaged remote desktop folder")
-    for name, expected in ((OVERRIDE, BIRI), (CURSOR, POINTER)):
+    for name, expected in ((OVERRIDE, BIRI), (DPMS, DPMS_UNIT), (CURSOR, POINTER)):
         path = HOME / name
         if exists(path) and path.read_text().strip() != expected.strip():
             raise ValueError(f"Preserving custom override: {name}")
+    if exists(HOME / REFRESH_LINK) and (HOME / REFRESH_LINK).resolve() != HOME / REFRESH_UNIT:
+        raise ValueError("Unexpected display refresh link")
+    if exists(HOME / REFRESH_UNIT) and f"%h/{LIB}/display_refresh.py" not in (HOME / REFRESH_UNIT).read_text():
+        raise ValueError("Preserving custom display refresh service")
     if exists(HOME / WANTS) and (HOME / WANTS).resolve() != HOME / UNIT:
         raise ValueError(f"Unexpected service link: {WANTS}")
     if exists(HOME / UNIT) and f"%h/{LIB}/privacy.py worker" not in (HOME / UNIT).read_text():
@@ -183,8 +200,39 @@ def build_inputs(catalog):
     } | {"source": catalog["lamco-rdp-server"]["files"]["lamco-source"]["sha256"]}
 
 
+def stage_dpms(stage, original, config, candidates):
+    lib = stage / LIB
+    if not original.is_file():
+        raise ValueError("Install the Niri configuration before selecting DPMS")
+    if not exists(HOME / DPMS) and not exists(HOME / OVERRIDE):
+        start = ctl("show", "niri.service", "-p", "ExecStart", "--value")
+        if "path=niri ;" not in start and "path=/usr/bin/niri ;" not in start:
+            raise ValueError("Preserving custom niri.service launcher")
+    system = subprocess.check_output(["/usr/bin/niri", "--version"], text=True).split()
+    if system[:2] != ["niri", "26.12"]:
+        raise ValueError("DPMS requires Niri 26.12. Select --rdp-backend niri for system Niri.")
+    binary = HOME / LIB / "niri-dpms"
+    if not build.current(HOME / LIB):
+        if running_compositor("niri-dpms"):
+            raise ValueError("Log out before rebuilding the active Niri patch")
+        build.compile_binary(stage, lib)
+        candidates.extend(DPMS_BINARY)
+        binary = lib / "niri-dpms"
+    if subprocess.check_output([binary, "--version"], text=True).strip() != build.VERSION:
+        raise ValueError("Unexpected Niri privacy build")
+    write(lib / "dpms.kdl", config)
+    subprocess.run([binary, "validate", "-c", lib / "dpms.kdl"], check=True)
+    for name in ("dpms-session", "display_refresh.py"):
+        write(lib / name, (build.HERE / name).read_text())
+    (lib / "dpms-session").chmod(0o700)
+    write(stage / DPMS, DPMS_UNIT)
+    write(stage / REFRESH_UNIT, (build.HERE / REFRESH).read_text())
+    (stage / REFRESH_LINK).symlink_to("../" + REFRESH)
+
+
 def stage_files(stage, backend, distro):
     check_ownership()
+    use_dpms = backend == "dpms" or (backend == "keep" and exists(HOME / DPMS))
     use_biri = backend == "biri" or (backend == "keep" and exists(HOME / OVERRIDE))
     lib = stage / LIB
     lib.mkdir(parents=True)
@@ -218,12 +266,17 @@ def stage_files(stage, backend, distro):
         CURSOR,
         KEY,
         OVERRIDE,
+        *(DPMS_FILES if use_dpms or exists(HOME / DPMS) else ()),
         *(f"{LIB}/{x}" for x in (*HELPERS, ".managed", "build.json")),
     ]
-    if use_biri:
+    if use_dpms and use_biri:
+        raise ValueError("Conflicting privacy launchers, select one backend explicitly")
+    if use_dpms:
+        stage_dpms(stage, original, original_include + ("" if hook else keys), candidates)
+    elif use_biri:
         if not original.is_file():
             raise ValueError("Install the Niri configuration before selecting Biri")
-        if not exists(HOME / OVERRIDE):
+        if not exists(HOME / OVERRIDE) and not exists(HOME / DPMS):
             start = ctl("show", "niri.service", "-p", "ExecStart", "--value")
             if "path=niri ;" not in start and "path=/usr/bin/niri ;" not in start:
                 raise ValueError("Preserving custom niri.service launcher")
@@ -239,14 +292,14 @@ def stage_files(stage, backend, distro):
         extra = keys if hook and not exists(HOME / KEY) else ""
         write(stage / "check.kdl", original_include + extra)
         subprocess.run(["/usr/bin/niri", "validate", "-c", stage / "check.kdl"], check=True)
-    if not hook and not use_biri:
+    if not hook and not use_biri and not use_dpms:
         print(
             "Existing Niri config lacks the optional RDP key include. Add the include described in docs/rdp.md."
         )
     return [name for name in candidates if fingerprint(stage / name) != fingerprint(HOME / name)]
 
 
-def running_biri(slot):
+def running_compositor(slot):
     binary = HOME / LIB / slot
     if not binary.is_file():
         return False
@@ -294,8 +347,8 @@ def install(args):
     with tempfile.TemporaryDirectory(dir=STATE) as tmp:
         stage = Path(tmp)
         changes = stage_files(stage, args.backend, args.distro)
-        if any(LIB + "/" + slot in changes and running_biri(slot) for slot in ("niri", "niri.alt")):
-            raise ValueError("Log out before upgrading Biri")
+        if any(LIB + "/" + slot in changes and running_compositor(slot) for slot in ("niri", "niri.alt", "niri-dpms")):
+            raise ValueError("Log out before upgrading the compositor")
         idle()
         record = (*LAMCO, *changes)
         before = {name: fingerprint(HOME / name) for name in record}
@@ -349,8 +402,8 @@ def rollback():
             raise ValueError(f"File changed after installation: {name}")
     idle()
     changes = [name for name in after if fingerprint(saved / name) != after[name]]
-    if any(LIB + "/" + slot in changes and running_biri(slot) for slot in ("niri", "niri.alt")):
-        raise ValueError("Log out of Biri before restoring the compositor")
+    if any(LIB + "/" + slot in changes and running_compositor(slot) for slot in ("niri", "niri.alt", "niri-dpms")):
+        raise ValueError("Log out before restoring the active compositor")
     backup.deploy(saved, changes, "RDP rollback")
     refresh()
     if not (HOME / LIB / ".managed").exists():
@@ -368,7 +421,7 @@ def rollback():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--backend", choices=["niri", "biri", "keep"], default="keep")
+    parser.add_argument("--backend", choices=["niri", "dpms", "biri", "keep"], default="keep")
     parser.add_argument("--distro")
     parser.add_argument("--explicit", action="store_true")
     parser.add_argument("--rollback", action="store_true")
