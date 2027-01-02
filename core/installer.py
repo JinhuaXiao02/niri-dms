@@ -201,7 +201,7 @@ def main(args):
     if args == ["--appearance-only"]:
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
-            deploy(stage, appearance.stage_files(ROOT, stage), tr("Before appearance sync"))
+            deploy(stage, appearance.stage_files(ROOT, stage), tr("Before appearance sync"), managed=True)
             reload_units()
             appearance.activate(HOME)
             print(tr("Appearance sync installed."))
@@ -213,7 +213,7 @@ def main(args):
             if fcitx.FALLBACK in targets:
                 targets += fcitx.upgrade_startup(ROOT, HOME, stage)
             if targets:
-                deploy(stage, targets, tr("Before input method setup"))
+                deploy(stage, targets, tr("Before input method setup"), managed=True)
                 fcitx.message(tr("Input method saved. Sign in again to apply."), "Fcitx5 configured. Log in again to apply.")
             else:
                 fcitx.message(tr("Input method configuration is already up to date."), "No Fcitx5 defaults to add.")
@@ -225,7 +225,7 @@ def main(args):
             selected = fonts.stage_profile(ROOT, HOME, stage)
             if selected:
                 targets = selected + fonts.apply_desktop(HOME, stage, apps, standalone=True)
-                deploy(stage, targets, tr("Before switching fonts"))
+                deploy(stage, targets, tr("Before switching fonts"), managed=True)
                 print(tr("Fonts configured. Sign in again to apply."))
             else:
                 print(tr("Kept existing fonts."))
@@ -234,7 +234,7 @@ def main(args):
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
             shell.stage_style(ROOT, HOME, stage, installed=True)
-            deploy(stage, shell.STYLE_FILES, tr("Before changing prompt style"))
+            deploy(stage, shell.STYLE_FILES, tr("Before changing prompt style"), managed=True)
         print(tr("Starship style updated. Applies at the next prompt."))
         return
     if args == ["--shell-only"]:
@@ -247,7 +247,7 @@ def main(args):
             stage = Path(tmp).resolve()
             targets = shell.prepare(ROOT, HOME, stage, apps, standalone=True)
             if targets:
-                deploy(stage, targets, tr("Before Fastfetch setup") if fetch.LIB in targets else tr("Before terminal shell setup"))
+                deploy(stage, targets, tr("Before Fastfetch setup") if fetch.LIB in targets else tr("Before terminal shell setup"), managed=True)
                 print(tr("New terminals will use the updated shell settings. Login shell unchanged."))
             else:
                 print(tr("Kept existing shell and prompt."))
@@ -263,7 +263,7 @@ def main(args):
                 write(stage / plugin_sources.SETTINGS, prefs)
                 targets += (plugin_sources.SETTINGS,) + stage_search_binding(stage)
             targets += first_login.stage_defaults(ROOT, HOME, stage, command_only=True)
-            deploy(stage, targets + retire, tr("Before plugin sync"))
+            deploy(stage, targets + retire, tr("Before plugin sync"), managed=True)
         print(tr("Plugins installed. Kept existing desktop settings."))
         return
     if args not in ([], ["--config-only"], ["--check"], ["--terminal-only"]):
@@ -292,13 +292,13 @@ def main(args):
             data["terminalOverride"] = default
             (stage / SESSION).parent.mkdir(parents=True, exist_ok=True)
             write(stage / SESSION, data)
-            deploy(stage, terminals.ONLY + selected, tr("Before switching terminals"))
+            deploy(stage, terminals.ONLY + selected, tr("Before switching terminals"), managed=True)
             print(tr("Default terminal:"), default)
             return
         retire = prepare(stage, default)
         fonts.apply_desktop(HOME, stage, apps)
         if args != ["--check"]:
-            deploy(stage, PRE_STYLE_TARGETS + selected + retire)
+            deploy(stage, PRE_STYLE_TARGETS + selected + retire, managed=True)
             reload_units()
             appearance.activate(HOME)
             if not args:

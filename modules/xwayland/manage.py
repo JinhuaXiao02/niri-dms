@@ -130,7 +130,7 @@ def main():
                 (HOME / RULE).is_file() and (HOME / RULE).read_text() == ACTIVE):
             print(tr("XWayland module is up to date."))
             return 0
-        backup.deploy(stage, backup.XWAYLAND + (NIRI,), tr("Before changing XWayland title bars"))
+        backup.deploy(stage, backup.XWAYLAND + (NIRI,), tr("Before changing XWayland title bars"), managed=True)
     print(tr("XWayland title bar changes reverted.") if action == "rollback" else tr("Dynamic XWayland title bars installed."))
     print(tr("Running X11 apps stay open. Sign in again to apply."))
     return 0

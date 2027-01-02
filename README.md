@@ -16,6 +16,8 @@ cd niriflow
 ./install.sh
 ```
 
+**Installation and maintenance menu** · Choose **2 → 1** for a fresh installation alongside other desktops, **1 → 1** for a project update, **4** for plugins only, **7** to uninstall or **6 → 6** to undo removal. Use `./install.sh --full` for scripted full installation. [See the menu and recovery guide](docs/manage.md).
+
 The full installer can add repositories, install packages, compile components, and back up and replace managed files. It keeps your existing login manager. If none is present, it sets up DMS Greeter. On a first installation, remote access is off and firewall rules are unchanged by default. Enable 3D acceleration before installing in VMware.
 
 **Languages.** The installer follows your locale. Linux text consoles default to English to avoid missing glyphs. Override the menu for one run with `./install.sh --lang en` or `./install.sh --lang zh`. Use `./install.sh --help` to inspect options. The menu does not change the desktop language.

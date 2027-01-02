@@ -9,6 +9,22 @@ if [[ ${1:-} == --lang ]]; then
 fi
 install_language
 
+# Explicit modes remain usable by scripts. Only the bare entry
+# opens the manager. --full bypasses it without changing the module questions.
+case "${1:-}" in
+    --full) shift ;;
+    --menu|--status|--repair|--uninstall|--undo-uninstall)
+        exec python3 -IB core/manager.py "$@" ;;
+    '')
+        if [[ $# == 0 ]]; then
+            if command -v python3 >/dev/null; then exec python3 -IB core/manager.py --menu; fi
+            install_text '维护菜单需要 Python 3。仅继续完整安装？[y/N]' \
+                'Python 3 is required for maintenance. Continue with full installation? [y/N]'
+            read -r reply || exit 1
+            [[ ${reply,,} == y || ${reply,,} == yes ]] || exit 0
+        fi ;;
+esac
+
 choice=
 preferred=
 playerctl_choice=
@@ -116,7 +132,14 @@ case "${1:-}" in
         if [[ $NIRIFLOW_INSTALL_LANG == en ]]; then
             cat <<'HELP'
 Usage: ./install.sh [mode] [options]
-Run without a mode for interactive installation. Log out of Niri and DMS first.
+Run ./install.sh in a terminal to open installation and maintenance.
+  --menu                   Open the menu explicitly
+  --status                 Detect the desktop and show a recommendation
+  --full                   Go directly to the full installer
+  --repair                 Open diagnostics and repair
+  --uninstall [--dry-run | --yes]  Remove managed user files with a backup
+  --undo-uninstall [--dry-run | --yes]  Undo the last uninstall
+Sign out of Niri and DMS before redeploying or removing the desktop.
 An existing login manager is kept. New RDP installations start disabled.
 
   --check                  Validate without deploying
@@ -147,6 +170,9 @@ Use ./install.sh --lang auto|en|zh or set NIRIFLOW_INSTALL_LANG to select the me
 HELP
             exit 0
         fi
+        echo '在终端直接运行 ./install.sh 打开安装与维护菜单。'
+        echo '--menu 打开菜单，--status 查看检测结果，--full 直接完整安装，--repair 诊断与修复。'
+        echo '--uninstall 卸载当前用户的受管文件，--undo-uninstall 撤销卸载。可加 --dry-run 预览或 --yes 确认。'
         echo '安装菜单语言可通过 ./install.sh --lang auto|en|zh 或 NIRIFLOW_INSTALL_LANG=auto、en 或 zh 选择。'
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'

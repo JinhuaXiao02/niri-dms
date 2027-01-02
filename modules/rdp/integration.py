@@ -375,6 +375,8 @@ def install(args):
                 data = backup.read(saved / "manifest.json")
                 data["entries"] = backup.inventory(saved)
                 backup.write(saved / "manifest.json", data)
+                from core import ownership
+                ownership.remember(saved, record)
                 write(STATE / "last", saved.name)
             else:
                 shutil.rmtree(saved)

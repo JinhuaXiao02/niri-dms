@@ -101,6 +101,106 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout)
         return result.stdout
 
+    def test_remove_and_recover_changed_plugin_preferences(self):
+        self.cmd("./install.sh", "--config-only")
+        other = self.home / ".config/dms/plugins/other/mine.txt"
+        other.parent.mkdir()
+        other.write_text("personal")
+        pins = self.home / plugins.LOCK
+        data = install.read(pins)
+        data["plugins"]["other"] = {"repo": "example", "commit": "keep"}
+        install.write(pins, data)
+        kitty = self.home / ".config/kitty/kitty.conf"
+        kitty.write_text(kitty.read_text() + "font_size 16\n")
+        before = kitty.read_bytes()
+        niri = self.home / sync.NIRI
+        self.assertIn("仅预览", self.cmd("./niriflow", "uninstall", "--dry-run"))
+        self.cmd("./install.sh", "--uninstall", answer="n\n")
+        self.assertTrue(niri.is_file())
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        self.assertFalse(niri.exists())
+        self.assertFalse((self.home / plugins.CHECKOUT).exists())
+        self.assertFalse((self.home / first_login.COMMAND).is_symlink())
+        self.assertEqual(kitty.read_text(), "font_size 16\n")
+        self.assertEqual(other.read_text(), "personal")
+        self.assertEqual(install.read(pins)["plugins"], {"other": data["plugins"]["other"]})
+        self.cmd("./install.sh", "--undo-uninstall", "--yes")
+        self.assertEqual(kitty.read_bytes(), before)
+        self.assertEqual(plugins.verify(self.home), self.revision)
+        self.assertTrue(niri.exists())
+
+    def test_uninstall_refuses_modified_files_on_undo(self):
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        path = self.home / sync.NIRI
+        path.write_text("new config")
+        self.cmd("./install.sh", "--undo-uninstall", "--yes", ok=False)
+        self.assertEqual(path.read_text(), "new config")
+        self.assertFalse((self.home / plugins.CHECKOUT).exists())
+
+    def test_uninstall_receipt_and_backup_integrity(self):
+        path = self.home / ".local/state/niriflow/managed.json"
+        original = install.read(path)
+        install.write(path, {"../outside": {}})
+        self.cmd("./install.sh", "--uninstall", "--yes", ok=False)
+        install.write(path, original)
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        entry = install.read(self.home / ".local/state/niriflow/uninstall.json")
+        (self.backups / entry["snapshot"] / sync.NIRI).write_text("tamper")
+        self.cmd("./install.sh", "--undo-uninstall", "--yes", ok=False)
+        self.assertFalse((self.home / sync.NIRI).exists())
+
+    def test_repair_and_remove_protect_running_session(self):
+        path = self.home / ".local/bin/niriflow-session"
+        path.unlink()
+        self.assertIn("安装不完整", self.cmd("./install.sh", "--status"))
+        self.env["NIRI_SOCKET"] = "/tmp/busy"
+        self.cmd("./install.sh", "--repair", answer="4\ny\n", ok=False)
+        self.cmd("./install.sh", "--uninstall", "--yes", ok=False)
+        self.assertTrue((self.home / sync.NIRI).exists())
+        self.env.pop("NIRI_SOCKET")
+        self.cmd("./install.sh", "--repair", answer="4\ny\n")
+        self.assertTrue(path.is_file())
+        self.assertTrue(path.stat().st_mode & 0o100)
+
+    def test_plugin_only_and_preserve_foreign_config(self):
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        niri = self.home / sync.NIRI
+        niri.write_text("// my own niri")
+        self.cmd("./install.sh", "--plugins-only")
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        self.assertEqual(niri.read_text(), "// my own niri")
+        self.assertFalse((self.home / plugins.CHECKOUT).exists())
+
+    def test_uninstall_uses_first_backup_across_redeployment(self):
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        niri = self.home / sync.NIRI
+        niri.write_text("// my previous configuration")
+        prefs = self.home / install.fonts.DMS
+        install.write(prefs, {"original": True})
+        self.cmd("./install.sh", "--config-only")
+        self.cmd("./install.sh", "--config-only")
+        data = install.read(prefs)
+        data["personal"] = 99
+        install.write(prefs, data)
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        self.assertEqual(niri.read_text(), "// my previous configuration")
+        self.assertEqual(install.read(prefs), {"personal": 99, "original": True})
+
+    def test_uninstall_preserves_dirty_plugins_and_replaced_links(self):
+        path = self.home / plugins.CHECKOUT / "remoteDesktop/rdp.py"
+        path.write_text("user edit")
+        self.cmd("./install.sh", "--uninstall", "--yes", ok=False)
+        self.assertEqual(path.read_text(), "user edit")
+        self.cmd("git", "-C", str(self.home / plugins.CHECKOUT), "restore", "remoteDesktop/rdp.py")
+        foreign = self.temp / "other"
+        foreign.write_text("keep")
+        link = self.home / ".local/bin/niriflow"
+        link.unlink()
+        link.symlink_to(foreign)
+        self.cmd("./install.sh", "--uninstall", "--yes")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(foreign.read_text(), "keep")
+
     def test_shell_with_full_config_and_restore(self):
         for tool in ("fish", "starship"):
             executable = self.temp / "bin" / tool

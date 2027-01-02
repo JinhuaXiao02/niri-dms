@@ -125,6 +125,13 @@ def restore(args):
         path = matches[0]
     if path.resolve() not in [p.resolve() for p in backups]:
         raise ValueError(tr("Choose a backup listed by ./restore.sh --list"))
+    # An uninstall snapshot may include managed service files. Its after-state
+    # and fixed allowlist must be checked by the dedicated undo path.
+    from core import removal
+    last = removal.pointer()
+    if last.is_file() and path.resolve() == (install.BACKUPS / install.read(last)["snapshot"]).resolve():
+        subprocess.run([install.ROOT / "install.sh", "--undo-uninstall"], check=True)
+        return
     print(tr("Backing up current settings before restoring {0}").format(path), flush=True)
     subprocess.run([str(install.ROOT / "install.sh"), "--restore", str(path)], check=True)
 

@@ -206,7 +206,7 @@ def backup_targets(backup):
     raise ValueError(tr("Incomplete backup manifest"))
 
 
-def deploy(stage, targets, kind=tr("Before deployment"), *, backup=None):
+def deploy(stage, targets, kind=tr("Before deployment"), *, backup=None, managed=False):
     if backup is None:
         backup = snapshot(targets, kind)
     changed = []
@@ -226,6 +226,9 @@ def deploy(stage, targets, kind=tr("Before deployment"), *, backup=None):
                     new.rename(dst)
         if fonts.STATE in targets:
             fonts.activate(stage, backup)
+        if managed:
+            from core import ownership
+            ownership.remember(backup, targets)
     except BaseException:
         print(tr("Write failed. Restoring backup."), file=sys.stderr)
         for name in reversed(changed):
@@ -237,6 +240,8 @@ def deploy(stage, targets, kind=tr("Before deployment"), *, backup=None):
                     shutil.rmtree(dst)
             if exists(backup / name):
                 copy(backup / name, dst)
+        if managed and fonts.STATE in targets and (backup / "desktop-fonts.json").is_file():
+            fonts.write_desktop(read(backup / "desktop-fonts.json"))
         raise
     if shell.effects.FONT_DIR in targets:
         shell.effects.refresh_font(HOME)

@@ -2,6 +2,10 @@
 
 English · [简体中文](CHANGELOG.zh-CN.md)
 
+## Installation and maintenance
+
+Added a bilingual environment-aware menu, separate project and system updates, module selection, repair and reversible per-user removal.
+
 ## Niri patch compatibility
 
 The update panel now reports whether the Niri privacy and local input patches apply to the latest stable release. A separate CI workflow compiles and validates a source-only candidate. Hardware review remains mandatory for promotion.

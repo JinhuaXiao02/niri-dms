@@ -53,14 +53,14 @@ install_packages() {
         path.write_text("#!/bin/sh\n" + body + "\n")
         path.chmod(0o700)
 
-    def invoke(self, *args, term="linux", lang="auto", answers=ANSWERS, rc=0, **extra):
+    def invoke(self, *args, direct=True, term="linux", lang="auto", answers=ANSWERS, rc=0, **extra):
         env = dict(PATH=str(self.bin), HOME=str(self.base), TERM=term,
                    NIRIFLOW_INSTALL_LANG=lang, LANG=extra.pop("LANG", "zh_CN.UTF-8"), **extra)
         master, slave = pty.openpty()
         try:
             if answers is not None:
                 os.write(master, answers.encode())
-            r = subprocess.run(["./install.sh", *args], cwd=self.base, env=env,
+            r = subprocess.run(["./install.sh", *(args or (("--full",) if direct else ()))], cwd=self.base, env=env,
                                stdin=slave if answers is not None else subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=6)
         finally:
@@ -68,6 +68,19 @@ install_packages() {
             os.close(slave)
         self.assertEqual(r.returncode, rc, r.stdout)
         return r.stdout.decode()
+
+    def test_bare_menu_and_coexistence(self):
+        out = self.invoke(direct=False, answers="9\n0\n", XDG_CURRENT_DESKTOP="KDE")
+        self.assertIn("Installation and maintenance", out)
+        self.assertIn("KDE", out)
+        self.assertIn("alongside", out)
+        self.assertIn("listed numbers", out)
+        self.assertNotIn("Choose a terminal", out)
+        self.assertFalse((self.base / "calls").exists())
+        out = self.invoke(direct=False, answers="2\n0\n0\n", term="xterm")
+        self.assertIn("安装与维护", out)
+        self.assertIn("完整安装", out)
+        self.assertEqual(out.count("安装与维护"), 2)
 
     def test_same_selections(self):
         for term, lang, english in [("linux", "auto", True), ("xterm-kitty", "auto", False),

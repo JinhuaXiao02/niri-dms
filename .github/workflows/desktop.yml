@@ -43,6 +43,7 @@ jobs:
           python3 -B tests/test_i18n.py
           python3 -B tests/test_firewall.py
           python3 -B tests/test_maintenance.py
+          python3 -B tests/test_removal.py
           python3 -B tests/test_compatibility.py
       - name: Report third-party version drift
         run: ./niriflow deps --upstream
