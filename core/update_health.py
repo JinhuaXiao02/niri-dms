@@ -11,7 +11,7 @@ import tempfile
 import time
 from urllib.request import Request, urlopen
 
-from core import compatibility, patch_checks
+from core import adaptation, compatibility, patch_checks
 from modules.rdp import integration as remote
 from core.i18n import tr
 
@@ -54,13 +54,15 @@ def fetch(info):
     policy = compatibility.matrix()
     def query(key):
         try:
+            if key == "adaptation":
+                return adaptation.fetch(info["project"])
             if key == "ci":
                 return ci_state(info["project"])
             return compatibility.release_version(policy["upstream"][key])
         except (OSError, ValueError, KeyError, TypeError, IndexError, subprocess.SubprocessError):
             return ""
-    keys = [*COMPONENTS, "ci"]
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    keys = [*COMPONENTS, "ci", "adaptation"]
+    with ThreadPoolExecutor(max_workers=len(keys)) as pool:
         result = dict(zip(keys, pool.map(query, keys)))
     return dict(result, project=info["project"], time=int(time.time()))
 
@@ -115,7 +117,8 @@ def report(info, folder, refresh=False):
     evidence = read(folder / "builds.json")
     if evidence.get("inputs") != patch_checks.fingerprint():
         evidence = {}
-    return dict(rows=rows(info, latest), ci=latest.get("ci", ""), time=latest.get("time", 0),
+    return dict(rows=rows(info, latest), adaptation=adaptation.status(latest),
+                ci=latest.get("ci", ""), time=latest.get("time", 0),
                 builds=evidence.get("results", {}), built=evidence.get("time", 0))
 
 

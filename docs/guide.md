@@ -46,3 +46,11 @@ Return to stock with `./niriflow rdp --rdp-backend niri`. To restore the previou
 The settings page tracks main. The CLI uses the stable channel unless you request `--channel experimental`. Check `./niriflow doctor` and `./niriflow update --candidates` before a package update. Stable mode stops on an untested Niri and DMS pair. Project checks and cloud builds do not upgrade system packages.
 
 To undo the last project update from the settings page, choose **Undo project update** and check the target. Later conflicting edits stop the restore. For configuration snapshots, use `./niriflow restore --list`, sign out, then run `./niriflow restore BACKUP_NAME`. Keep a system snapshot if you need to roll back kernels, drivers or packages.
+
+## Testing new Niri releases
+
+**NiriFlow Update → Niri patch compatibility** shows the release and source commit checked for your project revision. The [upstream probe](https://github.com/JinhuaXiao02/niriflow/actions/workflows/adaptation.yml) runs on main pushes, on Wednesdays at 03:19 UTC and on manual dispatch. **Refresh results** reads the latest status. **View report** opens the workflow summary and logs.
+
+The probe checks the release archive against the tag commit, applies the display and input patches in order and verifies the dependency archive against the release digest. It compiles offline, checks the candidate version and validates the project configuration. On success, a 30-day artifact contains the combined source patch and provenance manifest. Failures distinguish conflicts from download, build and test failures. GitHub sends notifications according to your Actions preferences.
+
+A new candidate needs human review and hardware tests before maintainers update the installer and compatibility matrix. Check remote frames, display switching, local override and secure locking. The desktop never installs an upstream candidate automatically. Local patch tests and the pinned build workflow still test the approved versions.

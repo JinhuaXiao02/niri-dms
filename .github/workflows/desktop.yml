@@ -37,6 +37,8 @@ jobs:
           python3 -B tests/test_rdp_integration.py
           python3 -B tests/test_update_center.py
           python3 -B tests/test_update_recovery.py
+          python3 -B tests/test_adaptation.py
+          shellcheck tests/probe-container.sh
           python3 -B tests/test_console.py
           python3 -B tests/test_i18n.py
           python3 -B tests/test_firewall.py

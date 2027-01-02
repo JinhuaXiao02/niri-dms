@@ -142,6 +142,7 @@ class Recovery(unittest.TestCase):
             self.assertFalse(health.report(info, self.state)["builds"])
 
     def test_last_result_is_bound_to_commit(self):
+        self.enterContext(patch.object(health.adaptation, "request", side_effect=OSError()))
         with patch.object(health, "urlopen", side_effect=OSError()), patch.object(
             health.compatibility, "release_version", side_effect=OSError()
         ):
