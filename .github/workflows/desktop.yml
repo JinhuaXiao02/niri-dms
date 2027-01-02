@@ -36,6 +36,7 @@ jobs:
           bash tests/lamco-fix.sh
           python3 -B tests/test_rdp_integration.py
           python3 -B tests/test_update_center.py
+          python3 -B tests/test_update_recovery.py
           python3 -B tests/test_console.py
           python3 -B tests/test_firewall.py
           python3 -B tests/test_maintenance.py

@@ -54,6 +54,13 @@ class UpdateCenter(unittest.TestCase):
             with self.assertRaises(ValueError):
                 center.system_plan(self.info)
 
+    def test_unverified_lamco_candidate_stops_full_system_update(self):
+        self.enterContext(patch.object(shutil, "which", return_value="checkupdates"))
+        self.info["guard"] = True
+        with patch.object(compatibility, "query", return_value="lamco-rdp-server 1.4.6-1 -> 1.5.0-1"):
+            with self.assertRaisesRegex(ValueError, "Lamco"):
+                center.system_plan(self.info)
+
     def test_arch_no_updates_and_changed_transaction(self):
         with patch.object(compatibility, "query", return_value="") as query, patch.object(
             shutil, "which", return_value="checkupdates"

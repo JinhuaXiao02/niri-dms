@@ -17,12 +17,13 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core import backup, compatibility, maintenance, plugins, release, resources
 from core.installer import check_home
+from core import patch_checks, update_health, update_undo
 from modules.rdp import integration as remote
 
 ROOT = backup.ROOT
 HOME = backup.HOME
 STATE = HOME / ".local/state/niriflow/update-center"
-KINDS = ("project", "system")
+KINDS = ("project", "system", "build", "rollback", "stock")
 
 
 def distro():
@@ -118,6 +119,7 @@ def installed():
         plugins=pin,
         niri=pair[0],
         dms=pair[1],
+        lamco=update_health.lamco_version(),
         guard=guard,
         biri=build,
         dpms=(remote.build.VERSION if remote.build.current(HOME / remote.LIB) else "待检查")
@@ -220,6 +222,15 @@ def system_plan(info):
     candidate = compatibility.candidates(name, old, pending=pending)
     compatibility.assess(candidate, "stable")
     whole = name in compatibility.ARCH
+    if info["guard"]:
+        for row in pending:
+            fields = row.split()
+            if len(fields) == 4 and fields[0] == "lamco-rdp-server":
+                candidate_lamco = compatibility.number(fields[3].split(":")[-1])
+                if candidate_lamco != compatibility.baselines()["lamco-rdp-server"]:
+                    raise ValueError(f"Lamco {candidate_lamco} 尚未适配远程补丁，已暂停本次更新。")
+    if info.get("dpms") and candidate[0] != compatibility.number(remote.build.VERSION):
+        raise ValueError("候选 Niri 与已启用的防窥补丁不匹配。请先切回官方 Niri。")
     return dict(
         niri=candidate[0],
         dms=candidate[1],
@@ -240,7 +251,14 @@ def review(kind):
     if kind not in KINDS:
         raise ValueError("未知的更新类型")
     info = installed()
-    plan = (project_plan if kind == "project" else system_plan)(info)
+    if kind == "rollback":
+        plan = update_undo.review(STATE, git)
+    elif kind == "stock":
+        plan = update_undo.stock_plan()
+    elif kind == "build":
+        plan = dict(actions=list(patch_checks.NAMES.values()), inputs=patch_checks.fingerprint(), relogin=False)
+    else:
+        plan = (project_plan if kind == "project" else system_plan)(info)
     data = dict(kind=kind, current=info, plan=plan)
     data["token"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     return data
@@ -262,8 +280,17 @@ def apply(data, log):
     plan, info = data["plan"], data["current"]
     if not plan["actions"]:
         raise ValueError("没有需要执行的更新。")
-    if info["guard"]:
+    if data["kind"] == "build":
+        update_health.test_builds(STATE, notify, plan["inputs"])
+        return
+    if info["guard"] or data["kind"] in ("stock", "rollback"):
         remote.idle()
+    if data["kind"] == "stock":
+        update_undo.stock(plan)
+        return
+    if data["kind"] == "rollback":
+        update_undo.restore(STATE, git, plan)
+        return
     if data["kind"] == "system":
         notify("请在终端核对系统软件包并授权")
         subprocess.run([ROOT / "update.sh", "--channel", "stable"], cwd=ROOT, check=True)
@@ -316,8 +343,17 @@ def execute(kind, token):
             if token != data["token"]:
                 raise ValueError("更新范围或版本已变化，请重新检查后确认。")
             with (STATE / "update.log").open("w") as log:
-                apply(data, log)
+                if kind == "project" and data["plan"]["actions"]:
+                    if data["current"]["guard"]:
+                        remote.idle()
+                    with update_undo.capture(STATE, git, data["plan"]):
+                        apply(data, log)
+                else:
+                    apply(data, log)
             note = "更新完成。保存工作并重新登录后生效。" if data["plan"]["relogin"] else "项目代码已更新。"
+            note = {"build": "两项构建和自检通过，未替换当前程序。",
+                    "rollback": "已撤销上次项目更新。请重新登录使桌面组件生效。",
+                    "stock": "下次登录将使用官方 Niri。远程服务、认证和系统软件包保持不变。"}.get(kind, note)
             save(busy=False, message=note, kind=kind)
         except Exception as error:
             save(
@@ -373,8 +409,11 @@ def main(args):
         execute(*args[1:])
         return
     with contextlib.redirect_stdout(io.StringIO()):
-        if args == ["status"]:
-            reply = dict(current=installed(), result=progress())
+        if args in (["status"], ["compatibility"]):
+            info = installed()
+            reply = dict(current=info, result=progress(),
+                         health=update_health.report(info, STATE, refresh=args == ["compatibility"]),
+                         canUndo=(STATE / "undo.json").is_file())
         elif args == ["progress"]:
             reply = dict(result=progress())
         elif len(args) == 2 and args[0] == "check":

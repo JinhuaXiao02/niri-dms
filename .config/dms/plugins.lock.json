@@ -4,22 +4,22 @@
     "displayOutput": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "displayOutput",
-      "commit": "0574a7e9edeae57c221c92abca5e180ad897d9de"
+      "commit": "b2fa4b60208b125f9a4c97c4ac7dabee08491316"
     },
     "remoteDesktop": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "remoteDesktop",
-      "commit": "0574a7e9edeae57c221c92abca5e180ad897d9de"
+      "commit": "b2fa4b60208b125f9a4c97c4ac7dabee08491316"
     },
     "flowSearch": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "flowSearch",
-      "commit": "0574a7e9edeae57c221c92abca5e180ad897d9de"
+      "commit": "b2fa4b60208b125f9a4c97c4ac7dabee08491316"
     },
     "flowUpdate": {
       "repo": "https://github.com/JinhuaXiao02/niriflow-plugins",
       "path": "flowUpdate",
-      "commit": "0574a7e9edeae57c221c92abca5e180ad897d9de"
+      "commit": "b2fa4b60208b125f9a4c97c4ac7dabee08491316"
     }
   }
 }
