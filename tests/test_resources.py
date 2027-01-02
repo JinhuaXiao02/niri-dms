@@ -50,7 +50,7 @@ class Downloads(unittest.TestCase):
         os.environ["NIRIFLOW_DOWNLOADS_OFFLINE"] = "1"
         self.assertEqual(resources.fetch(self.key), cached)
         cached.write_bytes(b"bad")
-        with self.assertRaisesRegex(ValueError, "缓存"):
+        with self.assertRaisesRegex(ValueError, "缓存|cache"):
             resources.fetch(self.key)
         self.transfer.assert_called_once()
         os.environ["NIRIFLOW_DOWNLOADS_OFFLINE"] = "0"

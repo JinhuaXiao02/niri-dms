@@ -113,7 +113,7 @@ def run():
             bridge = Bridge(Display())
             GLib.io_add_watch(bridge.d.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, process_x11)
         except ImportError:
-            print("缺少 python-xlib，仅同步 Wayland", flush=True)
+            print("python-xlib missing. Syncing Wayland only.", flush=True)
 
     links = CursorLinks(HOME)
     saved, applied = {}, {}
@@ -125,12 +125,12 @@ def run():
         try:
             values = preferences(json.loads(CONFIG.read_text()), json.loads(SESSION.read_text()), has_theme())
         except (OSError, ValueError, AttributeError) as err:
-            print("等待 DMS 配置", err, flush=True)
+            print("Waiting for DMS settings", err, flush=True)
             return False
         try:
             links.select(values["cursor-theme"])
         except OSError as err:
-            print("无法创建光标兼容链接", err, flush=True)
+            print("Cannot create cursor compatibility link", err, flush=True)
         for key, value in values.items():
             if desktop[key] != value:
                 if key not in saved:
@@ -188,10 +188,10 @@ def run():
         if bridge and not disconnected:
             bridge.close(original_cursor)
     if disconnected:
-        sys.exit("X11 连接已关闭")
+        sys.exit("X11 connection closed")
 
 
 if __name__ == "__main__":
     if not os.getenv("NIRI_SOCKET") or not Path(os.environ["NIRI_SOCKET"]).is_socket():
-        sys.exit("请在 Niri 会话中运行")
+        sys.exit("Run in a Niri session")
     run()

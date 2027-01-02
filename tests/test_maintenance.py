@@ -26,7 +26,7 @@ class Lifecycle(unittest.TestCase):
         self.backups = self.home / ".local/state/niriflow/backups"
         tools = self.temp / "bin"
         tools.mkdir()
-        self.env = dict(PATH=f"{tools}:/usr/bin:/bin", HOME=str(self.home),
+        self.env = dict(LANG="zh_CN.UTF-8", PATH=f"{tools}:/usr/bin:/bin", HOME=str(self.home),
                         GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
                         GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
@@ -169,7 +169,7 @@ class Lifecycle(unittest.TestCase):
         self.assertNotIn("emulate-zero-presentation-time", template)
         old_timing = template.replace("debug {\n", "debug {\n    emulate-zero-presentation-time\n")
         self.assertNotEqual(old_timing, template)
-        self.assertEqual(sync.portable_niri(old_timing), template)
+        self.assertEqual(sync.portable_niri(old_timing), sync.shortcuts.localize(template, "en"))
         fragments = {p.stem for p in (config.parent / "dms").glob("*.kdl")}
         self.assertEqual(fragments, {*sync.FRAGMENTS, "outputs"})
         for fragment in fragments:

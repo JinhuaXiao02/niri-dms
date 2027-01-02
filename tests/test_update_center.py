@@ -115,7 +115,7 @@ class UpdateCenter(unittest.TestCase):
             with self.assertRaises(ValueError):
                 center.execute("project", "a" * 64)
             apply.assert_not_called()
-            self.assertIn("变化", center.saved()["error"])
+            self.assertRegex(center.saved()["error"], "变化|changed")
 
     def test_double_click_and_aborted_launch(self):
         with patch.object(subprocess, "Popen") as launch:

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from core.i18n import tr
 
 URL = "https://github.com/JinhuaXiao02/niriflow-plugins"
 OLD_URL = "https://github.com/JinhuaXiao02/dms-plugins"
@@ -38,53 +39,53 @@ def revision(lock):
     commit = pins[IDS[0]]["commit"]
     if (lock.get("lockfileVersion") != 1 or not re.fullmatch("[0-9a-f]{40}", commit)
             or any(pins[name] != {"repo": URL, "path": name, "commit": commit} for name in IDS)):
-        raise ValueError("插件来源、目录或锁定版本不一致")
+        raise ValueError(tr("Plugin source, path or revision mismatch"))
     return commit
 
 
 def verify_manifest(folder, version):
     manifest = json.loads((folder / "plugin.json").read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("id") != folder.name:
-        raise ValueError(f"{folder.name} 插件 ID 不匹配")
+        raise ValueError(tr("Incorrect plugin ID for {0}").format(folder.name))
     if version is not None:
         requirement = manifest.get("requires_dms", "")
         constraint = re.fullmatch(r">=\s*(\d+)\.(\d+)\.(\d+)", requirement)
         if not constraint or version < tuple(map(int, constraint.groups())):
-            raise ValueError(f"{folder.name} 要求 DMS {requirement}")
+            raise ValueError(tr("{0} requires DMS {1}").format(folder.name, requirement))
 
     entries = {key: manifest[key] for key in ("component", "settings")}
     if "startupCheck" in manifest:
         entries["startupCheck"] = manifest["startupCheck"]
     components = manifest.get("components", {})
     if not isinstance(components, dict):
-        raise ValueError(f"{folder.name} 的 components 应是 JSON 对象")
+        raise ValueError(tr("Expected a components object in {0}").format(folder.name))
     for surface, path in components.items():
         entries[f"components.{surface}"] = path
     for key, path in entries.items():
         entry = (folder / path).resolve()
         if not entry.is_relative_to(folder.resolve()) or not entry.is_file():
-            raise ValueError(f"{folder.name} 缺少入口 {key}")
+            raise ValueError(tr("Missing entry {1} in {0}").format(folder.name, key))
 
 
 def verify(root, version=None):
     lock = json.loads((root / LOCK).read_text(encoding="utf-8"))
     if not isinstance(lock, dict):
-        raise ValueError(f"{root / LOCK} 应是 JSON 对象")
+        raise ValueError(tr("Expected a JSON object in {0}").format(root / LOCK))
     if any(name not in lock["plugins"] or not lock["plugins"][name].get("path") for name in IDS):
-        raise ValueError("请先运行 ./install.sh --plugins-only 迁移旧版插件")
+        raise ValueError(tr("Run ./install.sh --plugins-only to migrate legacy plugins first"))
     commit = revision(lock)
     repo = root / CHECKOUT
     if (not (repo / ".git").is_dir() or git("-C", repo, "rev-parse", "HEAD") != commit
             or git("-C", repo, "config", "--get", "remote.origin.url") != URL):
-        raise ValueError("插件仓库与锁文件不匹配，请运行 ./install.sh --plugins-only")
+        raise ValueError(tr("Plugin checkout and lock file differ. Run ./install.sh --plugins-only."))
     for name in IDS:
         link = root / DIRECTORY / name
         folder = repo / name
         if not link.is_symlink() or link.resolve() != folder.resolve() or folder.is_symlink():
-            raise ValueError(f"{name} 插件目录指向错误")
+            raise ValueError(tr("Incorrect plugin path for {0}").format(name))
         meta = dict(line.split("=", 1) for line in link.with_suffix(".meta").read_text().splitlines())
         if meta != {"repo": URL, "path": name, "repodir": REPO_ID}:
-            raise ValueError(f"{name} 更新来源不匹配")
+            raise ValueError(tr("Incorrect update source for {0}").format(name))
         verify_manifest(folder, version)
     compile((repo / "remoteDesktop/rdp.py").read_bytes(), "rdp.py", "exec")
     guard = repo / "remoteDesktop/privacy.py"
@@ -92,6 +93,8 @@ def verify(root, version=None):
         compile(guard.read_bytes(), "privacy.py", "exec")
     helpers = ("search.py", "documents.py", "quick.py", "palette.py", "launcher.py", "rates.py", "binding.py")
     # The bridge is present from 1.3. Keep doctor usable on earlier installed versions.
+    if (repo / "flowSearch/nf_language.py").is_file():
+        helpers += ("nf_language.py",)
     if (repo / "flowSearch/Bridge.qml").is_file():
         helpers += ("appearance.py", "dms_bridge.py")
     if "import emojis" in (repo / "flowSearch/launcher.py").read_text(encoding="utf-8"):
@@ -113,30 +116,30 @@ def stage_plugins(root, home, stage):
     lock = json.loads((root / LOCK).read_text(encoding="utf-8"))
     commit = revision(lock)
     if set(lock["plugins"]) != set(IDS):
-        raise ValueError("项目锁文件包含未知插件")
+        raise ValueError(tr("Unknown plugin in the project lock file"))
     live = home / LOCK
     merged = json.loads(live.read_text(encoding="utf-8")) if live.exists() else {"lockfileVersion": 1}
     if merged.get("lockfileVersion", 1) != 1 or merged.get("app"):
-        raise ValueError("无法合并此版本的 DMS 锁文件")
+        raise ValueError(tr("Cannot merge this DMS lock file version"))
     merged["lockfileVersion"] = 1
     plugins = merged.setdefault("plugins", {})
     for name, pin in plugins.items():
         if name not in IDS and pin.get("repo") == URL and pin.get("commit") != commit:
-            raise ValueError("同一仓库有额外插件使用不同版本，请先检查插件锁文件")
+            raise ValueError(tr("Another plugin in this repository uses a different revision. Check the plugin lock file."))
     # Only retire a checkout that belongs entirely to our two old bindings.
     # Include it in the transaction so restoring the backup restores the old links.
     retire = ()
     if any(plugins.get(key, {}).get("repo") == OLD_URL for key in IDS):
         old = home / OLD_CHECKOUT
         if old.is_symlink():
-            raise ValueError("旧插件仓库是符号链接，已停止迁移")
+            raise ValueError(tr("Legacy checkout is a symlink. Migration stopped."))
         if old.exists():
             if (not (old / ".git").is_dir()
                     or git("-C", old, "config", "--get", "remote.origin.url") != OLD_URL
                     or git("-C", old, "status", "--porcelain")
                     or any(plugins.get(key, {}).get("commit") != git("-C", old, "rev-parse", "HEAD")
                            for key in IDS if plugins.get(key, {}).get("repo") == OLD_URL)):
-                raise ValueError("旧插件仓库来源、版本异常或有本地修改，保留原文件")
+                raise ValueError(tr("Unexpected legacy source, revision or local edits. Existing files preserved."))
             other = any(k not in IDS and v.get("repo") == OLD_URL for k, v in plugins.items())
             links = (home / DIRECTORY).iterdir()
             if not other and not any(link.is_symlink() and link.name not in IDS
@@ -152,7 +155,7 @@ def stage_plugins(root, home, stage):
         if (existing.is_symlink() or not (existing / ".git").is_dir()
                 or git("-C", existing, "config", "--get", "remote.origin.url") != URL
                 or dirty(existing)):
-            raise ValueError(f"已有仓库来源异常或存在未提交的改动，未覆盖 {existing}")
+            raise ValueError(tr("Unexpected repository source or uncommitted changes. Kept {0}").format(existing))
         if git("-C", existing, "rev-parse", "HEAD") == commit:
             source = str(existing)
     # Clone without alternates or hardlinks so backups remain self-contained.
@@ -164,5 +167,5 @@ def stage_plugins(root, home, stage):
         link.symlink_to(Path(".repos") / REPO_ID / name, target_is_directory=True)
         link.with_suffix(".meta").write_text(f"repo={URL}\npath={name}\nrepodir={REPO_ID}", encoding="utf-8")
     (stage / LOCK).write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("插件仓库已验证", verify(stage)[:12])
+    print(tr("Plugin checkout verified"), verify(stage)[:12])
     return retire

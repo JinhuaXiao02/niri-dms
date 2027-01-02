@@ -9,6 +9,11 @@ import shutil
 import sys
 import tempfile
 
+def message(en, zh):
+    code = os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")
+    return zh if code.lower().split(".")[0].replace("-", "_").split("_")[0] == "zh" else en
+
+
 HERE = Path(__file__).resolve().parent
 if __package__:
     from modules.shell import colors
@@ -149,8 +154,8 @@ def main():
     parser = argparse.ArgumentParser(prog="niriflow fastfetch")
     parser.add_argument("--greeting", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--layout", choices=("full", "brief", "compact"), default="full")
-    parser.add_argument("--show-ip", action="store_true", help="本次显示局域网 IPv4")
-    parser.add_argument("--config", action="store_true", help="输出本次生成的 JSON 配置")
+    parser.add_argument("--show-ip", action="store_true", help=message("Show LAN IPv4 for this run", "本次显示局域网 IPv4"))
+    parser.add_argument("--config", action="store_true", help=message("Print the generated JSON configuration", "输出本次生成的 JSON 配置"))
     args = parser.parse_args()
     prefs = json.loads((HERE / "settings.json").read_text())
     marker = None
@@ -198,4 +203,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, KeyError, OSError) as exc:
-        sys.exit(f"Fastfetch 启动失败，{exc}")
+        sys.exit(message("Could not start Fastfetch: ", "Fastfetch 启动失败，") + str(exc))

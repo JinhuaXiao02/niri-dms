@@ -18,7 +18,7 @@ exit 91
 MOCK
 chmod +x "$sandbox/bin/"*
 for v in none kvm oracle docker; do
-    VIRT=$v ./install.sh --vmware-only | grep -q '跳过'
+    NIRIFLOW_INSTALL_LANG=zh VIRT=$v ./install.sh --vmware-only | grep -q '跳过'
 done
 [[ -z $(ls -A "$HOME") ]]
 export VIRT=vmware

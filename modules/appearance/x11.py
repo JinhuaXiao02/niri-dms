@@ -70,7 +70,7 @@ class Bridge:
             self.previous.change_attributes(event_mask=X.PropertyChangeMask)
             self.scale = self.read_scale()
             if not self.scale:
-                print("保留现有 XSettings 管理器", flush=True)
+                print("Keeping the existing XSettings manager", flush=True)
                 return
         self.window = self.root.create_window(-1, -1, 1, 1, 0, X.CopyFromParent,
                                               event_mask=X.PropertyChangeMask)

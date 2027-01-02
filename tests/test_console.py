@@ -55,7 +55,7 @@ install_packages() {
 
     def invoke(self, *args, term="linux", lang="auto", answers=ANSWERS, rc=0, **extra):
         env = dict(PATH=str(self.bin), HOME=str(self.base), TERM=term,
-                   NIRIFLOW_INSTALL_LANG=lang, **extra)
+                   NIRIFLOW_INSTALL_LANG=lang, LANG=extra.pop("LANG", "zh_CN.UTF-8"), **extra)
         master, slave = pty.openpty()
         try:
             if answers is not None:
@@ -77,6 +77,13 @@ install_packages() {
                 self.assertEqual(out.isascii(), english, out)
                 self.assertIn("Choose a terminal" if english else "选择终端", out)
                 self.assertIn(EXPECTED, out)
+
+    def test_locale_and_explicit_override(self):
+        for locale in ("en_US.UTF-8", "fr_FR.UTF-8", "C.UTF-8"):
+            self.assertIn("Choose a terminal", self.invoke(term="xterm", LANG=locale))
+        self.assertIn("选择终端", self.invoke(term="xterm", LANG="en_US.UTF-8", LC_MESSAGES="zh_CN"))
+        self.assertIn("Usage:", self.invoke("--lang", "en", "--help", answers=None))
+        self.assertIn("用法", self.invoke("--lang", "zh", "--help", answers=None, LANG="en_US"))
 
     def test_device_and_retries(self):
         self.stub("tty", "echo /dev/tty3")

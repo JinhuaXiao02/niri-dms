@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from core.i18n import tr
 
 NIRI = ".config/niri/config.kdl"
 SESSION = ".local/state/dms/session.json"
@@ -22,7 +23,7 @@ def selection():
     apps = tuple(DESKTOP) if choice == "both" else (choice,)
     default = os.getenv("NIRI_DMS_DEFAULT", apps[0])
     if default not in apps or any(app not in DESKTOP for app in apps):
-        raise ValueError("终端选择无效")
+        raise ValueError(tr("Invalid terminal selection"))
     return apps, default
 
 
@@ -38,10 +39,10 @@ def configure_niri(text, default):
     text, env = re.subn(r'(?m)^([ \t]*TERMINAL )"(?:kitty|ghostty)"[ \t]*$',
                         rf'\1"{default}"', text)
     text, bind = re.subn(
-        r'(?m)^([ \t]*Ctrl\+Alt\+T hotkey-overlay-title="Open a Terminal: )(?:Kitty|Ghostty)" \{ spawn "(?:kitty|ghostty)"; \}$',
+        r'(?m)^([ \t]*Ctrl\+Alt\+T hotkey-overlay-title="(?:Open a Terminal: |打开终端：))(?:Kitty|Ghostty)" \{ spawn "(?:kitty|ghostty)"; \}$',
         rf'\1{default.title()}" {{ spawn "{default}"; }}', text)
     if env != 1 or bind != 1:
-        raise ValueError("未找到唯一的项目 TERMINAL 和 Ctrl+Alt+T 配置，请检查 Niri 自定义快捷键")
+        raise ValueError(tr("Expected one managed TERMINAL and Ctrl+Alt+T binding. Check custom shortcuts."))
     return text
 
 
@@ -56,7 +57,7 @@ def prepare(root, home, stage, apps, default):
     for name in files + (LIST,):
         path = home / name
         if path.is_symlink() or path.parent.is_symlink() or not path.parent.resolve().is_relative_to(home):
-            raise ValueError(f"请先检查终端配置链接，未覆盖 {path}")
+            raise ValueError(tr("Check the terminal configuration link. Kept {0}").format(path))
         (stage / name).parent.mkdir(parents=True, exist_ok=True)
 
     def previous(name):

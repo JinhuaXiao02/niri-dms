@@ -9,13 +9,14 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr
 from core import compatibility, plugins, resources
 from modules.rdp.dpms import build
 
 ROOT = resources.ROOT
 TOOLS = ("build-lamco-disconnect.sh", "lamco-capture.py", "lamco-cursor.py",
          "lamco-desktop.py", "capture_gate.rs")
-NAMES = {"niri": "Niri 防窥", "lamco": "Lamco 远程桌面"}
+NAMES = {"niri": tr("Niri privacy"), "lamco": tr("Lamco Remote Desktop")}
 
 
 def fingerprint():
@@ -33,7 +34,7 @@ def check_niri(work):
     build.compile_binary(work, out)
     binary = out / "niri-dpms"
     if not build.current(out) or subprocess.check_output([binary, "--version"], text=True).strip() != build.VERSION:
-        raise ValueError("Niri 补丁产物或版本不符")
+        raise ValueError(tr("Unexpected Niri patch build or version"))
     subprocess.run([binary, "validate", "-c", ROOT / ".config/niri/config.kdl"], check=True, timeout=30)
 
 
@@ -46,7 +47,7 @@ def check_lamco(work):
     binary, = work.glob("dms-lamco.*/target/release/lamco-rdp-server")
     version = compatibility.baselines()["lamco-rdp-server"]
     if subprocess.check_output([binary, "--version"], text=True, timeout=15).splitlines()[0] != "lamco-rdp-server " + version:
-        raise ValueError("Lamco 补丁产物版本不符")
+        raise ValueError(tr("Unexpected Lamco patch version"))
     subprocess.run(["rustc", "--edition", "2024", "--test", "capture_gate.rs", "-o", "gate"],
                    cwd=work, check=True)
     subprocess.run([work / "gate"], cwd=work, check=True, timeout=30)
@@ -54,7 +55,7 @@ def check_lamco(work):
 
 def run(name):
     if name not in NAMES or os.geteuid() == 0:
-        raise ValueError("请用普通用户选择 niri 或 lamco")
+        raise ValueError(tr("Choose niri or lamco as a regular user"))
     os.umask(0o077)
     os.environ.setdefault("CARGO_BUILD_JOBS", "3")
     # Keep the desktop and its session bus out of the smoke tests.
@@ -64,9 +65,9 @@ def run(name):
     root.mkdir(parents=True, mode=0o700, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="patch-test-", dir=root) as tmp:
         if shutil.disk_usage(tmp).free < 3 * 1024**3:
-            raise ValueError("补丁构建测试至少需要 3 GiB 可用空间")
+            raise ValueError(tr("Patch tests require at least 3 GiB of free space"))
         (check_niri if name == "niri" else check_lamco)(Path(tmp))
-    print(NAMES[name] + " 构建及自检通过，未安装")
+    print(NAMES[name] + tr(" built and tested successfully. No files installed."))
 
 
 if __name__ == "__main__":

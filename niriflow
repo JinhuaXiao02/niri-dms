@@ -2,6 +2,10 @@
 set -euo pipefail
 original_dir=$PWD
 cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+. ./core/console.sh
+case "${1:---help}" in
+    -h|--help|help|appearance|search|emoji|fastfetch) install_language ;;
+esac
 action=${1:---help}
 if (( $# )); then shift; fi
 case "$action" in
@@ -13,12 +17,12 @@ case "$action" in
     emoji)
         [[ $# == 0 ]] || exit 2
         tool=$HOME/.config/dms/plugins/flowSearch/launcher.py
-        [[ -f $tool ]] || { echo '请先运行 ./niriflow search install' >&2; exit 1; }
+        [[ -f $tool ]] || { install_text '请先运行 ./niriflow search install' 'Run ./niriflow search install first' >&2; exit 1; }
         exec python3 -IB "$tool" emoji ;;
     search)
         if [[ ${1:-} == install ]]; then shift; exec ./install.sh --search-only "$@"; fi
         tool=$HOME/.config/dms/plugins/flowSearch/search.py
-        [[ -f $tool ]] || { echo '请先运行 ./niriflow search install' >&2; exit 1; }
+        [[ -f $tool ]] || { install_text '请先运行 ./niriflow search install' 'Run ./niriflow search install first' >&2; exit 1; }
         cd -- "$original_dir"
         exec python3 -IB "$tool" "$@" ;;
     terminal) exec ./install.sh --terminal-only "$@" ;;
@@ -26,19 +30,19 @@ case "$action" in
         case "${1:-status}" in
             install)
                 python3 -IB -c 'from gi.repository import Gio, GLib; import Xlib' || {
-                    echo '请先安装 PyGObject 和 python-xlib，详见 modules/appearance/README.md' >&2
+                    install_text '请先安装 PyGObject 和 python-xlib，详见 modules/appearance/README.md' 'Install PyGObject and python-xlib first. See modules/appearance/README.md.' >&2
                     exit 1
                 }
                 exec python3 -IB core/installer.py --appearance-only ;;
             status) exec systemctl --user --no-pager status niriflow-appearance.service ;;
-            *) echo '用法 ./niriflow appearance [install|status]' >&2; exit 2 ;;
+            *) install_text '用法 ./niriflow appearance [install|status]' 'Usage: ./niriflow appearance [install|status]' >&2; exit 2 ;;
         esac ;;
     fcitx5) exec ./install.sh --fcitx5-only "$@" ;;
     fonts) exec ./install.sh --fonts-only "$@" ;;
     fastfetch)
         if [[ ${1:-} == install ]]; then shift; exec ./install.sh --fastfetch-only "$@"; fi
         tool=$HOME/.local/lib/niriflow/fastfetch/show.py
-        [[ -f $tool ]] || { echo '请先运行 ./niriflow fastfetch install' >&2; exit 1; }
+        [[ -f $tool ]] || { install_text '请先运行 ./niriflow fastfetch install' 'Run ./niriflow fastfetch install first' >&2; exit 1; }
         exec python3 -IB "$tool" "$@" ;;
     shell) exec ./install.sh --shell-only "$@" ;;
     xwayland) exec ./install.sh --xwayland-only "$@" ;;
@@ -50,7 +54,7 @@ case "$action" in
         ./install.sh --plugins-only
         exec python3 -IB core/maintenance.py migrate-origin ;;
     version|--version) exec python3 -I -c 'import json; print("NiriFlow", json.load(open("compatibility/versions.json"))["version"])' ;;
-    help|-h|--help) echo 'NiriFlow · Niri + DMS
+    help|-h|--help) install_text 'NiriFlow · Niri + DMS
   install    初次安装                 terminal   终端选择
   appearance 查看外观同步状态，appearance install 单独安装
   fcitx5     补齐候选框外观和 Rime 默认设置
@@ -67,6 +71,23 @@ case "$action" in
   update     升级系统包               upgrade    只更新项目仓库
   migrate    同步插件和仓库地址       restore    列出或恢复备份
   sync       预览可公开的设置         version    版本
-更新参数见 ./niriflow update --help。默认使用 stable 通道。' ;;
-    *) echo '未知命令，请运行 ./niriflow --help' >&2; exit 2 ;;
+更新参数见 ./niriflow update --help。默认使用 stable 通道。' 'NiriFlow · Niri + DMS
+  install    Install the desktop       terminal   Select a terminal
+  appearance View sync status or run appearance install
+  fcitx5     Configure Fcitx5 candidates and Rime defaults
+  fonts      Choose fonts (Inter and JetBrains Mono by default)
+  shell      Select a shell and prompt. Use --rollback to revert.
+             shell --prompt-style capsule|powerline|line
+             shell --prompt-effects auto|full|off
+  fastfetch  Show system info. Use fastfetch install to set startup behavior.
+  emoji      Open the emoji picker (Ctrl+.)
+  search     Use search open, search install or search status
+  xwayland   Install adaptive X11 title bars. Use --rollback to revert.
+  deps       Inspect cache. Use --upstream to check releases or --fetch bibata to download.
+  doctor     Check versions and settings     rdp      Set up Lamco
+  update     Upgrade system packages         upgrade  Update project code
+  migrate    Sync plugins and origins        restore  List or restore backups
+  sync       Preview portable settings       version  Show version
+Run ./niriflow update --help for options. The default channel is stable.' ;;
+    *) install_language; install_text '未知命令，请运行 ./niriflow --help' 'Unknown command. Run ./niriflow --help' >&2; exit 2 ;;
 esac

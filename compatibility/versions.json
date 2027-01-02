@@ -16,12 +16,12 @@
     {"niri": "26.12", "dms": "2.2.2", "environment": "Fedora 45 x86_64 / VMware"}
   ],
   "components": {
-    "starship": {"version": "1.28.1", "policy": "tested", "feature": "DMS 动态提示符"},
-    "kitty": {"version": "0.51.1", "policy": "exact", "feature": "Wayland 自绘标题栏"},
-    "ghostty": {"version": "1.4.0", "policy": "tested", "feature": "GTK 标题栏"},
-    "lamco-rdp-server": {"version": "1.4.6", "policy": "exact", "feature": "主动断开、采集恢复、自动锁屏和鼠标适配"},
-    "xwayland-satellite": {"version": "0.8.3", "policy": "exact", "feature": "X11 动态标题栏"},
-    "vmware-toolbox-cmd": {"version": "13.1.10", "policy": "tested", "feature": "VMware 剪贴板"}
+    "starship": {"version": "1.28.1", "policy": "tested", "feature": "Dynamic prompt"},
+    "kitty": {"version": "0.51.1", "policy": "exact", "feature": "Wayland title bar"},
+    "ghostty": {"version": "1.4.0", "policy": "tested", "feature": "GTK title bar"},
+    "lamco-rdp-server": {"version": "1.4.6", "policy": "exact", "feature": "Disconnect, capture recovery, locking and cursor support"},
+    "xwayland-satellite": {"version": "0.8.3", "policy": "exact", "feature": "Adaptive X11 title bars"},
+    "vmware-toolbox-cmd": {"version": "13.1.10", "policy": "tested", "feature": "VMware clipboard"}
   },
   "upstream": {
     "sarasa": "be5invis/Sarasa-Gothic",

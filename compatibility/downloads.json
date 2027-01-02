@@ -136,15 +136,15 @@
       },
       "tools/use-lamco-disconnect.sh": {
         "path": "tools/use-lamco-disconnect.sh",
-        "sha256": "43541227851f5e2edef286931693dedc1a8c5119fbc6a1144efd66eb09ba406f"
+        "sha256": "d34bae9f8d0e1367bc769b2098ce07c4b9a0e5cb716a51c7b0978c69e9c3e4ed"
       },
       "rdp/privacy.py": {
         "path": "remoteDesktop/privacy.py",
-        "sha256": "27455727e5cfe85e849bb29ab54fd3a42b5ce0b6ee9dd0995e3d37b38b30522d"
+        "sha256": "312d9c415ccfafefbb221dff65754214c6c707994d828b4b7a068742bd3a07da"
       },
       "rdp/rdp.py": {
         "path": "remoteDesktop/rdp.py",
-        "sha256": "9f9a443cf0062cbea5a20812a9e1f097323097878ffde0954ff50e560a6b1177"
+        "sha256": "4d28a569178713d29ebc01705768b3711677dc3db8054deab6706c4c08246402"
       },
       "rdp/experimental-session": {
         "path": "remoteDesktop/experimental-session",

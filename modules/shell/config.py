@@ -13,6 +13,7 @@ from modules.shell import effects, styles
 from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
 from modules.terminals import config as terminals
+from core.i18n import tr
 
 LIB = ".local/lib/niriflow/shell"
 FILES = ("bashrc", "init.sh", "init.fish", "zshenv", "zshrc")
@@ -33,7 +34,7 @@ def managed_starship(dst):
     existing = shutil.which("starship")
     if existing and Path(existing).parent != Path.home() / LIB:
         subprocess.run([existing, "--version"], check=True, stdout=subprocess.DEVNULL, timeout=5)
-        print("复用现有 Starship。")
+        print(tr("Reusing Starship."))
         return
     key = "starship-" + os.uname().machine
     archive = resources.fetch(key)
@@ -41,11 +42,11 @@ def managed_starship(dst):
         with tarfile.open(archive, "r:gz") as tar:
             member = tar.getmember("starship")
             if not member.isfile() or not 0 < member.size <= 64 << 20:
-                raise ValueError("Starship 文件异常")
+                raise ValueError(tr("Unexpected Starship file"))
             with tar.extractfile(member) as stream, dst.open("xb") as output:
                 shutil.copyfileobj(stream, output)
     except (tarfile.TarError, EOFError, KeyError) as exc:
-        raise ValueError("Starship 归档不可用") from exc
+        raise ValueError(tr("Invalid Starship archive")) from exc
     dst.chmod(0o700)
     subprocess.run([dst, "--version"], check=True, stdout=subprocess.DEVNULL)
 
@@ -55,7 +56,7 @@ def stage_style(root, home, stage, *, installed=False, meslo=False):
     if installed and (previous.is_symlink() or not previous.resolve().is_relative_to(home)
                       or not (previous / ".managed").is_file()
                       or any((home / f).is_symlink() for f in STYLE_FILES)):
-        raise ValueError("请检查现有的 NiriFlow Starship 目录")
+        raise ValueError(tr("Check the existing NiriFlow Starship directory"))
     icons = meslo or bool(fonts.icon_family(home, stage))
     if not icons and shutil.which("fc-list"):
         # The first monospace fallback can be a CJK font even with Nerd Fonts installed.
@@ -69,14 +70,14 @@ def stage_style(root, home, stage, *, installed=False, meslo=False):
     text = styles.build((source / "starship.toml").read_text(), style, icons)
     shutil.copyfile(source / "colors.py", target / "colors.py")
     (target / "starship.toml").write_text(text)
-    print("Starship", style, "·", "Nerd Font" if icons else "文字图标")
+    print("Starship", style, "·", "Nerd Font" if icons else tr("Text symbols"))
 
 
 def stage_runtime(root, home, stage):
     previous = home / LIB
     if (previous.is_symlink() or not previous.parent.resolve().is_relative_to(home)
             or (previous.exists() and not (previous / ".managed").is_file())):
-        raise ValueError(f"保留现有的非项目目录 {previous}")
+        raise ValueError(tr("Kept existing unmanaged directory {0}").format(previous))
     target = stage / LIB
     target.mkdir(parents=True)
     for name in FILES:
@@ -98,14 +99,14 @@ def strip_block(text):
     hook = "|".join(map(re.escape, effects.HOOKS.values()))
     pattern = rf"(?m)^{BEGIN}\n(?:env (?:= )?ZDOTDIR=[^\n]+\n)?(?:shell |command = )[^\n]+\n(?:(?:{hook})\n)?{END}\n?"
     if text.count(BEGIN) != 1 or text.count(END) != 1 or not re.search(pattern, text):
-        raise ValueError("终端的 NiriFlow Shell 配置块异常，请先检查")
+        raise ValueError(tr("Unexpected NiriFlow shell block in terminal configuration. Check it first."))
     return re.sub(pattern, "", text)
 
 
 def command(shell, starship, home, kitty, greeting=False):
     program = shutil.which(shell) if shell in SHELLS else None
     if not program or not os.path.isabs(program):
-        raise ValueError(f"请先安装 {shell}，或选择保留当前 Shell")
+        raise ValueError(tr("Install {0} first or keep the current shell").format(shell))
     args, env = [program], ""
     if starship or greeting:
         startup = (fetch.LIB + ("/starship" if starship else "")) if greeting else LIB
@@ -121,7 +122,7 @@ def command(shell, starship, home, kitty, greeting=False):
             env = ("env " if kitty else "env = ") + f"ZDOTDIR={home / startup}\n"
     cmd = shlex.join(args)
     if any(c in cmd + str(home) for c in "\r\n$"):
-        raise ValueError("Shell 路径包含不支持的字符")
+        raise ValueError(tr("Unsupported characters in shell path"))
     if kitty:
         return env + "shell " + cmd
     # Ghostty direct: does not parse quoted arguments or spaces in paths.
@@ -145,7 +146,7 @@ def prepare(root, home, stage, apps, *, standalone=False):
         name = mains[app]
         path, target = home / name, stage / name
         if path.is_symlink() or path.parent.is_symlink() or not path.parent.resolve().is_relative_to(home):
-            raise ValueError(f"请检查终端配置链接 {path}")
+            raise ValueError(tr("Check the terminal configuration link {0}").format(path))
         source = path if standalone else target
         text = source.read_text() if source.exists() else ""
         clean = strip_block(text)
@@ -162,7 +163,7 @@ def prepare(root, home, stage, apps, *, standalone=False):
                 if lines:
                     args = shlex.split(lines[-1].removeprefix("direct:").removeprefix("shell:exec "))
                     if not args or (len(args) > 1 and clean == text) or Path(args[0]).name not in SHELLS:
-                        raise ValueError(f"{path} 已指定程序，请明确选择 --shell fish、bash 或 zsh")
+                        raise ValueError(tr("{0} already specifies a program. Choose --shell fish, bash or zsh explicitly.").format(path))
                     shell = Path(args[0]).name
             managed = text.partition(BEGIN)[2].partition(END)[0]
             greeting = mode != "keep" or fetch.LIB + "/" in managed

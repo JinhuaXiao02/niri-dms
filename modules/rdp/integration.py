@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from core import backup, resources, compatibility
+from core import backup, resources, compatibility, shortcuts
 from modules.rdp.dpms import build
 from core.backup import HOME, ROOT, BACKUPS, exists
 
@@ -62,7 +62,7 @@ ALLOWED = set((*DPMS_FILES, *DPMS_BINARY, *LAMCO, *FILES, UNIT, WANTS, OVERRIDE,
 BIRI = "[Service]\nExecStart=\nExecStart=%h/.local/lib/niriflow/rdp-privacy/experimental-session\nExecStartPost=-/usr/bin/unlink %h/.local/lib/niriflow/rdp-privacy/login-pending\n"
 POINTER = "[Service]\nEnvironment=NIRIFLOW_RDP_CURSOR=platform\n"
 KEYS = """binds {
-    Ctrl+Alt+Escape repeat=false allow-inhibiting=false allow-when-locked=true hotkey-overlay-title="断开当前远程连接或取消预览" { spawn "python3" "-IB" "{{HELPER}}" "emergency"; }
+    Ctrl+Alt+Escape repeat=false allow-inhibiting=false allow-when-locked=true hotkey-overlay-title="Disconnect remote session or cancel preview" { spawn "python3" "-IB" "{{HELPER}}" "emergency"; }
 }
 """
 
@@ -256,7 +256,7 @@ def stage_files(stage, backend, distro):
         raise ValueError("Custom NIRI_CONFIG outside ~/.config/niri; refusing to replace it")
     hook = default.is_file() and HOOK in default.read_text().splitlines()
     path = str(HOME / LIB / "privacy.py")
-    keys = KEYS.replace('"{{HELPER}}"', json.dumps(path, ensure_ascii=False))
+    keys = shortcuts.localize(KEYS).replace('"{{HELPER}}"', json.dumps(path, ensure_ascii=False))
     if hook:
         write(stage / KEY, "// NiriFlow RDP\n" + keys)
     original_include = "include " + json.dumps(str(original), ensure_ascii=False) + "\n"

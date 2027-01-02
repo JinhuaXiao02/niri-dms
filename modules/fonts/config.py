@@ -9,6 +9,7 @@ import subprocess
 
 from core import resources
 from modules.terminals import config as terminals
+from core.i18n import tr
 
 PROFILES = {
     "modern": ("Inter", "JetBrains Mono"),
@@ -62,7 +63,7 @@ def ready():
 def safe(home, name):
     path = home / name
     if path.is_symlink() or not path.parent.resolve().is_relative_to(home):
-        raise ValueError(f"请检查字体配置路径 {path}")
+        raise ValueError(tr("Check font configuration path {0}").format(path))
     return path
 
 
@@ -83,11 +84,11 @@ def provision(root, home, stage, profile):
         dest = FILES + "/" + key
         old = safe(home, dest)
         if old.exists() and not (old / ".managed").is_file():
-            raise ValueError(f"保留非项目字体目录 {old}")
+            raise ValueError(tr("Kept unmanaged font directory {0}").format(old))
         asset = resources.catalog()[key]
         if (os.getenv("NIRIFLOW_DOWNLOADS_OFFLINE") == "1"
                 and not (resources.cache_root() / asset.sha256).exists()):
-            print(f"离线缓存里缺少 {family}，将选择可用字体。")
+            print(tr("{0} missing from offline cache. Using available fonts.").format(family))
             continue
         archive = resources.fetch(key)
         target = stage / dest
@@ -99,7 +100,7 @@ def provision(root, home, stage, profile):
                 subprocess.run(["7z", "x", "-so", str(archive), file], stdout=stream, check=True)
         check = subprocess.check_output(["fc-query", "-f", "%{family}\\n", str(target / file)], text=True)
         if family not in check:
-            raise ValueError(f"字体校验失败 {family}")
+            raise ValueError(tr("Font verification failed for {0}").format(family))
         shutil.copyfile(source / (key.title() + "-LICENSE.txt"), target / "LICENSE.txt")
         (target / ".managed").touch()
         available.add(family)
@@ -156,15 +157,15 @@ def stage_profile(root, home, stage):
     ui, mono = PROFILES[profile]
     old = safe(home, STATE)
     if old.exists() and not (old / ".managed").is_file():
-        raise ValueError(f"保留非项目目录 {old}")
+        raise ValueError(tr("Kept unmanaged directory {0}").format(old))
     available, extra = provision(root, home, stage, profile)
     for name in (ui, mono, CJK, MONO_CJK, EMOJI):
         if name not in available:
-            print(f"本机未检测到 {name}，将使用字体回退。")
+            print(tr("{0} not installed. Using font fallback.").format(name))
     icon = next((f for f in (SYMBOLS, "MesloLGS Nerd Font", "JetBrainsMono Nerd Font")
                  if f in available), "")
     if not icon:
-        print("未检测到独立图标字体，使用系统回退。")
+        print(tr("No dedicated icon font found. Using system fallback."))
     zh = mono if profile == "cjk" and mono in available else MONO_CJK
     ligatures = os.getenv("NIRIFLOW_LIGATURES", "off")
     kc, gc = terminal_configs(mono, zh, icon, ligatures == "on")
@@ -175,7 +176,7 @@ def stage_profile(root, home, stage):
         dest = FILES + "/kitty-fetch"
         previous = safe(home, dest)
         if previous.exists() and not (previous / ".managed").is_file():
-            raise ValueError(f"保留非项目字体目录 {previous}")
+            raise ValueError(tr("Kept unmanaged font directory {0}").format(previous))
         source = stage / FILES / "symbols/SymbolsNerdFont-Regular.ttf"
         mapping = fetch_icons.prepare(root, stage, source, dest)
         if mapping:
@@ -196,7 +197,7 @@ def stage_profile(root, home, stage):
         else:
             text = ini(text, "Settings", {"gtk-font-name": ui + " 10"})
         store(stage, name, text)
-    print(f"字体方案 {profile} · {ui} / {mono} / {zh} / {icon or '系统图标'}")
+    print(tr("Font profile {0} · {1} / {2} / {3} / {4}").format(profile, ui, mono, zh, icon or tr('System icons')))
     return COMMON + extra
 
 
@@ -281,7 +282,7 @@ def activate(stage, backup):
     previous = backup / "desktop-fonts.json"
     if not previous.exists():
         if (stage / "desktop-fonts.json").exists():
-            raise ValueError("请在原用户的 D-Bus 会话内恢复桌面字体")
+            raise ValueError(tr("Restore desktop fonts in the original user’s D-Bus session"))
         return
     restore = stage / "desktop-fonts.json"
     if restore.is_file():

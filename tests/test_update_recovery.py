@@ -73,7 +73,7 @@ class Recovery(unittest.TestCase):
                 self.pins.write_text("partial")
                 raise RuntimeError()
         plan = undo.review(self.state, self.git)
-        self.assertEqual(plan["actions"], ["DMS 插件"])
+        self.assertEqual(plan["actions"], [undo.tr("DMS plugins")])
         undo.restore(self.state, self.git, plan)
         self.assertEqual(self.pins.read_text(), "old")
 

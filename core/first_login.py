@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 from modules.fcitx5 import config as fcitx
+from core.i18n import tr
 
 COMMAND = ".local/bin/niriflow"
 LOCALE = ".config/systemd/user/niri.service.d/90-niriflow-locale.conf"
@@ -29,7 +30,7 @@ def stage_defaults(root, home, stage, system=Path("/"), *, command_only=False):
         if live.exists() or live.is_symlink():
             return
         if not live.parent.resolve().is_relative_to(home):
-            print(f"保留外部配置目录，不写入 {name}")
+            print(tr("Preserving an external configuration directory. Skipping {0}").format(name))
             return
         dest = stage / name
         dest.parent.mkdir(parents=True, exist_ok=True)

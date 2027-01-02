@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 from modules.fonts import config as fonts
+from core.i18n import tr
 
 LIB = ".local/lib/niriflow/fastfetch"
 MODES = ("always", "once", "manual")
@@ -11,13 +12,13 @@ MODES = ("always", "once", "manual")
 
 def prepare(root, home, stage, mode, ip):
     if mode not in MODES or ip not in ("keep", "show", "hide"):
-        raise ValueError("无效的 Fastfetch 选项")
+        raise ValueError(tr("Invalid Fastfetch option"))
     old = home / LIB
     if (old.is_symlink() or not old.parent.resolve().is_relative_to(home)
             or (old.exists() and not (old / ".managed").is_file())):
-        raise ValueError(f"保留非项目目录 {old}")
+        raise ValueError(tr("Kept unmanaged directory {0}").format(old))
     if not shutil.which("fastfetch"):
-        raise ValueError("请先安装 fastfetch")
+        raise ValueError(tr("Install fastfetch first"))
     prefs = old / "settings.json"
     previous = json.loads(prefs.read_text()) if prefs.is_file() else {}
     reveal = (previous.get("ip") is True) if ip == "keep" else ip == "show"
@@ -54,5 +55,5 @@ def prepare(root, home, stage, mode, ip):
     (dest / ".managed").touch()
     (dest / "settings.json").write_text(json.dumps(
         {"mode": mode, "ip": reveal, "icons": icons}, indent=2) + "\n")
-    print("Fastfetch", mode, "·", "显示局域网 IP" if reveal else "隐藏 IP",
-          "·", {"nerd": "Nerd Font", "awesome": "Font Awesome"}.get(icons, "文字标签"))
+    print("Fastfetch", mode, "·", tr("Show LAN IP") if reveal else tr("Hide IP"),
+          "·", {"nerd": "Nerd Font", "awesome": "Font Awesome"}.get(icons, tr("Text labels")))

@@ -15,11 +15,11 @@ kitty_user_release() (
     case "$(uname -m)" in
         x86_64) arch=x86_64 ;;
         aarch64) arch=arm64 ;;
-        *) echo "当前架构没有对应的 Kitty $kitty_baseline 官方包。" >&2; exit 1 ;;
+        *) install_text "当前架构没有对应的 Kitty $kitty_baseline 官方包。" "No official Kitty $kitty_baseline package for this architecture." >&2; exit 1 ;;
     esac
     for cmd in "$app" "$HOME/.local/bin/kitty" "$HOME/.local/bin/kitten"; do
         if [[ -e $cmd || -L $cmd ]]; then
-            echo "已有自定义路径，未覆盖 $cmd。请先核对 Kitty 安装或使用 --config-only。" >&2
+            install_text "已有自定义路径，未覆盖 $cmd。请先核对 Kitty 安装或使用 --config-only。" "Custom path detected. Kept $cmd. Check Kitty or use --config-only." >&2
             exit 1
         fi
     done
@@ -43,26 +43,26 @@ prepare_kitty_backend() {
     version=$(kitty --version | awk 'NR==1 {print $2}')
     if [[ $version != "$kitty_baseline" ]]; then
         if [[ $(printf '%s\n' "$kitty_baseline" "$version" | sort -V | head -1) == "$kitty_baseline" ]]; then
-            echo "保留较新的 Kitty $version，使用其原生标题栏。自定义绘制只适配 $kitty_baseline。" >&2
+            install_text "保留较新的 Kitty $version，使用其原生标题栏。自定义绘制只适配 $kitty_baseline。" "Keeping Kitty $version and its native title bar. Custom rendering targets $kitty_baseline." >&2
             return
         fi
-        echo "系统 Kitty 版本较早，同时安装官方 $kitty_baseline 到 ~/.local/opt。"
+        install_text "系统 Kitty 版本较早，同时安装官方 $kitty_baseline 到 ~/.local/opt。" "Installing Kitty $kitty_baseline under ~/.local/opt alongside the older system version."
         kitty_build_deps
         kitty_user_release "$work"
         hash -r
     fi
-    [[ $(kitty --version) == "kitty $kitty_baseline "* ]] || { echo '未找到匹配的 Kitty。' >&2; return 1; }
+    [[ $(kitty --version) == "kitty $kitty_baseline "* ]] || { install_text "未找到匹配的 Kitty。" "Matching Kitty version not found." >&2; return 1; }
     stock=$(kitty +runpy 'from kitty.constants import glfw_path; print(glfw_path("wayland"))')
     if [[ -e $cached || -L $cached ]]; then
         if [[ -L $cached || ! -f $cached/titlebar.py || ! -f $cached/glfw-wayland.so ]] ||
             ! diff -Zq "$module/titlebar.patch" "$cached/titlebar.patch"; then
-            echo "已有其他标题栏配置，请先检查 $cached。" >&2
+            install_text "已有其他标题栏配置，请先检查 $cached。" "Check existing title bar configuration at $cached" >&2
             return 1
         fi
         if grep -Fq "$(sha256sum <"$stock" | cut -d' ' -f1)" "$cached/titlebar.py" &&
            grep -Fq "$(sha256sum <"$cached/glfw-wayland.so" | cut -d' ' -f1)" "$cached/titlebar.py"; then
             export NIRI_DMS_REUSE_BAR=1
-            echo 'Kitty 标题栏与当前程序匹配，复用本地构建。'
+            install_text "Kitty 标题栏与当前程序匹配，复用本地构建。" "Reusing the matching Kitty title bar build."
             return
         fi
     fi

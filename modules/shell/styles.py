@@ -1,5 +1,6 @@
 """Build a single Starship file at installation time, without per-prompt scripts."""
 import re
+from core.i18n import tr
 
 # Keep each optional tool's delimiters inside its module. They disappear with it.
 TOOLS = {"python": " ($version)( · $virtualenv)", "conda": "󱔎 $environment",
@@ -48,7 +49,7 @@ def formats(style):
         )
         tool = " [·](faint) [{}](mint)"
     else:
-        raise ValueError("未知的 Starship 样式")
+        raise ValueError(tr("Unknown Starship style"))
     parts.update({key: tool.format(value) for key, value in TOOLS.items()})
     return parts
 

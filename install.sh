@@ -3,6 +3,10 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 umask 077
 . ./core/console.sh
+if [[ ${1:-} == --lang ]]; then
+    NIRIFLOW_INSTALL_LANG=${2:?Usage: ./install.sh --lang auto|en|zh}
+    shift 2
+fi
 install_language
 
 choice=
@@ -139,11 +143,11 @@ An existing login manager is kept. New RDP installations start disabled.
   --fastfetch always|once|manual|keep  --fastfetch-ip show|hide
   --playerctl install|skip  Reuse if present. Media keys need playerctl.
 
-Set NIRIFLOW_INSTALL_LANG to auto, en or zh to select the menu language.
+Use ./install.sh --lang auto|en|zh or set NIRIFLOW_INSTALL_LANG to select the menu language.
 HELP
             exit 0
         fi
-        echo '安装菜单语言可通过 NIRIFLOW_INSTALL_LANG=auto、en 或 zh 选择。'
+        echo '安装菜单语言可通过 ./install.sh --lang auto|en|zh 或 NIRIFLOW_INSTALL_LANG=auto、en 或 zh 选择。'
         echo '用法: ./install.sh [--terminal kitty|ghostty|both] [--default-terminal kitty|ghostty] [--playerctl install|skip] [--check | --search-only | --terminal-only | --xwayland-only [--rollback] | --lamco-only | --plugins-only | --vmware-only | --rdp-firewall | --config-only | --restore 备份目录]'
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
@@ -239,15 +243,15 @@ if [[ ${1:-} == --search-only ]]; then
             sleep .35
             if dms ipc call plugins status flowSearch 2>/dev/null | grep -qx loaded; then
                 if ! dms ipc call flowSearch colors 2>/dev/null | grep -q '"primary"'; then
-                    echo 'DMS 尚未载入新的搜索组件，重新登录后才会显示实时配色和设置搜索。'
+                    install_text "DMS 尚未载入新的搜索组件，重新登录后才会显示实时配色和设置搜索。" "Sign in again for live colors and settings search in DMS."
                 fi
-                echo 'NiriFlow 搜索已加载。运行 niriflow search open 或使用 Ctrl+空格，点击齿轮选择目录。'
+                install_text "NiriFlow 搜索已加载。运行 niriflow search open 或使用 Ctrl+空格，点击齿轮选择目录。" "NiriFlow Search loaded. Press Ctrl+Space or run niriflow search open, then use the gear to choose folders."
                 exit 0
             fi
             dms ipc call plugins enable flowSearch >/dev/null 2>&1 || :
         done
     fi
-    echo '下次启动 DMS 后请在插件设置中检查 NiriFlow 搜索。'
+    install_text "下次启动 DMS 后请在插件设置中检查 NiriFlow 搜索。" "Check NiriFlow Search in plugin settings after starting DMS."
     exit 0
 fi
 if [[ ${1:-} != --lamco-only && ${1:-} != --check && ${1:-} != --plugins-only ]] && { [[ -n ${NIRI_SOCKET:-} ]] || pgrep -u "$UID" -x 'niri|dms' >/dev/null; }; then
@@ -320,7 +324,7 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     select_rdp_backend "${1:-}"
     if [[ ${NIRIFLOW_UI_UPDATE:-0} == 1 ]] &&
        [[ ! -x /usr/bin/lamco-rdp-server || -e ${XDG_STATE_HOME:-$HOME/.local/state}/niri-dms/lamco-first-install ]]; then
-        echo '远程服务未安装完成，请单独执行 ./niriflow rdp。' >&2
+        install_text "远程服务未安装完成，请单独执行 ./niriflow rdp。" "Remote service installation is incomplete. Run ./niriflow rdp separately." >&2
         exit 1
     fi
     install_lamco

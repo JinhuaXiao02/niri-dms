@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr
 from core import backup as install
 from core.installer import check_home
 from core import compatibility, plugins, release
@@ -21,7 +22,7 @@ def package_commands(distro, atomic=False):
     if distro in ("ubuntu", "debian"):
         return [["apt-get", "update"], ["apt-get", "--no-remove", "install",
                                         "--only-upgrade", "niri", "dms"]]
-    raise ValueError(f"{distro} 不支持自动更新，请使用系统更新工具。")
+    raise ValueError(tr("Automatic upgrades are unavailable for {0}. Use the system updater.").format(distro))
 
 
 def versions():
@@ -42,28 +43,28 @@ def check_desktop(home, required=False):
         path = dms / name
         if path.exists() or required or name == "settings.json":
             if not isinstance(install.read(path), dict):
-                raise ValueError(f"{path} 应是 JSON 对象")
-    print("插件来源与锁定版本一致", plugins.verify(home, version)[:12])
+                raise ValueError(tr("Expected a JSON object in {0}").format(path))
+    print(tr("Plugin sources match the lock file"), plugins.verify(home, version)[:12])
     formatter = shutil.which("qmlformat")
     if not formatter:
         formatter = next((s for s in ("/usr/lib/qt6/bin/qmlformat", "/usr/lib64/qt6/bin/qmlformat")
                           if os.access(s, os.X_OK)), None)
     if not formatter:
         if required:
-            raise ValueError("缺少 Qt 6 qmlformat")
-        print("未安装 Qt 6 qmlformat，跳过 QML 语法检查。")
+            raise ValueError(tr("Qt 6 qmlformat is required"))
+        print(tr("Qt 6 qmlformat not installed. Skipping QML syntax checks."))
     else:
         for plugin in plugins.IDS:
             for path in sorted((home / plugins.DIRECTORY / plugin).rglob("*.qml")):
                 subprocess.run([formatter, str(path)], check=True, stdout=subprocess.DEVNULL)
-    print("niri 配置与 DMS 插件静态检查通过。")
+    print(tr("Niri and DMS plugin checks passed."))
     return current
 
 
 def update(args):
     if args.project:
         if args.check or args.backup_only or args.candidates:
-            raise ValueError("--project 仅与 --dry-run 和 --channel 搭配")
+            raise ValueError(tr("Use --project only with --dry-run and --channel"))
         release.upgrade(args.channel, args.dry_run, versions())
         return
     if args.check:
@@ -72,34 +73,34 @@ def update(args):
         compatibility.assess(current, args.channel)
         return
     if args.backup_only:
-        install.snapshot(install.UPDATE_TARGETS, "手动备份")
+        install.snapshot(install.UPDATE_TARGETS, tr("Manual backup"))
         return
     distro = next(line[3:].strip().strip('"') for line in Path("/etc/os-release").read_text().splitlines()
                   if line.startswith("ID="))
     commands = package_commands(distro, Path("/run/ostree-booted").exists())
     if args.candidates:
-        print("检查候选版本（APT 使用本地索引）")
+        print(tr("Checking candidates (APT uses its local index)"))
         compatibility.assess(compatibility.candidates(distro, versions()), args.channel)
         return
     for cmd in commands:
-        print("计划运行 sudo", *cmd, flush=True)
+        print(tr("Planned sudo command:"), *cmd, flush=True)
     if args.dry_run:
         return
     before = check_desktop(install.HOME)
-    backup = install.snapshot(install.UPDATE_TARGETS, "更新前", before)
+    backup = install.snapshot(install.UPDATE_TARGETS, tr("Before update"), before)
     try:
         if distro in ("ubuntu", "debian"):
             subprocess.run(["sudo", *commands.pop(0)], check=True)
-        print("升级前检查候选组合")
+        print(tr("Checking version compatibility before upgrade"))
         compatibility.assess(compatibility.candidates(distro, before), args.channel)
         for cmd in commands:
             # DNF5 rewrites shared system state during upgrades (see system_dnf).
             subprocess.run(["sudo", *cmd], check=True, umask=0o022 if cmd[0] == "dnf" else -1)
         compatibility.assess(check_desktop(install.HOME), args.channel)
     except (Exception, KeyboardInterrupt):
-        print(f"更新未通过。未执行软件包回滚。配置备份 {backup}", file=sys.stderr)
+        print(tr("Update failed. Packages were not rolled back. Configuration backup: {0}").format(backup), file=sys.stderr)
         raise
-    print("更新检查完成。请保存工作后重新登录，再检查控制中心。")
+    print(tr("Update checks complete. Save your work and check Control Center after signing in again."))
 
 
 def restore(args):
@@ -107,24 +108,24 @@ def restore(args):
                       and (p / "manifest.json").is_file()), key=lambda p: p.stat().st_mtime_ns,
                      reverse=True)
     if not backups:
-        raise ValueError("暂无备份")
+        raise ValueError(tr("No backups"))
     if not args.latest and not args.directory:
         for path in backups:
             try:
                 info = install.read(path / "info.json") if (path / "info.json").exists() else {}
-                print(path.name, info.get("kind", "旧版备份"), *info.get("versions", []))
+                print(path.name, info.get("kind", tr("Legacy backup")), *info.get("versions", []))
             except (OSError, ValueError):
-                print(path.name, "元数据不可读")
+                print(path.name, tr("Unreadable metadata"))
         return
     path = backups[0] if args.latest else Path(args.directory).expanduser()
     if not path.is_absolute() and len(path.parts) == 1:
         matches = [p for p in backups if p.name == path.name]
         if len(matches) != 1:
-            raise ValueError("备份名不存在或重名，请提供完整路径")
+            raise ValueError(tr("Backup name missing or ambiguous. Provide the full path."))
         path = matches[0]
     if path.resolve() not in [p.resolve() for p in backups]:
-        raise ValueError("请选择 ./restore.sh --list 中的备份")
-    print(f"将先备份当前配置，再恢复 {path}", flush=True)
+        raise ValueError(tr("Choose a backup listed by ./restore.sh --list"))
+    print(tr("Backing up current settings before restoring {0}").format(path), flush=True)
     subprocess.run([str(install.ROOT / "install.sh"), "--restore", str(path)], check=True)
 
 
@@ -133,21 +134,21 @@ def main():
     commands = parser.add_subparsers(required=True)
     upd = commands.add_parser("update", prog="./update.sh")
     upd.set_defaults(func=update)
-    upd.add_argument("--channel", choices=compatibility.CHANNELS, default="stable", help="默认 stable，experimental 允许未验证组合")
-    upd.add_argument("--project", action="store_true", help="只快进项目仓库，稳定标签或 main")
+    upd.add_argument("--channel", choices=compatibility.CHANNELS, default="stable", help=tr("Default: stable. experimental permits untested versions."))
+    upd.add_argument("--project", action="store_true", help=tr("Fast-forward only to a stable tag or main"))
     commands.add_parser("migrate-origin").set_defaults(func=lambda _: release.migrate_origin())
     options = upd.add_mutually_exclusive_group()
-    options.add_argument("--candidates", action="store_true", help="检查候选版本，不安装")
-    options.add_argument("--check", action="store_true", help="仅检查本机配置")
-    options.add_argument("--dry-run", action="store_true", help="仅显示包管理器命令")
-    options.add_argument("--backup-only", action="store_true", help="只做本地备份")
-    upd.add_argument("--require-qml", action="store_true", help="检查时必须有 qmlformat")
+    options.add_argument("--candidates", action="store_true", help=tr("Preview available versions without installing"))
+    options.add_argument("--check", action="store_true", help=tr("Check local settings only"))
+    options.add_argument("--dry-run", action="store_true", help=tr("Show package manager commands"))
+    options.add_argument("--backup-only", action="store_true", help=tr("Create a local backup only"))
+    upd.add_argument("--require-qml", action="store_true", help=tr("Require qmlformat during checks"))
     res = commands.add_parser("restore", prog="./restore.sh")
     res.set_defaults(func=restore)
     options = res.add_mutually_exclusive_group()
-    options.add_argument("--list", action="store_true", help="列出备份（默认）")
-    options.add_argument("--latest", action="store_true", help="恢复最近的备份")
-    options.add_argument("directory", nargs="?", help="备份名称或完整目录")
+    options.add_argument("--list", action="store_true", help=tr("List backups (default)"))
+    options.add_argument("--latest", action="store_true", help=tr("Restore the latest backup"))
+    options.add_argument("directory", nargs="?", help=tr("Backup name or full path"))
     args = parser.parse_args()
     check_home()
     args.func(args)
@@ -157,4 +158,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        sys.exit(f"未完成，{error}")
+        sys.exit(tr("Could not complete operation: {0}").format(error))

@@ -2,6 +2,7 @@
 import os
 import shutil
 import subprocess
+from core.i18n import tr
 
 LIB = ".local/lib/niriflow/appearance"
 THEME = ".local/share/themes/NiriFlow-dark"
@@ -35,4 +36,4 @@ def activate(home):
         return
     action = "restart" if (home / SYSTEMD / UNIT).is_file() else "stop"
     if subprocess.run(ctl + [action, UNIT]).returncode:
-        print("外观同步服务未切换，请检查用户服务日志。")
+        print(tr("Appearance sync service unchanged. Check the user journal."))

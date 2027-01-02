@@ -6,6 +6,7 @@ import tarfile
 
 from core import resources
 from modules.fonts import config as fonts
+from core.i18n import tr
 
 FONT_DIR = ".local/share/fonts/niriflow-meslo"
 FONT = "MesloLGSNerdFont-Regular.ttf"
@@ -33,7 +34,7 @@ def without_trial(text, directory, app):
         if line in text.splitlines():
             path = directory / line.split()[-1]
             if not resources.valid(path, digest):
-                raise ValueError(f"已有自定义动效，未覆盖 {path}")
+                raise ValueError(tr("Kept custom effects at {0}").format(path))
             lines = [s for s in lines if s.rstrip("\n") != line]
     return "".join(lines)
 
@@ -49,11 +50,11 @@ def has_family():
 def stage_font(home, stage):
     old = home / FONT_DIR
     if old.is_symlink() or not old.parent.resolve().is_relative_to(home):
-        raise ValueError(f"请检查字体目录链接 {old}")
+        raise ValueError(tr("Check font link {0}").format(old))
     if old.exists() and not (old / ".managed").is_file():
         if has_family():
             return ()
-        raise ValueError(f"保留已有字体目录 {old}")
+        raise ValueError(tr("Kept existing font directory {0}").format(old))
     asset = resources.catalog()["meslo"]
     if has_family():
         if not old.exists() or ((old / FONT).is_file() and
@@ -61,12 +62,12 @@ def stage_font(home, stage):
             return ()
     cached = resources.cache_root() / asset.sha256
     if not cached.exists() and os.getenv("NIRIFLOW_DOWNLOADS_OFFLINE") == "1":
-        print("离线缓存中没有 Meslo，沿用现有字体。")
+        print(tr("Meslo missing from offline cache. Keeping current fonts."))
         return ()
     try:
         archive = resources.fetch("meslo")
     except (OSError, subprocess.CalledProcessError):
-        print("无法下载 Meslo，沿用现有字体。可稍后用 niriflow deps --fetch meslo 重试。")
+        print(tr("Could not download Meslo. Keeping current fonts. Retry with niriflow deps --fetch meslo."))
         return ()
     dest = stage / FONT_DIR
     dest.mkdir(parents=True)
@@ -74,7 +75,7 @@ def stage_font(home, stage):
         for name in (FONT, "LICENSE.txt"):
             member = tar.getmember(name)
             if not member.isfile() or not 0 < member.size < 16 << 20:
-                raise ValueError("Meslo 字体归档无效")
+                raise ValueError(tr("Invalid Meslo font archive"))
             with tar.extractfile(member) as src, (dest / name).open("xb") as out:
                 shutil.copyfileobj(src, out)
     (dest / ".managed").write_text(asset.sha256 + "\n")
@@ -86,12 +87,12 @@ def refresh_font(home):
         directory = home / FONT_DIR
         result = subprocess.run(["fc-cache", "-f", str(directory if directory.exists() else directory.parent)])
         if result.returncode:
-            print("请在重新登录后检查 Meslo 字体缓存。")
+            print(tr("Check the Meslo font cache after signing in again."))
 
 
 def stage_profiles(source, target, meslo, mode):
     if mode not in ("off", "auto", "full"):
-        raise ValueError("未知的终端动效模式")
+        raise ValueError(tr("Unknown terminal effects mode"))
     folder = target / "effects"
     shutil.copytree(source / "effects", folder, ignore=shutil.ignore_patterns("__pycache__"))
     (folder / "mode").write_text(mode + "\n")
@@ -107,4 +108,4 @@ def stage_profiles(source, target, meslo, mode):
         ghostty.append("config-file = nf-effects.conf")
     (folder / "kitty.conf").write_text("\n".join(kitty) + "\n")
     (folder / "ghostty.conf").write_text("\n".join(ghostty) + "\n")
-    print("Starship 动效", mode, "·", "Meslo 大图标" if meslo else "系统字体")
+    print(tr("Starship effects"), mode, "·", tr("Large Meslo icons") if meslo else tr("System fonts"))

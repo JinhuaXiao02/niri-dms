@@ -5,7 +5,7 @@ case "${NIRI_DMS_TERMINALS:-kitty}" in
     kitty) terminal_packages=(kitty) ;;
     ghostty) terminal_packages=(ghostty) ;;
     both) terminal_packages=(kitty ghostty) ;;
-    *) echo '终端参数无效' >&2; return 2 ;;
+    *) install_text "终端参数无效" "Invalid terminal choice" >&2; return 2 ;;
 esac
 
 search_deps() {
@@ -13,7 +13,7 @@ search_deps() {
         arch|cachyos|endeavouros) search_packages=(icu poppler antiword python-gobject gtk4 gtk4-layer-shell) ;;
         fedora) search_packages=(icu poppler-utils antiword python3-gobject gtk4 gtk4-layer-shell) ;;
         ubuntu|debian) search_packages=(icu-devtools poppler-utils antiword python3-gi gir1.2-gtk-4.0 gir1.2-gtk4layershell-1.0) ;;
-        *) echo "不支持的发行版 $ID" >&2; return 1 ;;
+        *) install_text "不支持的发行版 $ID" "Unsupported distribution: $ID" >&2; return 1 ;;
     esac
     search_packages+=(wtype)
 }
@@ -23,7 +23,7 @@ install_selected() {
         arch|cachyos|endeavouros) sudo pacman -S --needed "$@" ;;
         fedora) system_dnf install "$@" ;;
         ubuntu|debian) sudo apt-get --no-remove install "$@" ;;
-        *) echo "不支持的系统 $ID" >&2; return 1 ;;
+        *) install_text "不支持的系统 $ID" "Unsupported system: $ID" >&2; return 1 ;;
     esac
 }
 
@@ -129,6 +129,6 @@ install_packages() {
         arch|cachyos|endeavouros) install_arch ;;
         fedora) install_fedora ;;
         ubuntu|debian) install_apt ;;
-        *) echo "未配置 $ID 自动安装。装好依赖后请使用 --config-only。" >&2; return 1 ;;
+        *) install_text "未配置 $ID 自动安装。装好依赖后请使用 --config-only。" "No automatic installer for $ID. Install dependencies, then use --config-only." >&2; return 1 ;;
     esac
 }

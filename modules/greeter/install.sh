@@ -58,19 +58,19 @@ greeter_packages() (
 configure_greeter() {
     local config=/etc/greetd/config.toml account greeter_uid
     [[ -x /usr/bin/dms-greeter && -f /usr/share/wayland-sessions/niri.desktop ]] || {
-        echo '未找到 DMS Greeter 或 Niri 会话，停止配置图形登录。' >&2
+        install_text "未找到 DMS Greeter 或 Niri 会话，停止配置图形登录。" "DMS Greeter or Niri session missing. Graphical login setup stopped." >&2
         return 1
     }
     for account in greeter _greeter greetd; do
         if greeter_uid=$(id -u "$account" 2>/dev/null); then break; fi
     done
     if [[ ! $greeter_uid =~ ^[0-9]+$ ]] || (( greeter_uid == 0 || greeter_uid >= 1000 )); then
-        echo '未找到可用的 Greeter 系统账户，停止配置图形登录。' >&2
+        install_text "未找到可用的 Greeter 系统账户，停止配置图形登录。" "Greeter account not found. Graphical login setup stopped." >&2
         return 1
     fi
     sudo install -d -m 0750 -o "$account" -g "$(id -gn "$account")" /var/cache/dms-greeter
     # Only the fresh package's config may be replaced. Keep its PAM defaults.
-    if [[ -L $config ]]; then echo "拒绝覆盖链接 $config" >&2; return 1; fi
+    if [[ -L $config ]]; then install_text "拒绝覆盖链接 $config" "Refusing to overwrite link $config" >&2; return 1; fi
     if [[ -f $config ]]; then sudo cp -an "$config" "$config.niri-dms.orig"; fi
     local greeter_cmd=/usr/bin/dms-greeter
     # Fedora's login shell falls back to English on the virtual console.
@@ -100,23 +100,23 @@ CONF
 
 install_greeter() (
     local manager previous
-    manager=$(existing_manager) || { echo '无法确认登录管理器状态，未更改图形登录。' >&2; exit 1; }
+    manager=$(existing_manager) || { install_text "无法确认登录管理器状态，未更改图形登录。" "Cannot verify display manager state. Graphical login unchanged." >&2; exit 1; }
     if [[ -n $manager ]]; then
-        echo "检测到 $manager，保留现有登录管理器和启动设置。"
+        install_text "检测到 $manager，保留现有登录管理器和启动设置。" "Found $manager. Keeping the existing display manager and startup settings."
         return
     fi
     previous=$(systemctl get-default)
     umask 022
-    echo '未检测到登录管理器，将安装 DMS Greeter，重启后进入图形登录。'
+    install_text "未检测到登录管理器，将安装 DMS Greeter，重启后进入图形登录。" "No display manager detected. Installing DMS Greeter for graphical login after reboot."
     # The Fedora RPM itself may change the boot target before configuration.
     trap 'if (( $? != 0 )); then
         if [[ $(systemctl show -p Id --value display-manager.service) == greetd.service ]]; then
             sudo systemctl disable greetd.service || :
         fi
         if [[ $(systemctl get-default) != "$previous" ]]; then sudo systemctl set-default "$previous"; fi
-        echo "图形登录安装未完成，请检查 greetd 配置。" >&2
+        install_text "图形登录安装未完成，请检查 greetd 配置。" "Graphical login setup incomplete. Check greetd." >&2
     fi' EXIT
     greeter_packages
     configure_greeter
-    echo 'DMS Greeter 已启用。请保存工作后重启，在登录界面选择 Niri。'
+    install_text "DMS Greeter 已启用。请保存工作后重启，在登录界面选择 Niri。" "DMS Greeter enabled. Save your work, reboot and select Niri at login."
 )

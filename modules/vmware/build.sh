@@ -2,8 +2,11 @@
 # Build only the Wayland clipboard plugin against the installed VMware libraries.
 set -euo pipefail
 umask 077
-(( EUID != 0 )) || { echo '请以普通用户构建插件。' >&2; exit 1; }
-dest=$(realpath -m -- "${1:?缺少输出路径}")
+# shellcheck source=core/console.sh
+. "$(dirname -- "$0")/../../core/console.sh"
+[[ -n ${NIRIFLOW_INSTALL_LANG:-} ]] || install_language
+(( EUID != 0 )) || { install_text "请以普通用户构建插件。" "Build the plugin as a regular user." >&2; exit 1; }
+dest=$(realpath -m -- "${1:?Missing output path}")
 cd -- "$(dirname -- "$0")/../.."
 . ./core/resources.sh
 work=$(mktemp -d)

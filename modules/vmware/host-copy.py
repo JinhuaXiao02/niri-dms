@@ -8,6 +8,11 @@ import subprocess
 import sys
 
 
+def message(en, zh):
+    code = os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")
+    return zh if re.match(r"^zh(?:[_.-]|$)", code, re.I) else en
+
+
 def is_workstation(window):
     """Limit the optional focus listener to the local VMware UI process."""
     if not re.fullmatch(r"0x[0-9a-fA-F]{1,12}", window) or int(window, 16) == 0:
@@ -41,11 +46,11 @@ def transfer(selection):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="把当前纯文本交给宿主机的 XWayland 剪贴板")
-    parser.add_argument("--watch", action="store_true", help="只在切入 VMware 窗口时重新提供当前文本，Ctrl+C 退出")
+    parser = argparse.ArgumentParser(description=message("Forward plain text to the host XWayland clipboard", "把当前纯文本交给宿主机的 XWayland 剪贴板"))
+    parser.add_argument("--watch", action="store_true", help=message("Refresh text when entering VMware. Press Ctrl+C to stop.", "只在切入 VMware 窗口时重新提供当前文本，Ctrl+C 退出"))
     args = parser.parse_args()
     if not os.environ.get("DISPLAY") or not os.environ.get("WAYLAND_DISPLAY"):
-        sys.exit("需要同时运行 Wayland 和 XWayland 的 Linux 宿主机。")
+        sys.exit(message("Requires a Linux host with Wayland and XWayland.", "需要同时运行 Wayland 和 XWayland 的 Linux 宿主机。"))
     os.environ["GDK_BACKEND"] = "x11"
     import gi
     gi.require_version("Gtk", "3.0")
@@ -54,8 +59,8 @@ def main():
     selection = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     if not args.watch:
         if not transfer(selection):
-            sys.exit("没有可转交的文本，已跳过。")
-        print("已将当前文本提供给 XWayland，请切入 VMware。", flush=True)
+            sys.exit(message("No text to forward. Skipped.", "没有可转交的文本，已跳过。"))
+        print(message("Text forwarded to XWayland. Switch to VMware.", "已将当前文本提供给 XWayland，请切入 VMware。"), flush=True)
         def listen():
             selection.connect("owner-change", lambda *_: Gtk.main_quit())
             return False

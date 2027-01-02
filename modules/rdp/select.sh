@@ -54,7 +54,7 @@ install_rdp_stack() {
         esac
     fi
     if (( ${#packages[@]} )) && [[ ${NIRIFLOW_UI_UPDATE:-0} == 1 ]]; then
-        echo '远程模块缺少依赖，请先在终端运行 ./niriflow rdp。' >&2
+        install_text "远程模块缺少依赖，请先在终端运行 ./niriflow rdp。" "Missing remote desktop dependencies. Run ./niriflow rdp in a terminal first." >&2
         return 1
     fi
     if (( ${#packages[@]} )); then install_selected "${packages[@]}"; fi

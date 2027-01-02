@@ -1,7 +1,7 @@
-// NiriFlow · 基于 Niri 默认配置。来源与许可见 NOTICE.md。
+// NiriFlow · Based on the default Niri configuration. See NOTICE.md for attribution.
 // https://niri-wm.github.io/niri/Configuration:-Introduction
 
-// 先载入 DMS 的配色和布局，再应用本文件的窗口规则。
+// Load DMS colors and layout before applying the local window rules.
 include optional=true "niriflow-xwayland.kdl"
 include optional=true "niriflow-rdp.kdl"
 include optional=true "dms/colors.kdl"
@@ -9,7 +9,7 @@ include optional=true "dms/layout.kdl"
 include optional=true "dms/alttab.kdl"
 include optional=true "dms/windowrules.kdl"
 
-// 输入设备。DMS 管理的具体参数在文件末尾载入。
+// Input devices. DMS-managed values are included at the end.
 input {
     keyboard {
         xkb {}
@@ -23,7 +23,7 @@ input {
     trackpoint {}
 }
 
-// 终端使用背景模糊，其他窗口和桌面图层默认关闭。
+// Blur terminal backgrounds only by default.
 blur {
     passes 2
     offset 2.0
@@ -32,7 +32,7 @@ layer-rule {
     background-effect { blur false; }
 }
 
-// 平铺布局与预设尺寸
+// Tiling and size presets
 layout {
     gaps 16
     center-focused-column "on-overflow"
@@ -50,7 +50,7 @@ layout {
 
     default-column-width { proportion 0.5; }
 
-    // 焦点环与边框
+    // Focus ring and borders
     focus-ring {
         width 4
         active-color "#7fc8ff"
@@ -64,7 +64,7 @@ layout {
         urgent-color "#9b0000"
     }
 
-    // 窗口阴影
+    // Window shadows
     shadow {
         softness 30
         spread 5
@@ -74,75 +74,75 @@ layout {
     struts {}
 }
 
-// 会话启动。安装器会在缺少剪贴板工具时移除监听命令。
+// Session startup. The installer skips clipboard monitoring if tools are missing.
 spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"
 spawn-sh-at-startup "exec ~/.local/bin/dms-open-cheatsheet"
-// Fcitx5 单独使用原生候选框兜底。DMS 写入用户主题后优先使用动态配色。
+// Fcitx5 falls back to its native popup until DMS writes the dynamic theme.
 spawn-sh-at-startup r#"XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:$HOME/.local/share/niriflow/fcitx5-fallback" exec fcitx5 -d"#
 spawn-sh-at-startup "wl-paste --watch cliphist store"
 
-// 默认终端由安装器与 Ctrl+Alt+T 一起设置。
+// The installer sets both TERMINAL and Ctrl+Alt+T.
 environment {
     TERMINAL "kitty"
     QT_IM_MODULE "fcitx"
     XMODIFIERS "@im=fcitx"
-    // GTK 使用 Wayland 原生输入协议，避免 Fcitx 重复接管。
+    // Use native Wayland input in GTK to avoid double processing by Fcitx.
     GTK_IM_MODULE null
     SDL_IM_MODULE "fcitx"
     QT_QPA_PLATFORMTHEME "gtk3"
 }
 
-// 启动时显示 DMS 快捷键页，关闭 Niri 自带的提示页。
+// Open DMS shortcuts at login and skip Niri's built-in overlay.
 hotkey-overlay {
     skip-at-startup
 }
 
-// Niri 原生截图保存路径。Print 组合键由下方的 DMS 绑定处理。
+// Native screenshot path. Print shortcuts below use DMS.
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
-// 横向滚动动画。DMS 的动画片段在末尾载入。
+// Horizontal scrolling. DMS animation settings are loaded at the end.
 animations {
     horizontal-view-movement {
         spring damping-ratio=1.0 stiffness=1400 epsilon=0.0001
     }
 }
 
-// WezTerm 首次启动时由应用决定列宽。
+// Let WezTerm set its initial column width.
 window-rule {
     match app-id=r#"^org\.wezfurlong\.wezterm$"#
     default-column-width {}
 }
 
-// Firefox 画中画
+// Firefox picture-in-picture
 window-rule {
     match app-id=r#"firefox$"# title="^Picture-in-Picture$"
     open-floating true
 }
 
-// 快捷键。桌面会话中的 Mod 为 Super，Ctrl+Space 由 dms/binds.kdl 管理。
+// Mod is Super in a desktop session. Ctrl+Space lives in dms/binds.kdl.
 binds {
-    // 快捷键参考、终端和应用搜索
+    // Shortcut reference, terminal and application search
     Mod+Shift+Slash hotkey-overlay-title="DMS Shortcuts" { spawn "dms" "ipc" "call" "keybinds" "toggle" "niri"; }
     Ctrl+Alt+T hotkey-overlay-title="Open a Terminal: Kitty" { spawn "kitty"; }
     Mod+D hotkey-overlay-title="Open Launcher: DMS" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
 
-    // 音量和麦克风。音量上限为 100%。
+    // Audio output and microphone. Cap volume at 100%.
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
     XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
-    // 媒体控制需要 playerctl 和支持 MPRIS 的播放器。
+    // Media shortcuts require playerctl and an MPRIS player.
     XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
     XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
     XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
     XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
 
-    // 内置屏幕背光
+    // Built-in backlight
     XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "+10%"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "10%-"; }
 
-    // 概览与焦点
+    // Overview and focus
     Mod+A repeat=false { toggle-overview; }
     Mod+Left  { focus-column-left; }
     Mod+Down  { focus-window-down; }
@@ -158,7 +158,7 @@ binds {
     Mod+Home { focus-column-first; }
     Mod+End  { focus-column-last; }
 
-    // 显示器与工作区
+    // Displays and workspaces
     Mod+Ctrl+H hotkey-overlay-title="Focus Monitor Left" { focus-monitor-left; }
     Mod+Ctrl+J hotkey-overlay-title="Focus Monitor Down" { focus-monitor-down; }
     Mod+Ctrl+K hotkey-overlay-title="Focus Monitor Up" { focus-monitor-up; }
@@ -175,7 +175,7 @@ binds {
     Mod+WheelScrollDown      cooldown-ms=30 { focus-column-right; }
     Mod+WheelScrollUp        cooldown-ms=30 { focus-column-left; }
 
-    // 按编号切换工作区
+    // Select a numbered workspace
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
     Mod+3 { focus-workspace 3; }
@@ -186,11 +186,11 @@ binds {
     Mod+8 { focus-workspace 8; }
     Mod+9 { focus-workspace 9; }
 
-    // 单按切回上一个工作区，连续按则循环切换。
+    // Press once to return to the previous workspace, then press repeatedly to cycle.
     Mod+Tab cooldown-ms=150 hotkey-overlay-title="Next Workspace Tab" { spawn-sh "~/.local/bin/niri-workspace-tab"; }
     Mod+Shift+Tab cooldown-ms=150 hotkey-overlay-title="Previous Workspace Tab" { spawn-sh "~/.local/bin/niri-workspace-tab --prev"; }
 
-    // 列与窗口的排列、大小和浮动状态
+    // Column layout, window size and floating state
     Mod+BracketLeft  { consume-or-expel-window-left; }
     Mod+BracketRight { consume-or-expel-window-right; }
     Mod+Comma hotkey-overlay-title="Move Window Into Column" { consume-window-into-column; }
@@ -212,10 +212,10 @@ binds {
     Mod+G hotkey-overlay-title="Toggle Window Floating" { toggle-window-floating; }
     Mod+Shift+V hotkey-overlay-title="Switch Focus Floating/Tiling" { switch-focus-between-floating-and-tiling; }
 
-    // 应用独占快捷键时，Mod+Escape 仍可切换独占状态。
+    // Keep Mod+Escape available when an application inhibits shortcuts.
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
 
-    // 会话与桌面操作
+    // Session and desktop actions
     Mod+Shift+E { quit; }
     Mod+Shift+P { power-off-monitors; }
 
@@ -226,7 +226,7 @@ binds {
     Mod+L repeat=false hotkey-overlay-title="Lock Screen" { spawn "dms" "ipc" "call" "lock" "lock"; }
     Mod+Z repeat=false hotkey-overlay-title="Center Focused Window" { center-column; }
 
-    // 移动窗口和列
+    // Move windows and columns
     Mod+Shift+Left  { move-column-left; }
     Mod+Shift+Down  { move-window-down; }
     Mod+Shift+Up    { move-window-up; }
@@ -240,7 +240,7 @@ binds {
     Mod+Shift+BracketLeft hotkey-overlay-title="Move Column to Monitor Left" { move-column-to-monitor-left; }
     Mod+Shift+BracketRight hotkey-overlay-title="Move Column to Monitor Right" { move-column-to-monitor-right; }
 
-    // 将当前列移到指定工作区
+    // Send the current column to a numbered workspace
     Mod+Shift+1 { move-column-to-workspace 1; }
     Mod+Shift+2 { move-column-to-workspace 2; }
     Mod+Shift+3 { move-column-to-workspace 3; }
@@ -253,26 +253,26 @@ binds {
     Mod+Shift+U { move-column-to-workspace-down; }
     Mod+Shift+I { move-column-to-workspace-up; }
 
-    // 窗口高度和可用宽度
+    // Window height and available width
     Mod+E hotkey-overlay-title="Cycle Preset Window Heights" { switch-preset-window-height; }
     Mod+Shift+BackSpace hotkey-overlay-title="Reset Window Height" { reset-window-height; }
     Mod+X hotkey-overlay-title="Expand Column to Available Width" { expand-column-to-available-width; }
     Mod+Shift+C hotkey-overlay-title="Center Visible Columns" { center-visible-columns; }
 
-    // 滚轮切换工作区
+    // Scroll between workspaces
     Mod+Shift+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
     Mod+Shift+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
 
-    // DMS 截图
-    Print hotkey-overlay-title="DMS 截图：区域标注" { spawn "dms" "screenshot" "--annotate"; }
-    Super+Print hotkey-overlay-title="DMS 截图：当前屏幕" { spawn "dms" "screenshot" "full"; }
-    Super+Shift+Print hotkey-overlay-title="DMS 截图：当前窗口" { spawn "dms" "screenshot" "window"; }
+    // DMS screenshots
+    Print hotkey-overlay-title="DMS screenshot: Annotate region" { spawn "dms" "screenshot" "--annotate"; }
+    Super+Print hotkey-overlay-title="DMS screenshot: Current display" { spawn "dms" "screenshot" "full"; }
+    Super+Shift+Print hotkey-overlay-title="DMS screenshot: Current window" { spawn "dms" "screenshot" "window"; }
 
-    // 备用退出键
+    // Alternative exit shortcut
     Mod+Shift+Delete { quit; }
 }
 
-// 普通窗口透明度与背景
+// Window opacity and background
 window-rule {
     opacity 0.95
     background-effect {
@@ -281,7 +281,7 @@ window-rule {
     draw-border-with-background false
 }
 
-// 终端自行控制背景透明度，保持文字清晰。
+// Terminals set background opacity independently so text stays sharp.
 window-rule {
     match app-id="^kitty$"
     match app-id=r#"^com\.mitchellh\.ghostty$"#
@@ -289,13 +289,13 @@ window-rule {
     background-effect { blur true; }
 }
 
-// 全局圆角
+// Global corner radius
 window-rule {
     geometry-corner-radius 20
     clip-to-geometry true
 }
 
-// 窗口切换
+// Window switching
 recent-windows {
     binds {
         Alt+Tab         { next-window scope="output"; }
@@ -305,7 +305,7 @@ recent-windows {
     }
 }
 
-// DMS 设置窗口的浮动尺寸
+// Floating size for DMS settings
 window-rule {
     match app-id="dev.duxlabs.shell"
     open-floating true
@@ -317,7 +317,7 @@ debug {
     honor-xdg-activation-with-invalid-serial
 }
 
-// DMS 生成的配置片段。显示器布局保留目标机的设置。
+// DMS fragments. Preserve the target machine's display layout.
 include "dms/cursor.kdl"
 include "dms/animations.kdl"
 include "dms/binds.kdl"

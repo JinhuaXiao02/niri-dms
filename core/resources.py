@@ -16,6 +16,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr
 from core import compatibility, plugins
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,9 +41,9 @@ def catalog():
         if name == "plugin-tools":
             revision = plugins.revision(json.loads((ROOT / plugins.LOCK).read_text()))
         if version and not re.fullmatch(r"\d+(?:\.\d+){1,2}", version):
-            raise ValueError(f"{name} 版本号无效")
+            raise ValueError(tr("Invalid version for {0}").format(name))
         if revision and not re.fullmatch("[a-f0-9]{40}", revision):
-            raise ValueError(f"{name} 提交无效")
+            raise ValueError(tr("Invalid commit for {0}").format(name))
         params = {k: v for k, v in (("version", version), ("revision", revision)) if v}
         for key, entry in group["files"].items():
             url = (group["base"] + entry["path"]).format(**params)
@@ -50,7 +51,7 @@ def catalog():
             parts = urlsplit(url)
             if (key in files or parts.scheme != "https" or not parts.hostname or parts.username
                     or not re.fullmatch("[a-f0-9]{64}", digest)):
-                raise ValueError(f"下载清单中的 {key} 不合法")
+                raise ValueError(tr("Invalid download entry: {0}").format(key))
             files[key] = Asset(name, url, digest)
     return files
 
@@ -92,11 +93,11 @@ def fetch(key, destination=None, local=None):
     """Lock by digest, verify before publication, never expose a mutable cache hardlink."""
     asset = catalog().get(key)
     if not asset:
-        raise ValueError(f"没有登记此版本或架构的资源：{key}")
+        raise ValueError(tr("No registered version or architecture for {0}").format(key))
     root = cache_root()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     if root.is_symlink() or root.stat().st_uid != os.getuid():
-        raise ValueError(f"请检查缓存目录的所有权或链接：{root}")
+        raise ValueError(tr("Check cache ownership and links: {0}").format(root))
     target = root / asset.sha256
     with target.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -105,18 +106,18 @@ def fetch(key, destination=None, local=None):
                 if local and valid(local, asset.sha256):
                     shutil.copyfile(local, part)
                 elif os.getenv("NIRIFLOW_DOWNLOADS_OFFLINE") == "1":
-                    raise ValueError(f"{key} 缓存缺失或损坏，请联网运行 ./niriflow deps --fetch {key}")
+                    raise ValueError(tr("Missing or invalid cache for {0}. Run ./niriflow deps --fetch {0} online.").format(key))
                 else:
-                    print(f"下载 {key} · {asset.url}", file=sys.stderr, flush=True)
+                    print(tr("Downloading {0} · {1}").format(key, asset.url), file=sys.stderr, flush=True)
                     transfer(asset.url, part)
                 if not valid(part, asset.sha256):
-                    raise ValueError(f"{key} SHA-256 校验失败，未使用此文件")
+                    raise ValueError(tr("SHA-256 verification failed for {0}. File rejected.").format(key))
                 os.replace(part, target)
         if destination is not None:
             with temporary(destination.parent) as part:
                 shutil.copyfile(target, part)
                 if not valid(part, asset.sha256):
-                    raise ValueError(f"{key} 复制后校验失败")
+                    raise ValueError(tr("Verification failed after copying {0}").format(key))
                 os.replace(part, destination)
     return target
 
@@ -133,32 +134,32 @@ def unpack_cursor(archive, dest):
             total += member.size
             if (index >= 1024 or total > 64 << 20 or not parts or parts[0] != THEME
                     or ".." in parts):
-                raise ValueError("光标归档路径或大小异常")
+                raise ValueError(tr("Invalid cursor archive path or size"))
             if member.isdir() and parts in ((THEME,), (THEME, "cursors")):
                 continue
             cursor = len(parts) == 3 and parts[1] == "cursors"
             if not cursor and not (len(parts) == 2 and parts[1] in ("cursor.theme", "index.theme")):
-                raise ValueError("光标归档包含未知文件")
+                raise ValueError(tr("Unexpected file in cursor archive"))
             path = dest.joinpath(*parts[1:])
             if member.issym() and cursor and re.fullmatch(r"[A-Za-z0-9_-]+", member.linkname):
                 if path in aliases:
-                    raise ValueError("重复光标别名")
+                    raise ValueError(tr("Duplicate cursor alias"))
                 aliases[path] = member.linkname
             elif member.isfile():
                 with tar.extractfile(member) as source, path.open("xb") as output:
                     shutil.copyfileobj(source, output)
             else:
-                raise ValueError("不安全的光标归档条目")
+                raise ValueError(tr("Unsafe cursor archive entry"))
     for path, name in aliases.items():
         path.symlink_to(name)
     if not (cursors / "default").is_file() or not (dest / "index.theme").is_file():
-        raise ValueError("光标归档不完整")
+        raise ValueError(tr("Incomplete cursor archive"))
     for path in cursors.iterdir():
         if path.resolve(strict=True).parent != cursors.resolve():
-            raise ValueError("光标链接越界")
+            raise ValueError(tr("Cursor link outside the target directory"))
         with path.open("rb") as f:
             if f.read(4) != b"Xcur":
-                raise ValueError(f"光标文件损坏：{path.name}")
+                raise ValueError(tr("Damaged cursor file: {0}").format(path.name))
 
 
 def stage_cursor(dest):
@@ -166,16 +167,16 @@ def stage_cursor(dest):
         unpack_cursor(fetch("bibata"), dest)
         shutil.copyfile(ROOT / "docs/Bibata-LICENSE.txt", dest / "LICENSE")
     except (tarfile.TarError, EOFError, RuntimeError) as error:
-        raise ValueError("Bibata 归档不可用") from error
+        raise ValueError(tr("Invalid Bibata archive")) from error
 
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(prog="niriflow deps", description="依赖、上游版本及已校验的资源缓存")
+    parser = argparse.ArgumentParser(prog="niriflow deps", description=tr("Dependencies, upstream versions and verified downloads"))
     opts = parser.add_mutually_exclusive_group()
-    opts.add_argument("--fetch", nargs="+", metavar="KEY", help="预下载清单中的资源")
-    opts.add_argument("--upstream", action="store_true", help="只读检查上游正式版本")
-    opts.add_argument("--version-of", metavar="NAME", help="输出适配基线")
+    opts.add_argument("--fetch", nargs="+", metavar="KEY", help=tr("Prefetch a registered asset"))
+    opts.add_argument("--upstream", action="store_true", help=tr("Check upstream releases without installing"))
+    opts.add_argument("--version-of", metavar="NAME", help=tr("Print the compatibility baseline"))
     opts.add_argument("--copy", nargs=2, help=argparse.SUPPRESS)
     opts.add_argument("--fingerprint", nargs="+", help=argparse.SUPPRESS)
     parser.add_argument("--local", type=Path, help=argparse.SUPPRESS)
@@ -193,19 +194,19 @@ def main():
         print(fingerprint(*args.fingerprint))
     else:
         compatibility.probe_components()
-        print("Bibata Modern Ice · 发布包", compatibility.baselines()["bibata"])
-        print("资源缓存", cache_root())
+        print(tr("Bibata Modern Ice · Release archive"), compatibility.baselines()["bibata"])
+        print(tr("Download cache"), cache_root())
         for key, spec in catalog().items():
             cached = cache_root() / spec.sha256
-            state = "已校验" if valid(cached, spec.sha256) else (
-                "校验失败" if cached.exists() or cached.is_symlink() else "未缓存")
+            state = tr("Verified") if valid(cached, spec.sha256) else (
+                tr("Verification failed") if cached.exists() or cached.is_symlink() else tr("Not cached"))
             print(state, key)
 
 
 def fingerprint(*groups):
     pins = [(key, value.url, value.sha256) for key, value in catalog().items() if value.group in groups]
     if not pins:
-        raise ValueError("找不到构建依赖")
+        raise ValueError(tr("Missing build dependencies"))
     return hashlib.sha256(json.dumps(sorted(pins)).encode()).hexdigest()
 
 
@@ -213,4 +214,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        sys.exit(f"依赖准备失败，{error}")
+        sys.exit(tr("Dependency setup failed: {0}").format(error))

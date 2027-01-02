@@ -1,8 +1,8 @@
 """Add Fcitx5 defaults without rewriting personal profiles or generated themes."""
 from pathlib import Path
-import os
 import re
 import subprocess
+from core.i18n import tr
 
 PROFILE = ".config/fcitx5/profile"
 HOTKEYS = ".config/fcitx5/config"
@@ -58,10 +58,6 @@ def uses_rime(home):
     return False
 
 
-def message(zh, en):
-    print(en if os.getenv("NIRIFLOW_INSTALL_LANG") == "en" else zh)
-
-
 def stage_defaults(home, stage, system=Path("/")):
     created = []
 
@@ -82,8 +78,7 @@ def stage_defaults(home, stage, system=Path("/")):
         if PROFILE in created:
             add(HOTKEYS, TRIGGER)
             if HOTKEYS in created:
-                message("已配置 Rime，Ctrl+Shift+空格切换输入法，Ctrl+空格打开搜索。",
-                        "Rime enabled. Ctrl+Shift+Space switches input methods. Ctrl+Space opens search.")
+                print(tr("Rime configured. Ctrl+Shift+Space switches input methods. Ctrl+Space opens Search."))
         if PROFILE in created or uses_rime(home):
             patch = "patch:\n  menu/page_size: 7\n"
             if PROFILE in created and (system / "usr/share/rime-data/luna_pinyin_simp.schema.yaml").is_file():
@@ -95,7 +90,7 @@ def stage_defaults(home, stage, system=Path("/")):
                        (system / "usr/share/rime-data", home / RIME_DIR)):
                     add(target, KEYPAD_PATCH)
     else:
-        message("未检测到 fcitx5-rime，跳过 Rime 配置。", "fcitx5-rime missing. Skipping Rime defaults.")
+        print(tr("fcitx5-rime not found. Skipping Rime setup."))
 
     if (system / "usr/share/fcitx5/addon/classicui.conf").is_file():
         add(CLASSIC, Path(__file__).with_name("classicui.conf").read_text(encoding="utf-8"))
@@ -106,10 +101,9 @@ def stage_defaults(home, stage, system=Path("/")):
             native = system / "usr/share/fcitx5/themes/default"
             if (native / "theme.conf").is_file():
                 add(FALLBACK, native)
-            message("Fcitx5 候选框使用 DMS 配色，横排 11 号字。",
-                    "Fcitx5: horizontal candidate panel, 11 pt, DMS colors.")
+            print(tr("Fcitx5 candidates follow DMS colors with a horizontal layout at 11 pt."))
         else:
-            message("保留已有 Fcitx5 候选框设置。", "Keeping existing Fcitx5 appearance.")
+            print(tr("Kept existing Fcitx5 candidate settings."))
     return tuple(created)
 
 

@@ -15,6 +15,7 @@ from modules.fastfetch import config as fetch
 from modules.fonts import config as fonts
 from modules.fcitx5 import config as fcitx
 from modules.appearance import config as appearance
+from core.i18n import tr
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home().resolve()
@@ -81,7 +82,7 @@ def current(name):
     path = HOME / name
     data = read(path) if path.is_file() else {}
     if not isinstance(data, dict):
-        raise ValueError(f"已有文件格式异常，未覆盖 {path}")
+        raise ValueError(tr("Unexpected file format. Kept {0}").format(path))
     return data
 
 
@@ -99,18 +100,18 @@ def inventory(directory):
         elif path.is_file():
             entries[key] = ["file", resources.digest(path)]
         else:
-            raise ValueError(f"不支持的备份文件 {key}")
+            raise ValueError(tr("Unsupported backup file: {0}").format(key))
     return entries
 
 
-def snapshot(targets, kind="部署前", versions=None):
+def snapshot(targets, kind=tr("Before deployment"), versions=None):
     BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
     backup = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=BACKUPS))
-    print(f"本次操作的备份目录: {backup}", flush=True)
+    print(tr("Backup directory: {0}").format(backup), flush=True)
     for name in targets:
         dst = HOME / name
         if not dst.parent.resolve().is_relative_to(HOME) or ROOT.is_relative_to(dst.resolve()):
-            raise ValueError(f"目标目录不安全: {dst}")
+            raise ValueError(tr("Unsafe target: {0}").format(dst))
         if exists(dst):
             copy(dst, backup / name)
     if fonts.STATE in targets:
@@ -134,7 +135,7 @@ def backup_targets(backup):
     manifest = read(backup / "manifest.json")
     if manifest.get("format") == 2:
         if manifest["entries"] != inventory(backup):
-            raise ValueError("备份文件有缺失或改动，已停止恢复")
+            raise ValueError(tr("Backup missing or modified. Restore stopped."))
         manifest = manifest["targets"]
     selected = [base + variant for base in (PRE_STYLE_TARGETS, terminals.ONLY)
                 for variant in terminals.variants()]
@@ -202,10 +203,10 @@ def backup_targets(backup):
             if set(manifest) == set(targets) and all(
                     exists(backup / name) is manifest[name] for name in targets):
                 return targets
-    raise ValueError("备份清单不完整")
+    raise ValueError(tr("Incomplete backup manifest"))
 
 
-def deploy(stage, targets, kind="部署前", *, backup=None):
+def deploy(stage, targets, kind=tr("Before deployment"), *, backup=None):
     if backup is None:
         backup = snapshot(targets, kind)
     changed = []
@@ -226,7 +227,7 @@ def deploy(stage, targets, kind="部署前", *, backup=None):
         if fonts.STATE in targets:
             fonts.activate(stage, backup)
     except BaseException:
-        print("写入失败，正在恢复备份。", file=sys.stderr)
+        print(tr("Write failed. Restoring backup."), file=sys.stderr)
         for name in reversed(changed):
             dst = HOME / name
             if exists(dst):

@@ -14,19 +14,19 @@ lamco_verify_rpm() (
     rpmkeys --dbpath "$PWD/rpm-keys" --import release.gpg
     keys=$(rpmkeys --dbpath "$PWD/rpm-keys" --list)
     if [[ ${keys%% *} != "$key" || $keys == *$'\n'* ]]; then
-        echo 'Lamco 发布密钥指纹不匹配，停止安装。' >&2
+        install_text "Lamco 发布密钥指纹不匹配，停止安装。" "Lamco release key fingerprint mismatch. Installation stopped." >&2
         exit 1
     fi
     # A digest-only, unsigned package can also return success. Require a signed header.
     results=$(rpmkeys --dbpath "$PWD/rpm-keys" --checksig --verbose "$rpm_file") || {
-        echo "Lamco RPM 签名校验失败，停止安装。$results" >&2
+        install_text "Lamco RPM 签名校验失败，停止安装。$results" "Lamco RPM signature failed. Installation stopped. $results" >&2
         exit 1
     }
     if ! grep -Eq "Header OpenPGP .*signature, key fingerprint: $key: OK$" <<<"$results"; then
-        echo '未找到由 Lamco 发布密钥签署的 RPM 头，停止安装。' >&2
+        install_text "未找到由 Lamco 发布密钥签署的 RPM 头，停止安装。" "RPM header not signed by the Lamco release key. Installation stopped." >&2
         exit 1
     fi
-    echo 'Lamco RPM 签名已通过独立密钥库验证。DNF 可能另行提示跳过本地包签名检查。'
+    install_text "Lamco RPM 签名已通过独立密钥库验证。DNF 可能另行提示跳过本地包签名检查。" "Verified Lamco RPM in a private keyring. DNF may separately report a skipped local package check."
 )
 
 lamco_binary() {
@@ -57,7 +57,7 @@ lamco_arch() {
         sudo pacman -S --needed "lamco-rdp-server=$lamco_version"
         return
     fi
-    echo "将以普通用户从 AUR 编译 Lamco $lamco_version，首次构建需要较多时间和磁盘空间。"
+    install_text "将以普通用户从 AUR 编译 Lamco $lamco_version，首次构建需要较多时间和磁盘空间。" "Building Lamco $lamco_version from the AUR as a regular user. Allow time and disk space for the first build."
     download_verified lamco-aur/PKGBUILD PKGBUILD
     download_verified lamco-aur/lamco-rdp-server.install lamco-rdp-server.install
     sudo pacman -S --needed base-devel
@@ -79,7 +79,7 @@ lamco_install_package() (
             fi ;;
         ubuntu|debian)
             if ! command -v curl >/dev/null; then sudo apt-get --no-remove install curl ca-certificates; fi ;;
-        *) echo "不支持的系统 $ID" >&2; return 1 ;;
+        *) install_text "不支持的系统 $ID" "Unsupported system: $ID" >&2; return 1 ;;
     esac
     temp=$(mktemp -d "$base/niri-lamco.XXXXXXXX")
     trap 'rm -rf -- "$temp"' EXIT
@@ -102,7 +102,8 @@ lamco_default_off() {
         if ! grep -Fxq 'LoadState=loaded' <<<"$state" ||
            ! grep -Fxq 'ActiveState=inactive' <<<"$state" ||
            ! grep -Fxq 'UnitFileState=disabled' <<<"$state"; then
-            printf '未确认 %s 已关闭，安装中止。\n%s\n' "$unit" "$state" >&2
+            install_text "未确认 $unit 已关闭，安装中止。" "Could not confirm $unit is stopped. Installation aborted." >&2
+            printf '%s\n' "$state" >&2
             return 1
         fi
     done
@@ -112,17 +113,17 @@ install_lamco() {
     local state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/niri-dms
     local pending="$state_dir/lamco-first-install"
     if command -v lamco-rdp-server >/dev/null && [[ ! -f $pending ]]; then
-        echo '已安装 Lamco，保留现有运行和自启状态。'
+        install_text "已安装 Lamco，保留现有运行和自启状态。" "Lamco is installed. Keeping service state and autostart preferences."
         return
     fi
     systemctl --user show -p Version --value >/dev/null || {
-        echo '无法连接用户 systemd，请在本机登录会话中安装。' >&2
+        install_text "无法连接用户 systemd，请在本机登录会话中安装。" "Cannot reach user systemd. Install from a local login session." >&2
         return 1
     }
     # Retry the default-off check if a previous installation was interrupted.
     mkdir -p "$state_dir"
     if ! command -v lamco-rdp-server >/dev/null; then
-        echo '安装 Lamco RDP Server。首次安装会取消软件包的全局用户自启，并关闭当前用户的服务与按需监听。'
+        install_text "安装 Lamco RDP Server。首次安装会取消软件包的全局用户自启，并关闭当前用户的服务与按需监听。" "Installing Lamco RDP Server. First installation disables global user autostart and stops the current user service and socket."
         # A failed download must not cause a future manual install to be disabled.
         (
             touch "$pending"
@@ -132,9 +133,9 @@ install_lamco() {
     fi
     lamco_default_off
     command -v lamco-rdp-server >/dev/null || {
-        echo '未找到 lamco-rdp-server 可执行文件。' >&2
+        install_text "未找到 lamco-rdp-server 可执行文件。" "lamco-rdp-server not found." >&2
         return 1
     }
     rm -- "$pending"
-    echo '已确认 Lamco 服务、按需监听和登录自启均关闭。可在 DMS 远程桌面设置中开启。'
+    install_text "已确认 Lamco 服务、按需监听和登录自启均关闭。可在 DMS 远程桌面设置中开启。" "Lamco service, socket and autostart confirmed off. Enable in DMS Remote Desktop settings."
 }

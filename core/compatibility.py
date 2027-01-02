@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from core.i18n import tr
 
 MATRIX = Path(__file__).resolve().parents[1] / "compatibility/versions.json"
 ARCH = ("arch", "cachyos", "endeavouros")
@@ -20,7 +21,7 @@ def number(text):
     text = text.strip()
     match = re.search(r"(?<![\w.])v?(\d+\.\d+(?:\.\d+)?)(?=$|[\s+)-])", text)
     if not match or re.match(r"-(?:rc|alpha|beta|pre|dev)", text[match.end():], re.I):
-        raise ValueError(f"无法识别正式版本 {text[:70]}")
+        raise ValueError(tr("Unrecognized release version: {0}").format(text[:70]))
     return match[1]
 
 
@@ -28,7 +29,7 @@ def validate_dms(version, policy=None):
     policy = matrix() if policy is None else policy
     dms = number(version)
     if tuple(map(int, dms.split("."))) < tuple(map(int, policy["minimum_dms"].split("."))):
-        raise ValueError(f"DMS 低于最低版本 {policy['minimum_dms']}")
+        raise ValueError(tr("DMS must be at least {0}").format(policy['minimum_dms']))
     return dms
 
 
@@ -38,9 +39,9 @@ def assess(lines, channel, *, enforce=True, policy=None):
     tested = [row["environment"] for row in policy["tested"]
               if (niri, dms) == (row["niri"], row["dms"])]
     print(f"NiriFlow {policy['version']} [{channel}]  Niri {niri} + DMS {dms}  " +
-          ("已验证于 " + ", ".join(tested) if tested else "尚未验证"), flush=True)
+          (tr("Verified on ") + ", ".join(tested) if tested else tr("Not yet verified")), flush=True)
     if not tested and channel == "stable" and enforce:
-        raise ValueError("稳定通道未收录此组合。请查看兼容矩阵或先在虚拟机使用 --channel experimental 验证。")
+        raise ValueError(tr("Untested version pair on the stable channel. Check the compatibility matrix or test --channel experimental in a VM first."))
     return bool(tested)
 
 
@@ -62,25 +63,25 @@ def probe_components():
                 first = ".".join(first.split(".")[:3])
             actual = number(first)
         except (ValueError, OSError, IndexError, subprocess.SubprocessError):
-            print(f"{cmd} 无法读取版本，请单独检查。")
+            print(tr("Cannot read the version of {0}. Check it manually.").format(cmd))
             continue
-        note = "已匹配" if actual == spec["version"] else (
-            "专用补丁不保证生效" if spec["policy"] == "exact" else "需要复验")
-        print(f"{cmd} {actual}  {spec['feature']}  {note}（基线 {spec['version']}）")
+        note = tr("Matched") if actual == spec["version"] else (
+            tr("Patch may not apply") if spec["policy"] == "exact" else tr("Needs verification"))
+        print(tr("{0} {1}  {2}  {3} (baseline {4})").format(cmd, actual, tr(spec['feature']), note, spec['version']))
 
 
 def query(args, allowed=(0,)):
     result = subprocess.run(args, text=True, stdout=subprocess.PIPE,
                             env={**os.environ, "LC_ALL": "C"}, timeout=120)
     if result.returncode not in allowed:
-        raise ValueError(f"无法确认候选版本，{args[0]} 返回 {result.returncode}")
+        raise ValueError(tr("Cannot verify candidate versions. {0} returned {1}").format(args[0], result.returncode))
     return result.stdout
 
 
 def candidates(distro, current, *, pending=None):
     if distro in ARCH:
         if not shutil.which("checkupdates"):
-            raise ValueError("请安装 pacman-contrib 以便通过 checkupdates 隔离检查软件源。")
+            raise ValueError(tr("Install pacman-contrib to check repositories with checkupdates in isolation."))
         # checkupdates syncs a separate database. Never run pacman -Sy here.
         output = query(["checkupdates", "--nocolor"], (0, 2))
         if pending is not None:
@@ -90,7 +91,7 @@ def candidates(distro, current, *, pending=None):
             fields = line.split()
             if fields and fields[0] in next_versions:
                 if len(fields) != 4 or fields[2] != "->":
-                    raise ValueError("无法解析 checkupdates 输出")
+                    raise ValueError(tr("Cannot parse checkupdates output"))
                 next_versions[fields[0]] = number(fields[3].split(":")[-1])
         return list(next_versions.values())
     if distro == "fedora":
@@ -103,7 +104,7 @@ def candidates(distro, current, *, pending=None):
             if name in packages:
                 packages[name].add(number(version))
         if any(len(values) != 1 for values in packages.values()):
-            raise ValueError("DNF 候选包缺失或有歧义，请检查 Niri 和 DMS 软件源")
+            raise ValueError(tr("Missing or ambiguous DNF candidates. Check the Niri and DMS repositories."))
         # dnf upgrade doesn't downgrade packages installed from a newer repo.
         return [max((number(old), next(iter(found))), key=lambda v: tuple(map(int, v.split("."))))
                 for old, found in zip(current, packages.values())]
@@ -113,10 +114,10 @@ def candidates(distro, current, *, pending=None):
             output = query(["apt-cache", "policy", name])
             candidate = re.search(r"(?m)^\s*Candidate:\s*(\S+)", output)
             if not candidate:
-                raise ValueError(f"APT 找不到 {name}")
+                raise ValueError(tr("APT cannot find {0}").format(name))
             result.append(number(candidate[1].split(":")[-1]))
         return result
-    raise ValueError(f"不支持 {distro} 的版本预检")
+    raise ValueError(tr("Version preview is unavailable for {0}").format(distro))
 
 
 def baselines():
@@ -134,7 +135,7 @@ def release_version(repo):
     from urllib.request import Request, urlopen
 
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
-        raise ValueError("无效上游仓库")
+        raise ValueError(tr("Invalid upstream repository"))
     project = f"https://github.com/{repo}"
     # Ghostty publishes version tags alongside separate vt-* library tags.
     if repo == "ghostty-org/ghostty":
@@ -149,7 +150,7 @@ def release_version(repo):
         tag = response.geturl()
     prefix = project + "/releases/tag/"
     if not tag.startswith(prefix):
-        raise ValueError("没有找到正式发布")
+        raise ValueError(tr("No stable release found"))
     return number(tag[len(prefix):].removeprefix("stable-"))
 
 
@@ -164,10 +165,10 @@ def check_upstream():
         try:
             latest = release_version(repo)
         except (OSError, ValueError, subprocess.SubprocessError):
-            return f"{name}  基线 {base}  无法读取上游版本", True
+            return tr("{0}  baseline {1}  upstream unavailable").format(name, base), True
         changed = tuple(map(int, latest.split("."))) > tuple(map(int, base.split(".")))
-        status = "有新版，需验证" if changed else "未发现更高版本"
-        return f"{name}  基线 {base}  上游 {latest}  {status}", changed
+        status = tr("New release needs verification") if changed else tr("No newer release found")
+        return tr("{0}  baseline {1}  upstream {2}  {3}").format(name, base, latest, status), changed
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         for message, warn in pool.map(check, matrix()["upstream"].items()):

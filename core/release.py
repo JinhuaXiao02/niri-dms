@@ -5,6 +5,7 @@ import re
 import subprocess
 
 from core.compatibility import assess
+from core.i18n import tr
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "JinhuaXiao02"
@@ -21,7 +22,7 @@ def source():
     for prefix in (f"https://github.com/{OWNER}/", f"git@github.com:{OWNER}/"):
         if url.removesuffix(".git") in (prefix + "niri-dms", prefix + "niriflow"):
             return prefix + "niriflow.git"
-    raise ValueError("仅支持 NiriFlow 官方仓库的 origin，个人分支请自行更新。")
+    raise ValueError(tr("Updates require an official NiriFlow origin. Update forks manually."))
 
 
 def migrate_origin():
@@ -29,7 +30,7 @@ def migrate_origin():
         target = source()
         if target != git("config", "--get", "remote.origin.url"):
             git("remote", "set-url", "origin", target)
-            print("主仓库 origin 已迁移到", target)
+            print(tr("Updated origin to"), target)
 
 
 def stable_ref(refs):
@@ -40,27 +41,27 @@ def stable_ref(refs):
         if match:
             versions.append((tuple(map(int, match.groups())), ref))
     if not versions:
-        raise ValueError("未发现稳定发布标签，未切换到 main")
+        raise ValueError(tr("No stable release tag found. Kept current branch."))
     return max(versions)[1]
 
 
 def upgrade(channel, dry_run, current):
     if git("status", "--porcelain") or git("branch", "--show-current") != "main":
-        raise ValueError("项目更新要求干净的 main 分支，已保留本地内容")
+        raise ValueError(tr("Update requires a clean main branch. Local changes preserved."))
     target = source()
     ref = "refs/heads/main" if channel == "experimental" else stable_ref(
         git("ls-remote", "--tags", "--refs", target, "v*"))
-    print("项目更新目标", target, ref, flush=True)
+    print(tr("Update target"), target, ref, flush=True)
     if dry_run:
         return
     git("fetch", "--no-tags", target, ref)
     commit = git("rev-parse", "FETCH_HEAD^{commit}")
     if subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", commit], cwd=ROOT).returncode:
-        raise ValueError("目标版本不包含本地提交。为保留现有历史，已停止更新")
+        raise ValueError(tr("Target lacks local commits. Stopped to preserve history."))
     policy = json.loads(git("show", commit + ":compatibility/versions.json"))
     if channel == "stable" and ref != "refs/tags/v" + policy["version"]:
-        raise ValueError("发布标签和版本记录不一致")
+        raise ValueError(tr("Release tag and compatibility matrix disagree"))
     assess(current, channel, policy=policy)
     git("merge", "--ff-only", commit)
     migrate_origin()
-    print("已更新项目文件。桌面未重部署。可运行 ./niriflow migrate 同步插件。")
+    print(tr("Project updated. Desktop unchanged. Run ./niriflow migrate to sync plugins."))

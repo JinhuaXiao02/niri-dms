@@ -8,6 +8,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr
+from core import shortcuts
 from core import plugins as plugin_sources, compatibility, resources, first_login
 from core.backup import (ROOT, HOME, BACKUP_ROOTS, SESSION, CONFIG_FILES, EXTRAS, CURSOR,
                          PRE_STYLE_TARGETS, copy, read, write, current, backup_targets, deploy)
@@ -27,15 +29,15 @@ def stage_search_binding(stage):
         return ()
     text = live.read_text()
     lines = text.splitlines(keepends=True)
-    rules = (ROOT / name).read_text().splitlines()
+    rules = shortcuts.localize((ROOT / name).read_text()).splitlines()
     search, = [line.strip() for line in rules if 'flowSearch/launcher.py"' in line]
     emoji, = [line.strip() for line in rules if "flowSearch/launcher.py emoji" in line]
     suffix = search.split(" ", 1)[1]
     managed = [i for i, line in enumerate(lines)
                if line.strip() == plugin_sources.OLD_BIND or
-               re.fullmatch(r"[\w+]+ " + re.escape(suffix), line.strip())]
+               re.fullmatch(r"[\w+]+ " + re.escape(shortcuts.localize(suffix, "en")), shortcuts.localize(line.strip(), "en"))]
     if len(managed) != 1:
-        print("保留自定义快捷键。可用 niriflow search open 或 niriflow emoji 打开。")
+        print(tr("Kept custom shortcuts. Use niriflow search open or niriflow emoji."))
         return ()
     i = managed[0]
     lines[i] = lines[i].replace(plugin_sources.OLD_BIND, search)
@@ -45,8 +47,8 @@ def stage_search_binding(stage):
     if not any(f.is_file() and bound.search(f.read_text()) for f in files):
         indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
         lines.insert(i + 1, indent + emoji + "\n")
-    elif emoji not in text:
-        print("Ctrl+. 已有绑定，保留原配置。可运行 niriflow emoji。")
+    elif shortcuts.localize(emoji, "en") not in shortcuts.localize(text, "en"):
+        print(tr("Ctrl+. is already bound. Kept the existing shortcut. Use niriflow emoji."))
     result = "".join(lines)
     if result == text:
         return ()
@@ -68,7 +70,7 @@ def stage_search_binding(stage):
             candidate.write_text(main.read_text())
             subprocess.run(["niri", "validate", "-c", str(candidate)], check=True)
     if text != live.read_text():
-        raise ValueError("快捷键已变化，请重新运行")
+        raise ValueError(tr("Shortcuts changed. Please retry."))
     return (name,)
 
 
@@ -88,12 +90,14 @@ def prepare(stage, default):
         retire = XWAYLAND + retire
     text = config.read_text()
     if not shutil.which("playerctl"):
-        print("未检测到 playerctl。保留媒体键绑定，安装后才能使用播放/暂停、停止、上一首和下一首。")
+        print(tr("playerctl is missing. Media shortcuts are preserved but require playerctl for playback, stop and track changes."))
     if not (shutil.which("cliphist") and shutil.which("wl-paste")):
         text = text.replace('spawn-sh-at-startup "wl-paste --watch cliphist store"', '')
     if '/home/' in text or 'render-drm-device' in text:
-        raise ValueError("发现未处理的主机路径")
-    config.write_text(terminals.configure_niri(text, default))
+        raise ValueError(tr("Found a host-specific path"))
+    config.write_text(shortcuts.localize(terminals.configure_niri(text, default)))
+    bindings = stage / plugin_sources.SEARCH_BIND
+    bindings.write_text(shortcuts.localize(bindings.read_text()))
     # DMS may later regenerate this include. Keep the new machine's own layout.
     layout = ".config/niri/dms/outputs.kdl"
     if (HOME / layout).is_file():
@@ -154,7 +158,7 @@ def prepare(stage, default):
                                                     'block-out-from "screencast"'))
     subprocess.run(["niri", "validate", "-c", str(config)], check=True)
     compatibility.assess([niri, result], "stable", enforce=False)
-    print("配置检查通过。", result.strip())
+    print(tr("Configuration checks passed."), result.strip())
     return retire + appearance.stage_files(ROOT, stage) + first_login.stage_defaults(ROOT, HOME, stage)
 
 
@@ -162,16 +166,16 @@ def reload_units():
     if shutil.which("systemctl") and os.environ.get("XDG_RUNTIME_DIR"):
         result = subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
         if result.returncode:
-            print("用户服务将在下次登录时重新载入。")
+            print(tr("User services will reload at next login."))
 
 
 def check_home():
     os.umask(0o077)
     if os.geteuid() == 0:
-        raise ValueError("请勿使用 root 运行")
+        raise ValueError(tr("Run as a regular user."))
     for var, sub in (("XDG_CONFIG_HOME", ".config"), ("XDG_STATE_HOME", ".local/state")):
         if os.getenv(var) and Path(os.environ[var]).resolve() != (HOME / sub).resolve():
-            raise ValueError(f"当前仅支持默认的 {var} 路径")
+            raise ValueError(tr("Only the default {0} location is supported").format(var))
 
 
 def main(args):
@@ -179,9 +183,9 @@ def main(args):
     if args[:1] == ["--restore"] and len(args) == 2:
         backup = Path(args[1]).expanduser().resolve()
         if backup.parent not in [folder.resolve() for folder in BACKUP_ROOTS]:
-            raise ValueError(f"请指定 {BACKUP_ROOTS[0]} 下的备份目录")
+            raise ValueError(tr("Select a backup under {0}").format(BACKUP_ROOTS[0]))
         targets = backup_targets(backup)
-        deploy(backup, targets, "恢复前")
+        deploy(backup, targets, tr("Before restore"))
         if shell.LIB in targets or targets == shell.STYLE_FILES:
             # Restored templates retain their old mtime, but prompt hooks only
             # regenerate the cache when the template is newer.
@@ -192,15 +196,15 @@ def main(args):
             reload_units()
         if appearance.LIB in targets:
             appearance.activate(HOME)
-        print("已恢复备份。")
+        print(tr("Backup restored."))
         return
     if args == ["--appearance-only"]:
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
-            deploy(stage, appearance.stage_files(ROOT, stage), "外观同步部署前")
+            deploy(stage, appearance.stage_files(ROOT, stage), tr("Before appearance sync"))
             reload_units()
             appearance.activate(HOME)
-            print("已部署外观同步模块。")
+            print(tr("Appearance sync installed."))
         return
     if args == ["--fcitx5-only"]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -209,10 +213,10 @@ def main(args):
             if fcitx.FALLBACK in targets:
                 targets += fcitx.upgrade_startup(ROOT, HOME, stage)
             if targets:
-                deploy(stage, targets, "输入法配置前")
-                fcitx.message("输入法配置已保存，下次登录时生效。", "Fcitx5 configured. Log in again to apply.")
+                deploy(stage, targets, tr("Before input method setup"))
+                fcitx.message(tr("Input method saved. Sign in again to apply."), "Fcitx5 configured. Log in again to apply.")
             else:
-                fcitx.message("没有需要新增的输入法配置。", "No Fcitx5 defaults to add.")
+                fcitx.message(tr("Input method configuration is already up to date."), "No Fcitx5 defaults to add.")
         return
     if args == ["--fonts-only"]:
         apps, _ = terminals.selection()
@@ -221,32 +225,32 @@ def main(args):
             selected = fonts.stage_profile(ROOT, HOME, stage)
             if selected:
                 targets = selected + fonts.apply_desktop(HOME, stage, apps, standalone=True)
-                deploy(stage, targets, "字体切换前")
-                print("字体已配置，重新登录后生效。")
+                deploy(stage, targets, tr("Before switching fonts"))
+                print(tr("Fonts configured. Sign in again to apply."))
             else:
-                print("保留现有字体。")
+                print(tr("Kept existing fonts."))
         return
     if args == ["--style-only"]:
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
             shell.stage_style(ROOT, HOME, stage, installed=True)
-            deploy(stage, shell.STYLE_FILES, "提示符样式切换前")
-        print("已更新 Starship 样式。下次显示提示符时生效。")
+            deploy(stage, shell.STYLE_FILES, tr("Before changing prompt style"))
+        print(tr("Starship style updated. Applies at the next prompt."))
         return
     if args == ["--shell-only"]:
         apps, _ = terminals.selection()
         if os.getenv("NIRIFLOW_SHELL") != "rollback":
             for app in apps:
                 if not shutil.which(app):
-                    raise ValueError(f"未安装 {app}，请先安装终端")
+                    raise ValueError(tr("Install {0} first").format(app))
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp).resolve()
             targets = shell.prepare(ROOT, HOME, stage, apps, standalone=True)
             if targets:
-                deploy(stage, targets, "Fastfetch 配置前" if fetch.LIB in targets else "终端 Shell 配置前")
-                print("已更新终端启动设置，新开终端生效。登录 Shell 不变。")
+                deploy(stage, targets, tr("Before Fastfetch setup") if fetch.LIB in targets else tr("Before terminal shell setup"))
+                print(tr("New terminals will use the updated shell settings. Login shell unchanged."))
             else:
-                print("保留现有 Shell 和提示符。")
+                print(tr("Kept existing shell and prompt."))
         return
     if args in (["--plugins-only"], ["--search-only"]):
         with tempfile.TemporaryDirectory() as tmp:
@@ -259,15 +263,15 @@ def main(args):
                 write(stage / plugin_sources.SETTINGS, prefs)
                 targets += (plugin_sources.SETTINGS,) + stage_search_binding(stage)
             targets += first_login.stage_defaults(ROOT, HOME, stage, command_only=True)
-            deploy(stage, targets + retire, "插件同步前")
-        print("插件已部署，保留已有桌面设置。")
+            deploy(stage, targets + retire, tr("Before plugin sync"))
+        print(tr("Plugins installed. Kept existing desktop settings."))
         return
     if args not in ([], ["--config-only"], ["--check"], ["--terminal-only"]):
-        raise ValueError("请运行 ./install.sh --help")
+        raise ValueError(tr("Run ./install.sh --help"))
     apps, default = terminals.selection()
     for cmd in ("dms", "niri", *apps):
         if not shutil.which(cmd):
-            raise ValueError(f"缺少 {cmd}，请先安装依赖")
+            raise ValueError(tr("Missing {0}. Install dependencies first.").format(cmd))
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp).resolve()
         selected = terminals.prepare(ROOT, HOME, stage, apps, default)
@@ -288,8 +292,8 @@ def main(args):
             data["terminalOverride"] = default
             (stage / SESSION).parent.mkdir(parents=True, exist_ok=True)
             write(stage / SESSION, data)
-            deploy(stage, terminals.ONLY + selected, "切换终端前")
-            print("终端已配置，默认使用", default)
+            deploy(stage, terminals.ONLY + selected, tr("Before switching terminals"))
+            print(tr("Default terminal:"), default)
             return
         retire = prepare(stage, default)
         fonts.apply_desktop(HOME, stage, apps)
@@ -298,16 +302,16 @@ def main(args):
             reload_units()
             appearance.activate(HOME)
             if not args:
-                print("桌面配置部署完成。")
+                print(tr("Desktop configuration installed."))
             elif (shutil.which("kmscon-launch-gui") and shutil.which("niri-session")
                     and not Path("/etc/systemd/system/display-manager.service").exists()):
-                print("安装完成。在本地 kmscon 终端运行 kmscon-launch-gui niri-session 启动桌面。")
+                print(tr("Installation complete. Run kmscon-launch-gui niri-session in a local kmscon terminal."))
             else:
-                print("安装完成。请在登录界面选择 Niri。")
+                print(tr("Installation complete. Select Niri at login."))
 
 
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
-        sys.exit(f"未完成: {error}")
+        sys.exit(tr("Not completed: {0}").format(error))

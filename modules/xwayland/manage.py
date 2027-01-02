@@ -10,6 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
+from core.i18n import tr
 from core import backup, resources
 from core.installer import check_home
 
@@ -37,15 +38,15 @@ def check_paths():
     for name in (BASE, RULE, NIRI):
         p = HOME / name
         if p.is_symlink() or not p.parent.resolve().is_relative_to(HOME):
-            raise ValueError(f"目标路径异常，已保留 {p}")
+            raise ValueError(tr("Unexpected destination. Kept {0}").format(p))
     base = HOME / BASE
     if base.exists() and (not (base / "installation.json").is_file() or
                           any(p.name not in FILES or p.is_symlink() or not p.is_file()
                               for p in base.iterdir())):
-        raise ValueError(f"非项目管理的目录，未替换 {base}")
+        raise ValueError(tr("Kept unmanaged folder {0}").format(base))
     rule = HOME / RULE
     if rule.exists() and rule.read_text() not in (ACTIVE, HEADER, HEADER + PREVIOUS + "\n"):
-        raise ValueError(f"发现个人窗口规则，未覆盖 {rule}")
+        raise ValueError(tr("Custom window rules found. Kept {0}").format(rule))
 
 
 def cached():
@@ -64,7 +65,7 @@ def configure(text):
     if PREVIOUS in text:
         text = text.replace(PREVIOUS, INCLUDE, 1)
     if re.search(r"(?m)^\s*xwayland-satellite\b", text):
-        raise ValueError("发现自定义 XWayland 配置，未自动覆盖")
+        raise ValueError(tr("Kept custom XWayland settings"))
     if INCLUDE not in text.splitlines():
         text = text.rstrip() + "\n\n" + INCLUDE + "\n"
     return text
@@ -84,14 +85,14 @@ def stage_files(stage, binary=None, rollback=False):
         previous = True
     if rollback:
         if not base.exists():
-            raise ValueError("未安装 NiriFlow XWayland 模块")
+            raise ValueError(tr("NiriFlow XWayland module is not installed"))
         shutil.copytree(base, dest, dirs_exist_ok=True)
         (dest / "disabled").touch()
         old = PREVIOUS + "\n" if previous and Path("/usr/local/bin/xwayland-satellite").is_file() else ""
         rule.write_text(HEADER + old)
         return
     if binary is None and not cached():
-        raise ValueError("本地程序与构建记录不匹配，请重新构建")
+        raise ValueError(tr("Local binary differs from the build record. Rebuild it."))
     binary = binary or base / "xwayland-satellite"
     metadata = {"previous": previous, "sources": revision()}
     for name, source in (("xwayland-satellite", binary), ("launch", HERE / "launch")):
@@ -115,7 +116,7 @@ def main():
     if action == "preflight":
         return 0
     if action not in ("enable", "rollback"):
-        raise ValueError("无效操作")
+        raise ValueError(tr("Invalid action"))
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
         stage_files(stage, Path(args[0]) if args else None, action == "rollback")
@@ -123,15 +124,15 @@ def main():
         (stage / NIRI).with_name("dms").symlink_to(config.with_name("dms"))
         subprocess.run(["niri", "validate", "-c", stage / NIRI], check=True)
         if config.read_text() != before:
-            raise ValueError("Niri 配置已变化，请重新运行")
+            raise ValueError(tr("Niri configuration changed. Try again."))
         if (action == "enable" and before == updated and cached() and
                 not (HOME / BASE / "disabled").exists() and
                 (HOME / RULE).is_file() and (HOME / RULE).read_text() == ACTIVE):
-            print("XWayland 模块已是当前版本。")
+            print(tr("XWayland module is up to date."))
             return 0
-        backup.deploy(stage, backup.XWAYLAND + (NIRI,), "XWayland 标题栏切换前")
-    print("已回退 XWayland 标题栏。" if action == "rollback" else "已安装 XWayland 动态标题栏。")
-    print("保留正在运行的 X11 应用，下次登录时生效。")
+        backup.deploy(stage, backup.XWAYLAND + (NIRI,), tr("Before changing XWayland title bars"))
+    print(tr("XWayland title bar changes reverted.") if action == "rollback" else tr("Dynamic XWayland title bars installed."))
+    print(tr("Running X11 apps stay open. Sign in again to apply."))
     return 0
 
 
@@ -139,4 +140,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
-        sys.exit(f"XWayland 配置未完成，{exc}")
+        sys.exit(tr("XWayland setup failed: {0}").format(exc))

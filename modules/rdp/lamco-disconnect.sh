@@ -14,7 +14,7 @@ lamco_build_deps() {
             sudo apt-get --no-remove install build-essential clang libclang-dev cmake nasm pkgconf \
                 xz-utils curl python3 libpipewire-0.3-dev libspa-0.2-dev libxkbcommon-dev libpam0g-dev \
                 libva-dev libgbm-dev libwayland-dev libdbus-1-dev libfuse3-dev libssl-dev ;;
-        *) echo "不支持的系统 $ID" >&2; return 1 ;;
+        *) install_text "不支持的系统 $ID" "Unsupported system: $ID" >&2; return 1 ;;
     esac
 }
 
@@ -25,7 +25,7 @@ lamco_rust() {
     fi
     # Debian/Ubuntu may ship a compiler older than Lamco's minimum version.
     arch=$(uname -m)
-    echo '临时安装 Rust 1.95 编译工具链，构建完成后移除。'
+    install_text "临时安装 Rust 1.95 编译工具链，构建完成后移除。" "Installing Rust 1.95 temporarily for this build."
     download_verified "rustup-$arch" rustup-init
     chmod 700 rustup-init
     export RUSTUP_HOME="$PWD/rustup" CARGO_HOME="$PWD/cargo" RUSTUP_TOOLCHAIN=1.95.0
@@ -77,7 +77,7 @@ lamco_replace_binary() (
     backup=$(mktemp -d "$state/lamco-capture.XXXXXXXX")
     cp -p -- "$bin" "$backup/"
     mv -fT -- "$tmp" "$bin"
-    echo "已升级 Lamco 用户程序，服务下次启动时生效。旧版备份在 $backup"
+    install_text "已升级 Lamco 用户程序，服务下次启动时生效。旧版备份在 $backup" "Lamco updated for next start. Backup: $backup"
 )
 
 lamco_build_fix() (
@@ -88,7 +88,7 @@ lamco_build_fix() (
     if [[ ${NIRIFLOW_UI_UPDATE:-0} != 1 ]]; then lamco_build_deps; fi
     mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
     work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
-    trap 'if (( $? != 0 )); then echo "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" >&2; fi
+    trap 'if (( $? != 0 )); then install_text "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" "Build or installation incomplete. Fix the error and run ./install.sh --lamco-only to retry." >&2; fi
           rm -rf -- "$work"' EXIT
     cd "$work"
     lamco_tool build-lamco-disconnect.sh
@@ -115,7 +115,7 @@ lamco_ensure_capture() {
     local binary=$HOME/.local/lib/dms-lamco-$lamco_version/lamco-rdp-server
     if [[ ${NIRIFLOW_REBUILD_LAMCO:-0} != 1 ]] && grep -aFq 'DMS capture: fresh frame sent' "$binary" &&
        grep -aFq 'DMS capture: released idle stream' "$binary" && lamco_guard_present "$binary"; then
-        echo '已确认 Lamco 主动断开、采集恢复和空闲释放修正，跳过构建。'
+        install_text "已确认 Lamco 主动断开、采集恢复和空闲释放修正，跳过构建。" "Existing disconnect, capture recovery and idle release patches verified. Skipping build."
     else
         lamco_build_fix upgrade
     fi
@@ -127,15 +127,15 @@ install_lamco_fix() (
     local base=$HOME/.local/lib/dms-lamco-$lamco_version
     local drop=$HOME/.config/systemd/user/$lamco_service.d/80-dms-disconnect.conf
     if [[ $(lamco_native_version) != "lamco-rdp-server $lamco_version" ]]; then
-        echo "断开修正仅适配原生 Lamco $lamco_version。已保留当前版本，未应用修正。" >&2
+        install_text "断开修正仅适配原生 Lamco $lamco_version。已保留当前版本，未应用修正。" "Only Lamco $lamco_version is supported. Current version unchanged." >&2
         exit 1
     fi
     if [[ -f $base/disabled.conf && ! -e $drop && ! -L $drop ]]; then
         if [[ ${1:-} != --lamco-only ]]; then
-            echo '保留手动回退选择。要重新启用修正版，请运行 ./install.sh --lamco-only。'
+            install_text "保留手动回退选择。要重新启用修正版，请运行 ./install.sh --lamco-only。" "Keeping your rollback. Run ./install.sh --lamco-only to re-enable."
             exit 0
         fi
-        lamco_fix_files || { echo '回退前的修正版未通过验证，保留原版。' >&2; exit 1; }
+        lamco_fix_files || { install_text "回退前的修正版未通过验证，保留原版。" "Patched server failed verification. Kept the original." >&2; exit 1; }
         grep -Fxq "ExecStart=%h/.local/lib/dms-lamco-$lamco_version/launch" "$base/disabled.conf"
         lamco_ensure_capture
         mkdir -p "$(dirname "$drop")"
@@ -143,32 +143,32 @@ install_lamco_fix() (
         if ! systemctl --user daemon-reload || ! lamco_verify_fix; then
             mv "$drop" "$base/disabled.conf"
             systemctl --user daemon-reload
-            echo '切换失败，已撤销本次更改。' >&2
+            install_text "切换失败，已撤销本次更改。" "Switch failed. Reverted changes." >&2
             exit 1
         fi
-        echo '已恢复修正版，下次启动服务时生效。'
+        install_text "已恢复修正版，下次启动服务时生效。" "Patch restored. Takes effect next time the service starts."
         exit 0
     fi
     if [[ -f $drop ]]; then
         if ! lamco_verify_fix; then
-            echo '现有 Lamco 覆盖配置未通过验证，请检查服务和修正版文件，未覆盖。' >&2
+            install_text "现有 Lamco 覆盖配置未通过验证，请检查服务和修正版文件，未覆盖。" "Lamco override failed verification. Check the service and binary. Existing files preserved." >&2
             exit 1
         fi
         lamco_ensure_capture
         exit 0
     fi
     if [[ -e $base || -L $base || -L $drop || -e $HOME/.local/bin/lamco-rdp-rollback ]]; then
-        echo '发现不完整或冲突的 Lamco 文件，请检查后重试。' >&2
+        install_text "发现不完整或冲突的 Lamco 文件，请检查后重试。" "Incomplete or conflicting Lamco files. Check before retrying." >&2
         exit 1
     fi
     if [[ $(systemctl --user show "$lamco_service" -p ActiveState --value) != inactive ]]; then
-        echo '请先关闭原版远程桌面，再运行 ./install.sh --lamco-only。未中断现有连接。' >&2
+        install_text "请先关闭原版远程桌面，再运行 ./install.sh --lamco-only。未中断现有连接。" "Stop the original remote desktop first, then run ./install.sh --lamco-only. No session was disconnected." >&2
         exit 1
     fi
     lamco_build_fix install
-    lamco_verify_fix || { echo '未确认 Lamco 修正版配置生效。' >&2; exit 1; }
+    lamco_verify_fix || { install_text "未确认 Lamco 修正版配置生效。" "Cannot verify the active Lamco patch." >&2; exit 1; }
     grep -aFq 'DMS capture: fresh frame sent' "$base/lamco-rdp-server"
     grep -aFq 'DMS capture: released idle stream' "$base/lamco-rdp-server"
     lamco_guard_present "$base/lamco-rdp-server"
-    echo 'Lamco 主动断开、采集恢复、鼠标适配和桌面会话检测已配置。'
+    install_text "Lamco 主动断开、采集恢复、鼠标适配和桌面会话检测已配置。" "Lamco disconnect, capture recovery, cursor handling and session detection configured."
 )

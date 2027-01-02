@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr
+from core import shortcuts
 from core import backup as install
 from core.installer import check_home
 
@@ -47,17 +49,18 @@ def protect(name, old, new):
     # Also check new comments and free-form commands. Don't print rejected values.
     for line in difflib.ndiff(old.splitlines(), new.splitlines()):
         if line.startswith("+ ") and (BLOCKED.search(line) or any(ord(c) < 32 and c != "\t" for c in line)):
-            raise ValueError(f"{name} 含疑似隐私信息、主机路径或排除的主题，已停止同步")
+            raise ValueError(tr("Possible private data, host path or excluded theme in {0}. Sync stopped.").format(name))
 
 
 def load_text(root, name):
     path = root / name
     if path.is_symlink() or not path.resolve().is_relative_to(root) or not path.is_file():
-        raise ValueError(f"缺少常规文件或路径越界，无法同步 {name}")
+        raise ValueError(tr("Missing file or invalid path. Cannot sync {0}").format(name))
     return path.read_text(encoding="utf-8")
 
 
 def portable_niri(text):
+    text = shortcuts.localize(text, "en")
     text = text.replace('spawn-sh-at-startup "exec ~/.local/bin/niri-dms-start"',
                         'spawn-sh-at-startup "exec ~/.local/bin/niriflow-session"')
     # Keep the machine's terminal selection out of the shared template.
@@ -134,13 +137,13 @@ def changes(home, repo):
         if name == PALETTE:
             baseline, palette = json.loads(old), json.loads(new)
             if not palette_matches(baseline, palette):
-                raise ValueError("DMS 调色板包含未知字段或无效颜色，已停止同步")
+                raise ValueError(tr("Unknown DMS palette fields or invalid colors. Sync stopped."))
             if baseline == palette:
                 continue
         elif name in (DMS, PLUGINS):
             base, values = json.loads(old), json.loads(new)
             if not isinstance(values, dict):
-                raise ValueError(f"{name} 应是 JSON 对象")
+                raise ValueError(tr("{0} must contain a JSON object").format(name))
             if name == DMS:
                 # Export card positions, never free-form options from plugins.
                 if "dashCards" in values:
@@ -152,7 +155,7 @@ def changes(home, repo):
                                 for k, v in card.items() if k != "id")
                         for card in cards
                     ):
-                        raise ValueError("仪表盘卡片含有非布局数据，已停止同步")
+                        raise ValueError(tr("Dashboard tiles contain data outside the layout. Sync stopped."))
                     base["dashCards"] = cards
                 else:
                     base.pop("dashCards", None)
@@ -182,6 +185,8 @@ def changes(home, repo):
             if base == json.loads(old):
                 continue
             new = json.dumps(base, ensure_ascii=False, indent=2)
+        elif name == ".config/niri/dms/binds.kdl":
+            new = shortcuts.localize(new, "en")
         elif name == NIRI:
             new = portable_niri(new)
             previous = portable_niri(old)
@@ -202,7 +207,7 @@ def git(*args):
 
 def clean_main():
     if git("branch", "--show-current") != "main" or git("status", "--porcelain"):
-        raise ValueError("请在干净的 main 分支同步。已有改动不会被覆盖。")
+        raise ValueError(tr("Sync requires a clean main branch. Local changes preserved."))
     return git("rev-parse", "HEAD")
 
 
@@ -210,30 +215,30 @@ def publish(delta):
     head = clean_main()
     git("fetch", "origin", "main")
     if git("rev-parse", "FETCH_HEAD") != head:
-        raise ValueError("本地与 origin/main 不一致，请先检查并同步分支")
-    print("目标是当前仓库的 origin/main。将公开上述变更，请核对命令、应用名称和所有文本。")
-    if input("输入 PUSH 确认发布，其他输入取消 > ") != "PUSH":
-        print("已取消。")
+        raise ValueError(tr("Local revision differs from origin/main. Check your branch first."))
+    print(tr("These changes will be public on origin/main. Review commands, app names and all text."))
+    if input(tr("Type PUSH to publish, or anything else to cancel > ")) != "PUSH":
+        print(tr("Cancelled."))
         return
     if clean_main() != head:
-        raise ValueError("预览后仓库有改动，已停止")
+        raise ValueError(tr("Repository changed after preview. Stopped."))
     for name, (old, new) in delta.items():
         if load_text(install.ROOT, name) != old:
-            raise ValueError(f"预览后 {name} 有改动")
+            raise ValueError(tr("{0} changed after preview").format(name))
         (install.ROOT / name).write_text(new, encoding="utf-8")
     git("commit", "--only", "-m", "Sync reviewed niri and DMS preferences", "--", *delta)
     git("push", "origin", "HEAD:refs/heads/main")
-    print(f"已推送 {git('rev-parse', '--short', 'HEAD')}")
+    print(tr("Pushed {0}").format(git('rev-parse', '--short', 'HEAD')))
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="./sync.sh", description="默认只预览，不修改仓库或上传文件。")
-    parser.add_argument("--push", action="store_true", help="预览并确认后提交到 origin/main")
+    parser = argparse.ArgumentParser(prog="./sync.sh", description=tr("Preview only by default. No changes or uploads."))
+    parser.add_argument("--push", action="store_true", help=tr("Preview and confirm before publishing to origin/main"))
     args = parser.parse_args()
     check_home()
     delta = changes(install.HOME, install.ROOT)
     if not delta:
-        print("可同步配置没有变化。")
+        print(tr("No shareable configuration changes."))
         return
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
@@ -243,16 +248,16 @@ def main():
                 (stage / name).write_text(new, encoding="utf-8")
         subprocess.run(["niri", "validate", "-c", str(stage / NIRI)], check=True)
     for name, (old, new) in delta.items():
-        print("\n".join(difflib.unified_diff(old.splitlines(), new.splitlines(), "仓库/" + name,
-                                             "本机/" + name, lineterm="")))
+        print("\n".join(difflib.unified_diff(old.splitlines(), new.splitlines(), tr("repo/") + name,
+                                             tr("local/") + name, lineterm="")))
     if args.push:
         publish(delta)
     else:
-        print("仅预览。核对后运行 ./sync.sh --push 可确认发布。")
+        print(tr("Preview only. Review changes, then run ./sync.sh --push to confirm."))
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, TypeError, AttributeError, EOFError, subprocess.CalledProcessError) as error:
-        sys.exit(f"同步未完成，{error}")
+        sys.exit(tr("Sync failed: {0}").format(error))

@@ -15,6 +15,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from core.i18n import tr, LANG
 from core import backup, compatibility, maintenance, plugins, release, resources
 from core.installer import check_home
 from core import patch_checks, update_health, update_undo
@@ -69,7 +70,7 @@ def exclusive(*, read_only=False):
             mode = fcntl.LOCK_SH if read_only else fcntl.LOCK_EX
             fcntl.flock(handle, mode | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise ValueError("已有更新任务正在执行")
+            raise ValueError(tr("Another update is in progress"))
         yield
 
 
@@ -79,7 +80,7 @@ def progress():
         try:
             with exclusive():
                 if not result.get("opening") or time.time() - result["time"] > 30:
-                    return dict(result, busy=False, error="更新已中断，请重新检查版本。")
+                    return dict(result, busy=False, error=tr("Update interrupted. Check versions again."))
         except ValueError:
             pass
     return result
@@ -92,7 +93,7 @@ def versions():
 
 def checkout():
     if not (ROOT / ".git").exists():
-        raise ValueError("未找到 NiriFlow Git 仓库，请检查安装目录。")
+        raise ValueError(tr("NiriFlow Git repository not found. Check the installation path."))
     return git("rev-parse", "HEAD")
 
 
@@ -113,7 +114,7 @@ def installed():
                 .removeprefix("niri ")
             )
         except (OSError, subprocess.SubprocessError):
-            build = "无法读取"
+            build = tr("Unavailable")
     return dict(
         project=current,
         plugins=pin,
@@ -122,7 +123,7 @@ def installed():
         lamco=update_health.lamco_version(),
         guard=guard,
         biri=build,
-        dpms=(remote.build.VERSION if remote.build.current(HOME / remote.LIB) else "待检查")
+        dpms=(remote.build.VERSION if remote.build.current(HOME / remote.LIB) else tr("Check required"))
         if guard and (HOME / remote.DPMS).is_file() else "",
         version=compatibility.matrix()["version"],
         distro=distro(),
@@ -131,17 +132,17 @@ def installed():
 
 def main_revision():
     if git("branch", "--show-current") != "main" or git("status", "--porcelain"):
-        raise ValueError("需要干净的 main 分支。请先保存本地改动。")
+        raise ValueError(tr("A clean main branch is required. Save local changes first."))
     source = release.source()
     try:
         git("fetch", "--quiet", "--no-tags", source, "refs/heads/main", timeout=90)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        raise ValueError("未能读取项目 main，请检查网络或代理后重试。")
+        raise ValueError(tr("Cannot read main. Check your connection or proxy and retry."))
     target = git("rev-parse", "FETCH_HEAD^{commit}")
     if subprocess.run(
         ["git", "merge-base", "--is-ancestor", "HEAD", target], cwd=ROOT, check=False
     ).returncode:
-        raise ValueError("项目历史发生分叉，已保留本地提交。")
+        raise ValueError(tr("Project histories diverged. Local commits preserved."))
     return target
 
 
@@ -188,17 +189,17 @@ def project_plan(info):
         except (OSError, KeyError, ValueError, subprocess.CalledProcessError):
             sync = True
     if sync and info["plugins"] and plugins.dirty(HOME / plugins.CHECKOUT):
-        raise ValueError("插件目录有本地改动，更新前请先保存。")
+        raise ValueError(tr("Save local plugin changes before updating."))
     guard, biri = remote_plan(info, policy, json_at(target, "compatibility/downloads.json"))
     if info.get("dpms") and info["project"] != target:
         guard |= bool(git("diff", "--name-only", info["project"], target, "--", "modules/rdp/dpms"))
     actions = []
     if target != info["project"]:
-        actions.append("项目代码")
+        actions.append(tr("Project code"))
     if sync:
-        actions.append("DMS 插件")
+        actions.append(tr("DMS plugins"))
     if guard:
-        actions.append("远程模块")
+        actions.append(tr("Remote module"))
     if biri:
         actions.append("Biri")
     return dict(
@@ -228,9 +229,9 @@ def system_plan(info):
             if len(fields) == 4 and fields[0] == "lamco-rdp-server":
                 candidate_lamco = compatibility.number(fields[3].split(":")[-1])
                 if candidate_lamco != compatibility.baselines()["lamco-rdp-server"]:
-                    raise ValueError(f"Lamco {candidate_lamco} 尚未适配远程补丁，已暂停本次更新。")
+                    raise ValueError(tr("Lamco {0} is not supported by the remote patch. Update paused.").format(candidate_lamco))
     if info.get("dpms") and candidate[0] != compatibility.number(remote.build.VERSION):
-        raise ValueError("候选 Niri 与已启用的防窥补丁不匹配。请先切回官方 Niri。")
+        raise ValueError(tr("The Niri candidate is incompatible with privacy mode. Switch to stock Niri first."))
     return dict(
         niri=candidate[0],
         dms=candidate[1],
@@ -239,9 +240,9 @@ def system_plan(info):
         packageSet=hashlib.sha256(json.dumps(pending).encode()).hexdigest(),
         commands=[" ".join(c) for c in commands],
         actions=(
-            ["完整系统升级"]
+            [tr("Full system upgrade")]
             if whole and (pending or old != candidate)
-            else ["Niri 与 DMS"] if old != candidate or name in ("ubuntu", "debian") else []
+            else [tr("Niri and DMS")] if old != candidate or name in ("ubuntu", "debian") else []
         ),
         relogin=True,
     )
@@ -249,7 +250,7 @@ def system_plan(info):
 
 def review(kind):
     if kind not in KINDS:
-        raise ValueError("未知的更新类型")
+        raise ValueError(tr("Unknown update type"))
     info = installed()
     if kind == "rollback":
         plan = update_undo.review(STATE, git)
@@ -266,9 +267,9 @@ def review(kind):
 
 def message(exc):
     if isinstance(exc, subprocess.TimeoutExpired):
-        return "操作超时，请检查网络并重试。"
+        return tr("Operation timed out. Check the connection and retry.")
     if isinstance(exc, subprocess.CalledProcessError):
-        return f"命令执行失败（{exc.returncode}），请检查项目目录、网络和依赖。"
+        return tr("Command failed ({0}). Check the project path, network and dependencies.").format(exc.returncode)
     return str(exc)[:320]
 
 
@@ -279,7 +280,7 @@ def notify(text):
 def apply(data, log):
     plan, info = data["plan"], data["current"]
     if not plan["actions"]:
-        raise ValueError("没有需要执行的更新。")
+        raise ValueError(tr("No updates to install."))
     if data["kind"] == "build":
         update_health.test_builds(STATE, notify, plan["inputs"])
         return
@@ -292,20 +293,20 @@ def apply(data, log):
         update_undo.restore(STATE, git, plan)
         return
     if data["kind"] == "system":
-        notify("请在终端核对系统软件包并授权")
+        notify(tr("Review and authorize system packages in the terminal"))
         subprocess.run([ROOT / "update.sh", "--channel", "stable"], cwd=ROOT, check=True)
         return
     if info["project"] != plan["target"]:
-        notify("正在更新项目代码")
+        notify(tr("Updating project"))
         if checkout() != info["project"] or git("status", "--porcelain"):
-            raise ValueError("本地项目有变化，请重新检查。")
+            raise ValueError(tr("Local checkout changed. Check again."))
         git("merge", "--ff-only", plan["target"], timeout=60)
-    env = dict(os.environ, NIRIFLOW_UI_UPDATE="1", NIRIFLOW_INSTALL_LANG="zh")
+    env = dict(os.environ, NIRIFLOW_UI_UPDATE="1", NIRIFLOW_INSTALL_LANG=LANG)
     for enabled, label, args in (
-        (plan["sync"], "正在备份并同步插件", ["--plugins-only"]),
+        (plan["sync"], tr("Backing up and syncing plugins"), ["--plugins-only"]),
         (
             plan["guard"],
-            "正在校验远程组件和防窥后端",
+            tr("Verifying remote components and privacy support"),
             ["--lamco-only", "--rdp-backend", "biri" if plan["biri"] else "keep"],
         ),
     ):
@@ -314,7 +315,7 @@ def apply(data, log):
         notify(label)
         print(label, file=log, flush=True)
         if checkout() != plan["target"] or git("status", "--porcelain"):
-            raise ValueError("项目已变化，停止后续步骤，请重新检查。")
+            raise ValueError(tr("Project changed. Stopped. Check again."))
         subprocess.run(
             [ROOT / "install.sh", *args],
             cwd=ROOT,
@@ -329,19 +330,19 @@ def apply(data, log):
         if not updated["guard"] or any(
             remote_plan(updated, compatibility.matrix(), backup.read(resources.MANIFEST))
         ):
-            raise ValueError("远程组件校验未通过，请检查更新日志。")
+            raise ValueError(tr("Remote component verification failed. See the update log."))
     if plan["sync"]:
         if plugins.verify(HOME) != plan["plugins"]:
-            raise ValueError("插件安装结果与确认版本不一致。")
+            raise ValueError(tr("Installed plugins do not match the confirmed version."))
 
 
 def execute(kind, token):
     with exclusive():
         try:
-            notify("正在重新核对版本")
+            notify(tr("Rechecking versions"))
             data = review(kind)
             if token != data["token"]:
-                raise ValueError("更新范围或版本已变化，请重新检查后确认。")
+                raise ValueError(tr("Scope or version changed. Check again and confirm."))
             with (STATE / "update.log").open("w") as log:
                 if kind == "project" and data["plan"]["actions"]:
                     if data["current"]["guard"]:
@@ -350,17 +351,17 @@ def execute(kind, token):
                         apply(data, log)
                 else:
                     apply(data, log)
-            note = "更新完成。保存工作并重新登录后生效。" if data["plan"]["relogin"] else "项目代码已更新。"
-            note = {"build": "两项构建和自检通过，未替换当前程序。",
-                    "rollback": "已撤销上次项目更新。请重新登录使桌面组件生效。",
-                    "stock": "下次登录将使用官方 Niri。远程服务、认证和系统软件包保持不变。"}.get(kind, note)
+            note = tr("Update complete. Save your work and sign in again to apply.") if data["plan"]["relogin"] else tr("Project updated.")
+            note = {"build": tr("Both builds passed. Running programs were left untouched."),
+                    "rollback": tr("Last project update undone. Sign in again to apply desktop changes."),
+                    "stock": tr("Stock Niri will start next login. Remote service, credentials and system packages are unchanged.")}.get(kind, note)
             save(busy=False, message=note, kind=kind)
         except Exception as error:
             save(
                 busy=False,
                 error=message(error)
                 + (
-                    " 请查看 ~/.local/state/niriflow/update-center/update.log"
+                    tr(" See ~/.local/state/niriflow/update-center/update.log")
                     if kind == "project" and isinstance(error, subprocess.CalledProcessError)
                     else ""
                 ),
@@ -371,20 +372,20 @@ def execute(kind, token):
 
 def start(kind, token):
     if kind not in KINDS or not re.fullmatch("[0-9a-f]{64}", token):
-        raise ValueError("请先检查更新。")
+        raise ValueError(tr("Check for updates first."))
     with exclusive():
         prev = saved()
         if prev.get("opening") and time.time() - prev["time"] < 30:
-            raise ValueError("任务正在启动。")
+            raise ValueError(tr("Task is starting."))
         argv = [sys.executable, "-IB", str(Path(__file__).resolve()), "execute", kind, token]
         if kind == "system":
             term = next(
                 (t for t in ("kitty", "ghostty", "foot", "x-terminal-emulator") if shutil.which(t)), None
             )
             if not term:
-                raise ValueError("未找到支持的终端，不能请求系统更新授权。")
+                raise ValueError(tr("No supported terminal available for system update approval."))
             argv = [term] + ([] if term == "kitty" else ["-e"]) + argv
-        save(busy=True, opening=True, message="正在启动更新")
+        save(busy=True, opening=True, message=tr("Starting update"))
         try:
             subprocess.Popen(
                 argv,
@@ -405,7 +406,7 @@ def main(args):
     os.environ["GIT_TERMINAL_PROMPT"] = "0"
     if len(args) == 3 and args[0] == "execute":
         if args[1] == "system":
-            print("NiriFlow · 系统更新。请在终端核对软件包清单。")
+            print(tr("NiriFlow · Review system packages in the terminal."))
         execute(*args[1:])
         return
     with contextlib.redirect_stdout(io.StringIO()):
@@ -427,7 +428,7 @@ def main(args):
         elif len(args) == 3 and args[0] == "start":
             reply = start(*args[1:])
         else:
-            raise ValueError("未知的更新请求")
+            raise ValueError(tr("Unknown update request"))
     print(json.dumps(reply, ensure_ascii=False))
 
 
@@ -438,6 +439,6 @@ if __name__ == "__main__":
         if sys.argv[1:2] == ["execute"]:
             print(message(exc), file=sys.stderr)
             if sys.stdin.isatty():
-                input("按回车关闭窗口…")
+                input(tr("Press Enter to close…"))
             sys.exit(1)
         print(json.dumps(dict(error=message(exc)), ensure_ascii=False))
