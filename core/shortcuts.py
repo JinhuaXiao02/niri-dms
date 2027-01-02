@@ -1,4 +1,5 @@
 """Translate only known Niri titles. Never interpret user labels or edit commands."""
+import os
 import re
 from pathlib import Path
 
@@ -12,8 +13,12 @@ def localize(text, lang=None):
     if lang is None:
         from core.first_login import desktop_language as configured_locale
         from core.i18n import language
-        saved = configured_locale(Path("/"), Path.home())
-        lang = language(saved) if saved else desktop_language()
+        # Only recover a stripped TTY locale when no effective language remains.
+        code = os.getenv("NIRIFLOW_DESKTOP_LANG") or os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")
+        if code.lower().split(".")[0] in ("", "auto", "c", "posix"):
+            lang = language(configured_locale(Path("/"), Path.home()))
+        else:
+            lang = desktop_language()
     chinese = lang == "zh"
 
     def label(match):

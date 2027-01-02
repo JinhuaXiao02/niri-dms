@@ -7,12 +7,14 @@ install_language() {
     code=${code:-${LANG:-en}}
     case "${code,,}" in
         zh|zh_*|zh-*|zh.*) NIRIFLOW_DESKTOP_LANG=zh ;;
+        c|c.*|posix) NIRIFLOW_DESKTOP_LANG=auto ;;
         *) NIRIFLOW_DESKTOP_LANG=en ;;
     esac
     export NIRIFLOW_DESKTOP_LANG
     case "${NIRIFLOW_INSTALL_LANG:-auto}" in
         auto)
-            NIRIFLOW_INSTALL_LANG=$NIRIFLOW_DESKTOP_LANG
+            NIRIFLOW_INSTALL_LANG=en
+            if [[ $NIRIFLOW_DESKTOP_LANG == zh ]]; then NIRIFLOW_INSTALL_LANG=zh; fi
             if [[ -t 0 ]]; then
                 device=$(tty 2>/dev/null || :)
                 if [[ $device =~ ^/dev/tty[0-9]+$ || $device == /dev/console || ${TERM:-} == linux ]]; then

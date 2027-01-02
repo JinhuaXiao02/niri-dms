@@ -36,6 +36,14 @@ class Language(unittest.TestCase):
         with patch.dict(os.environ, dict(LANG="zh", LC_MESSAGES="fr_FR"), clear=True):
             self.assertEqual(i18n.ui_language(), "en")
 
+    def test_desktop_locale_precedes_machine_default(self):
+        rule = 'hotkey-overlay-title="NiriFlow Search"'
+        with patch("core.first_login.desktop_language", return_value="zh_CN.UTF-8"):
+            with patch.dict(os.environ, dict(NIRIFLOW_DESKTOP_LANG="en"), clear=True):
+                self.assertEqual(shortcuts.localize(rule), rule)
+            with patch.dict(os.environ, dict(NIRIFLOW_DESKTOP_LANG="auto"), clear=True):
+                self.assertIn("搜索", shortcuts.localize(rule))
+
     def test_shortcuts_round_trip(self):
         for filename in ("config.kdl", "dms/binds.kdl"):
             en = (ROOT / ".config/niri" / filename).read_text()
