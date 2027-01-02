@@ -25,8 +25,11 @@ select_shell() {
             install_text '终端交互 Shell（不改登录 Shell 和 SSH）' \
                 "Interactive shell for terminals (login shell and SSH unchanged)"
             while true; do
-                read -r -p "$(install_text "1 保留  2 Fish（推荐）  3 Bash  4 Zsh  [默认 $default] " \
-                    "1 Keep  2 Fish (recommended)  3 Bash  4 Zsh [$default] ")" answer || return 2
+                read -r -p "$(install_options inline "$default" \
+                    keep '1 保留' '1 Keep' \
+                    fish '2 Fish（推荐）' '2 Fish (recommended)' \
+                    bash '3 Bash' '3 Bash' \
+                    zsh '4 Zsh' '4 Zsh')" answer || return 2
                 case "$answer" in
                     1) shell=keep ;; 2) shell=fish ;; 3) shell=bash ;; 4) shell=zsh ;;
                     '') shell=$default ;; *) continue ;;
@@ -37,8 +40,9 @@ select_shell() {
         if [[ -z $prompt ]]; then
             if [[ $default == fish && $shell != keep ]]; then default=starship; else default=keep; fi
             while true; do
-                read -r -p "$(install_text "提示符：1 保留  2 Starship（DMS 动态配色）  [默认 $default] " \
-                    "Prompt: 1 Keep  2 Starship (DMS colors) [$default] ")" answer || return 2
+                read -r -p "$(install_text '提示符：' 'Prompt: ')$(install_options inline "$default" \
+                    keep '1 保留' '1 Keep' \
+                    starship '2 Starship（DMS 动态配色）' '2 Starship (DMS colors)')" answer || return 2
                 case "$answer" in
                     1) prompt=keep ;; 2) prompt=starship ;; '') prompt=$default ;; *) continue ;;
                 esac
@@ -47,8 +51,10 @@ select_shell() {
         fi
         if [[ $prompt == starship && -z $style ]]; then
             while true; do
-                read -r -p "$(install_text "Starship 样式：A 圆角胶囊  B 渐变色带  C 极简双行  [默认 $saved] " \
-                    "Starship: A Capsule  B Powerline  C Minimal two lines [$saved] ")" answer || return 2
+                read -r -p "$(install_text 'Starship 样式：' 'Starship: ')$(install_options inline "$saved" \
+                    capsule 'A 圆角胶囊' 'A Capsule' \
+                    powerline 'B 渐变色带' 'B Powerline' \
+                    line 'C 极简双行' 'C Minimal two lines')" answer || return 2
                 case "${answer,,}" in
                     a|1|capsule) style=capsule ;; b|2|powerline) style=powerline ;;
                     c|3|line) style=line ;; '') style=$saved ;; *) continue ;;
@@ -60,8 +66,10 @@ select_shell() {
             install_text 'Starship 大图标与动效。Ghostty 持续重绘会增加耗电。' \
                 "Large icons and effects. Ghostty animation can increase power use."
             while true; do
-                read -r -p "$(install_text "1 仅 Kitty 动效  2 两者都开  3 只放大图标  [默认 $motion] " \
-                    "Effects: 1 Kitty only  2 Both  3 Larger icons only [$motion] ")" answer || return 2
+                read -r -p "$(install_text '动效：' 'Effects: ')$(install_options inline "$motion" \
+                    auto '1 仅 Kitty 动效' '1 Kitty only' \
+                    full '2 两者都开' '2 Both' \
+                    off '3 只放大图标' '3 Larger icons only')" answer || return 2
                 case "$answer" in
                     1|auto) effects=auto ;; 2|full) effects=full ;; 3|off) effects=off ;;
                     '') effects=$motion ;; *) continue ;;

@@ -7,11 +7,15 @@ select_fonts() {
         read -r saved features < "$state" || return 2
     fi
     if [[ -t 0 && -z $profile && ( -z $mode || $mode == --fonts-only ) ]]; then
-        install_text $'\n字体方案\n  1) 现代开发 · Inter + JetBrains Mono（推荐）\n  2) GNOME · Adwaita Sans + Mono\n  3) 通用 · Noto Sans + Mono\n  4) 中文 · Noto Sans CJK SC + Sarasa Mono SC\n  5) 保留现有字体' \
-            $'\nFont profile\n  1) Modern: Inter + JetBrains Mono (recommended)\n  2) GNOME: Adwaita Sans + Mono\n  3) Noto Sans + Mono\n  4) Chinese: Noto Sans CJK SC + Sarasa Mono SC\n  5) Keep current fonts'
+        install_text $'\n字体方案' \
+            $'\nFont profile'
         while true; do
-            read -r -p "$(install_text "输入 1–5，回车使用 $saved  " \
-                "Select 1-5 [Enter: $saved] ")" answer || return 2
+            read -r -p "$(install_options list "$saved" \
+                modern '1 现代开发 · Inter + JetBrains Mono（推荐）' '1 Modern: Inter + JetBrains Mono (recommended)' \
+                gnome '2 GNOME · Adwaita Sans + Mono' '2 GNOME: Adwaita Sans + Mono' \
+                noto '3 通用 · Noto Sans + Mono' '3 Noto Sans + Mono' \
+                cjk '4 中文 · Noto Sans CJK SC + Sarasa Mono SC' '4 Chinese: Noto Sans CJK SC + Sarasa Mono SC' \
+                keep '5 保留现有字体' '5 Keep current fonts')" answer || return 2
             case "$answer" in
                 1) profile=modern ;; 2) profile=gnome ;; 3) profile=noto ;;
                 4) profile=cjk ;; 5) profile=keep ;; '') profile=$saved ;; *) continue ;;
@@ -20,9 +24,13 @@ select_fonts() {
         done
         if [[ $profile != keep && -z $ligatures ]]; then
             while true; do
-                read -r -p "$(install_text "终端编程连字 on/off [$features] " \
-                    "Programming ligatures on/off [$features] ")" answer || return 2
-                case "${answer,,}" in on|off) ligatures=${answer,,} ;; '') break ;; *) continue ;; esac
+                read -r -p "$(install_text '终端编程连字：' 'Programming ligatures: ')$(install_options inline "$features" \
+                    on '1 开启' '1 On' \
+                    off '2 关闭' '2 Off')" answer || return 2
+                case "${answer,,}" in
+                    1|on) ligatures=on ;; 2|off) ligatures=off ;;
+                    '') break ;; *) continue ;;
+                esac
                 break
             done
         fi

@@ -22,11 +22,14 @@ select_terminals() {
                 "Invalid terminal selection. Use --terminal to choose again." >&2; return 2 ;;
         esac
         if [[ -t 0 && ( -z $mode || $mode == --terminal-only ) ]]; then
-            install_text $'\n选择终端（不会卸载已装软件）\n  1) Kitty\n  2) Ghostty\n  3) 两者都装，默认 Kitty\n  4) 两者都装，默认 Ghostty' \
-                $'\nChoose a terminal (installed apps will be kept)\n  1) Kitty\n  2) Ghostty\n  3) Both, default Kitty\n  4) Both, default Ghostty'
+            install_text $'\n选择终端（不会卸载已装软件）' \
+                $'\nChoose a terminal (installed apps will be kept)'
             while true; do
-                read -r -p "$(install_text "输入 1–4，回车沿用 $saved  " \
-                    "Select 1-4 [Enter: $saved] ")" answer || return 2
+                read -r -p "$(install_options list "$saved" \
+                    kitty '1 Kitty' '1 Kitty' \
+                    ghostty '2 Ghostty' '2 Ghostty' \
+                    both:kitty '3 两者都装，默认 Kitty' '3 Both, default Kitty' \
+                    both:ghostty '4 两者都装，默认 Ghostty' '4 Both, default Ghostty')" answer || return 2
                 case "$answer" in
                     1) saved=kitty; break ;;
                     2) saved=ghostty; break ;;
@@ -49,6 +52,10 @@ select_terminals() {
             "Use --terminal kitty|ghostty|both. The default must be selected." >&2; return 2 ;;
     esac
     export NIRI_DMS_TERMINALS=$choice NIRI_DMS_DEFAULT=$preferred
-    install_text "终端选择 $choice，默认使用 $preferred。" \
-        "Terminals: $choice. Default: $preferred."
+    if [[ $choice == both ]]; then
+        install_text "已选择 Kitty 和 Ghostty，默认使用 ${preferred^}。" \
+            "Selected Kitty and Ghostty. Default: ${preferred^}."
+    else
+        install_text "已选择 ${choice^} 作为默认终端。" "Default terminal: ${choice^}."
+    fi
 }

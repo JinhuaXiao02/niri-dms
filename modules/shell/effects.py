@@ -108,4 +108,5 @@ def stage_profiles(source, target, meslo, mode):
         ghostty.append("config-file = nf-effects.conf")
     (folder / "kitty.conf").write_text("\n".join(kitty) + "\n")
     (folder / "ghostty.conf").write_text("\n".join(ghostty) + "\n")
-    print(tr("Starship effects"), mode, "·", tr("Large Meslo icons") if meslo else tr("System fonts"))
+    label = {"auto": tr("Kitty only"), "full": tr("Both terminals"), "off": tr("Larger icons only")}[mode]
+    print(tr("Starship effects"), label, "·", tr("Large Meslo icons") if meslo else tr("System fonts"))

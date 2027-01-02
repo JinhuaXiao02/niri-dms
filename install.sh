@@ -178,7 +178,7 @@ HELP
         echo '默认安装依赖、Lamco 服务端及配置，缺少登录管理器时安装 DMS Greeter，新装 RDP 默认关闭。--check 只检查配置，--config-only 跳过依赖安装。'
         echo '--terminal-only 只安装所选终端、外观并切换 Niri 和 DMS 的默认终端。需已有项目桌面。'
         echo '--fcitx5-only 只补齐 Fcitx5 和 Rime 默认设置，保留个人配置，不安装软件包。'
-        echo '--fonts-only 单独配置字体。--font-profile modern|gnome|noto|cjk|keep 默认 modern，--ligatures on|off 默认关闭。'
+        echo '--fonts-only 单独配置字体。--font-profile modern|gnome|noto|cjk|keep 默认选择现代开发，--ligatures on|off 默认关闭。'
         echo '--shell-only 仅配置已有终端，可选 --terminal kitty|ghostty|both，--rollback 移除本模块的启动设置。'
         echo '--shell keep|fish|bash|zsh 和 --prompt keep|starship 支持完整安装、终端安装及单独配置 Shell，不改登录 Shell。'
         echo '--prompt-style capsule|powerline|line 选择 Starship 样式，首次默认圆角胶囊。'

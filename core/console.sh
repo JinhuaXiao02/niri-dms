@@ -38,3 +38,32 @@ install_text() {
         printf '%s\n' "$1"
     fi
 }
+
+# Each choice is a stored value followed by its Chinese and English menu labels.
+# Echo the same label for Enter, without putting raw configuration values in the UI.
+install_options() {
+    local layout=$1 selected=$2 label current='' sep=''
+    shift 2
+    while (( $# )); do
+        label=$2
+        if [[ ${NIRIFLOW_INSTALL_LANG:-zh} == en ]]; then label=$3; fi
+        if [[ $1 == "$selected" ]]; then current=$label; fi
+        if [[ $layout == list ]]; then
+            printf '  %s\n' "$label"
+        else
+            printf '%s%s' "$sep" "$label"
+            sep='  '
+        fi
+        shift 3
+    done
+    if [[ -n $current ]]; then
+        # Omit the recommendation and font examples from the repeated label.
+        current=${current%%（*}
+        current=${current%%" ("*}
+        current=${current%%" · "*}
+        current=${current%%": "*}
+        install_text "${sep}[默认 $current] " "${sep}[Default: $current] "
+    else
+        install_text '记录无效，请重新选择。' 'Invalid saved value. Choose an option.'
+    fi
+}

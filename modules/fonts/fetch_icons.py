@@ -2,6 +2,7 @@
 import shutil
 import subprocess
 
+from core.i18n import tr
 from modules.fastfetch import show
 
 FAMILY = "NiriFlow Fetch"
@@ -79,7 +80,7 @@ def prepare(root, stage, source, dest):
         shutil.copyfile(root / "modules/fonts/Symbols-LICENSE.txt", folder / "LICENSE.txt")
         (folder / ".managed").touch()
     except (ImportError, OSError, KeyError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
-        print(f"Kitty Fastfetch: using standard icons ({error})")
+        print(tr("Kitty Fastfetch: using standard icons ({0})").format(error))
         return ""
     return (f"symbol_map U+{min(codes.values()):X}-U+{max(codes.values()):X} {FAMILY}\n"
             f"env NIRIFLOW_KITTY_FETCH={token}\n")

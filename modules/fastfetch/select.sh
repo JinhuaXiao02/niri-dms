@@ -9,8 +9,11 @@ select_fastfetch() {
     fi
     if [[ -z $choice && -t 0 && ( -z $mode || $mode == --fastfetch-only || $mode == --terminal-only ) ]]; then
         while true; do
-            read -r -p "$(install_text "Fastfetch：1 每个终端  2 每次登录首次  3 只手动  4 保持现状  [默认 $default] " \
-                "Fastfetch: 1 Every terminal  2 Once per login  3 Manual  4 Keep [$default] ")" answer || return 2
+            read -r -p "$(install_text 'Fastfetch：' 'Fastfetch: ')$(install_options inline "$default" \
+                always '1 每个终端' '1 Every terminal' \
+                once '2 每次登录首次' '2 Once per login' \
+                manual '3 只手动' '3 Manual' \
+                keep '4 保持现状' '4 Keep')" answer || return 2
             case "$answer" in
                 1) choice=always ;; 2) choice=once ;; 3) choice=manual ;;
                 4) choice=keep ;; '') choice=$default ;; *) continue ;;

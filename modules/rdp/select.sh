@@ -8,7 +8,7 @@ select_rdp_backend() {
         install_text '1. 保留当前选择（新安装使用官方 Niri）  2. 官方 Niri  3. Niri 26.12 防窥补丁（本机编译，关屏和键鼠保护，下次登录生效）' \
             '1. Keep (new: stock Niri)  2. Stock Niri  3. Patched Niri 26.12 (local build, display and input privacy, next login)'
         while true; do
-            read -r -p '[1/2/3, Enter=1] ' answer || return 1
+            read -r -p "$(install_text '输入 1–3 [默认 1 保留当前选择] ' 'Select 1-3 [Default: 1 Keep] ')" answer || return 1
             case "$answer" in
                 ''|1) rdp_backend=keep; break ;;
                 2) rdp_backend=niri; break ;;

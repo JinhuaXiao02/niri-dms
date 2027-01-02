@@ -55,5 +55,6 @@ def prepare(root, home, stage, mode, ip):
     (dest / ".managed").touch()
     (dest / "settings.json").write_text(json.dumps(
         {"mode": mode, "ip": reveal, "icons": icons}, indent=2) + "\n")
-    print("Fastfetch", mode, "·", tr("Show LAN IP") if reveal else tr("Hide IP"),
+    label = {"always": tr("Every terminal"), "once": tr("Once per login"), "manual": tr("Manual")}[mode]
+    print("Fastfetch", label, "·", tr("Show LAN IP") if reveal else tr("Hide IP"),
           "·", {"nerd": "Nerd Font", "awesome": "Font Awesome"}.get(icons, tr("Text labels")))

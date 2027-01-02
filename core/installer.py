@@ -293,7 +293,7 @@ def main(args):
             (stage / SESSION).parent.mkdir(parents=True, exist_ok=True)
             write(stage / SESSION, data)
             deploy(stage, terminals.ONLY + selected, tr("Before switching terminals"), managed=True)
-            print(tr("Default terminal:"), default)
+            print(tr("Default terminal:"), default.capitalize())
             return
         retire = prepare(stage, default)
         fonts.apply_desktop(HOME, stage, apps)

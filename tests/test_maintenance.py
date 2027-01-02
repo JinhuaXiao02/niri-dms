@@ -335,7 +335,7 @@ class Lifecycle(unittest.TestCase):
         self.assertIn("alpha(@terminal_bar, 0.85)", css)
         self.assertRegex(css, r"(?s)\.top-bar,\s*\.window toolbarview > \.top-bar:backdrop\s*\{"
                               r"[^}]*backdrop-filter:\s*blur\([1-9]\d*px\)")
-        self.assertIn("ghostty", self.cmd("./install.sh", "--check"))
+        self.assertIn("Ghostty", self.cmd("./install.sh", "--check"))
         self.cmd("./restore.sh", "--latest")
         self.assertFalse((ghost / "config.ghostty").exists())
         self.assertEqual(install.read(self.home / install.SESSION)["terminalOverride"], "kitty")

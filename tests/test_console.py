@@ -114,6 +114,41 @@ install_packages() {
         self.assertIn("用法", self.invoke("--help", answers=None))
         self.assertIn("auto, en or zh", self.invoke(lang="typo", rc=2))
 
+    def test_localized_enter_labels(self):
+        args = dict(answers="\n" * 9)
+        zh = self.invoke("--lang", "zh", "--full", **args)
+        en = self.invoke(**args)
+        for label in ("1 Kitty", "1 现代开发", "2 关闭", "2 Fish", "2 Starship",
+                      "A 圆角胶囊", "1 仅 Kitty 动效", "1 每个终端"):
+            self.assertIn(f"[默认 {label}]", zh)
+        for label in ("1 Modern", "2 Off", "A Capsule", "1 Kitty only", "1 Every terminal"):
+            self.assertIn(f"[Default: {label}]", en)
+        for out in (zh, en):
+            self.assertIn("kitty kitty modern off fish starship capsule auto always playerctl", out)
+        out = self.invoke(lang="zh", answers="\n\n1\n" + "\n" * 6)
+        self.assertIn("modern on fish", out)
+
+    def test_saved_enter_labels(self):
+        shell = self.base / ".local/lib/niriflow/shell"
+        for name, value in ((".local/state/niri-dms/terminal-selection", "both:ghostty"),
+                            (".config/niriflow/fonts/selection", "cjk on"),
+                            (".config/niri/config.kdl", "")):
+            path = self.base / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(value + "\n")
+        (shell / "effects").mkdir(parents=True)
+        for style, effect, display, motion in (
+                ("powerline", "full", "B 渐变色带", "2 两者都开"),
+                ("line", "off", "C 极简双行", "3 只放大图标")):
+            (shell / "starship.toml").write_text(f"# NiriFlow style {style}\n")
+            (shell / "effects/mode").write_text(effect + "\n")
+            out = self.invoke(lang="zh", answers="\n" * 4 + "2\n" + "\n" * 4)
+            for label in ("4 两者都装，默认 Ghostty", "4 中文", "1 开启",
+                          "1 保留", display, motion, "4 保持现状"):
+                self.assertIn(f"[默认 {label}]", out)
+            self.assertNotIn("both:ghostty", out)
+            self.assertIn(f"both ghostty cjk on keep starship {style} {effect} keep playerctl", out)
+
     def test_vmware_confirmation(self):
         self.stub("systemd-detect-virt", "echo vmware")
         self.stub("python3", 'test "$2" = modules/vmware/graphics.py || exit 80; exit 1')

@@ -197,7 +197,8 @@ def stage_profile(root, home, stage):
         else:
             text = ini(text, "Settings", {"gtk-font-name": ui + " 10"})
         store(stage, name, text)
-    print(tr("Font profile {0} · {1} / {2} / {3} / {4}").format(profile, ui, mono, zh, icon or tr('System icons')))
+    label = {"modern": tr("Modern"), "gnome": "GNOME", "noto": tr("General"), "cjk": tr("Chinese")}[profile]
+    print(tr("Font profile {0} · {1} / {2} / {3} / {4}").format(label, ui, mono, zh, icon or tr('System icons')))
     return COMMON + extra
 
 

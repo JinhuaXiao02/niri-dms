@@ -70,7 +70,8 @@ def stage_style(root, home, stage, *, installed=False, meslo=False):
     text = styles.build((source / "starship.toml").read_text(), style, icons)
     shutil.copyfile(source / "colors.py", target / "colors.py")
     (target / "starship.toml").write_text(text)
-    print("Starship", style, "·", "Nerd Font" if icons else tr("Text symbols"))
+    label = {"capsule": tr("Capsule"), "powerline": tr("Powerline"), "line": tr("Minimal two lines")}[style]
+    print("Starship", label, "·", "Nerd Font" if icons else tr("Text symbols"))
 
 
 def stage_runtime(root, home, stage):

@@ -38,6 +38,17 @@ class Fastfetch(unittest.TestCase):
         self.assertEqual(proc.returncode == 0, ok, proc.stderr + proc.stdout)
         return proc.stdout
 
+    def test_chinese_install_summary(self):
+        self.env["NIRIFLOW_INSTALL_LANG"] = "zh"
+        out = self.cli("shell", "--shell", "fish", "--prompt", "starship",
+                       "--prompt-style", "capsule", "--prompt-effects", "auto")
+        self.assertIn("Starship 圆角胶囊", out)
+        self.assertIn("Starship 动效 仅 Kitty 动效", out)
+        for mode, label in (("always", "每个终端"), ("once", "每次登录首次"), ("manual", "只手动")):
+            out = self.cli("fastfetch", "install", "--fastfetch", mode)
+            self.assertIn(f"Fastfetch {label}", out)
+            self.assertEqual(json.loads((self.runtime / "settings.json").read_text())["mode"], mode)
+
     def test_layout_privacy_and_colors(self):
         for width, expected in ((55, "none"), (82, "small"), (120, "auto")):
             cfg = show.configuration(colors.prompt_colors(colors.DEFAULTS), width, 30,
