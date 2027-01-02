@@ -318,6 +318,11 @@ if (( $# == 0 )) || [[ $1 == --lamco-only ]]; then
     . ./modules/rdp/package.sh
     . ./modules/rdp/select.sh
     select_rdp_backend "${1:-}"
+    if [[ ${NIRIFLOW_UI_UPDATE:-0} == 1 ]] &&
+       [[ ! -x /usr/bin/lamco-rdp-server || -e ${XDG_STATE_HOME:-$HOME/.local/state}/niri-dms/lamco-first-install ]]; then
+        echo '远程服务未安装完成，请单独执行 ./niriflow rdp。' >&2
+        exit 1
+    fi
     install_lamco
     if (( $# )); then
         install_rdp_stack --lamco-only

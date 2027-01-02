@@ -8,5 +8,8 @@
   },
   "flowSearch": {
     "enabled": true
+  },
+  "flowUpdate": {
+    "enabled": true
   }
 }

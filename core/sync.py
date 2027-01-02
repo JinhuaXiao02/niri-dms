@@ -173,7 +173,8 @@ def changes(home, repo):
                         base.pop(key, None)  # DMS omits settings reset to their defaults.
             else:
                 for plugin, keys in (("displayOutput", ("enabled", "autoFallback", "restoreWorkspaces", "showDdc")),
-                                     ("remoteDesktop", ("enabled",))):
+                                     ("remoteDesktop", ("enabled",)),
+                                     ("flowUpdate", ("enabled",))):
                     for key in keys:
                         val = values.get(plugin, {}).get(key)
                         if type(val) is bool:

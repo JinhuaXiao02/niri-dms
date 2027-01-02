@@ -1,6 +1,15 @@
 {
   "project": "NiriFlow",
   "version": "1.0.0",
+  "biri": {
+    "version": "26.12",
+    "revision": "5812d9e",
+    "binaries": {
+      "arch": "88058a25b1fd4db5e0eccb8465ff167be618aa407ca1b9b97c43c5347ddce54a",
+      "fedora": "b9a92bf7fc48c3b40b146098217de241fd77ad760acd9f25fcac78797e236ec0",
+      "debian": "3af809f3c607a7ed1bc94632d5cb6f7d326528c3c89f6e869a37971c97a08915"
+    }
+  },
   "minimum_dms": "2.2.0",
   "tested": [
     {"niri": "26.12", "dms": "2.2.1", "environment": "CachyOS x86_64"},

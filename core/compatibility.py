@@ -77,12 +77,14 @@ def query(args, allowed=(0,)):
     return result.stdout
 
 
-def candidates(distro, current):
+def candidates(distro, current, *, pending=None):
     if distro in ARCH:
         if not shutil.which("checkupdates"):
             raise ValueError("请安装 pacman-contrib 以便通过 checkupdates 隔离检查软件源。")
         # checkupdates syncs a separate database. Never run pacman -Sy here.
         output = query(["checkupdates", "--nocolor"], (0, 2))
+        if pending is not None:
+            pending.extend(sorted(line for line in output.splitlines() if " -> " in line))
         next_versions = dict(zip(("niri", "dux-shell"), map(number, current)))
         for line in output.splitlines():
             fields = line.split()

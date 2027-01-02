@@ -85,7 +85,7 @@ lamco_build_fix() (
     umask 077
     local work archive=lamco-rdp-server-$lamco_version.tar.xz
     install_text '在本机编译 Lamco 修正版，需要数 GB 临时空间。' 'Building the patched Lamco server locally. Several GB of temporary storage required.'
-    lamco_build_deps
+    if [[ ${NIRIFLOW_UI_UPDATE:-0} != 1 ]]; then lamco_build_deps; fi
     mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
     work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/niri-lamco-fix.XXXXXXXX")
     trap 'if (( $? != 0 )); then echo "构建或安装未完成，排除错误后可运行 ./install.sh --lamco-only 重试。" >&2; fi
@@ -113,7 +113,7 @@ lamco_guard_present() {
 
 lamco_ensure_capture() {
     local binary=$HOME/.local/lib/dms-lamco-$lamco_version/lamco-rdp-server
-    if grep -aFq 'DMS capture: fresh frame sent' "$binary" &&
+    if [[ ${NIRIFLOW_REBUILD_LAMCO:-0} != 1 ]] && grep -aFq 'DMS capture: fresh frame sent' "$binary" &&
        grep -aFq 'DMS capture: released idle stream' "$binary" && lamco_guard_present "$binary"; then
         echo '已确认 Lamco 主动断开、采集恢复和空闲释放修正，跳过构建。'
     else

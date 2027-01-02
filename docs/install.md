@@ -168,9 +168,9 @@ Linux 文字控制台（如 Ctrl + Alt + F3 打开的 TTY）自动使用英文�
 
 ## 插件安装与更新
 
-[显示器切换、远程桌面与搜索](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定三个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
+[显示器切换、远程桌面、搜索和更新入口](https://github.com/JinhuaXiao02/niriflow-plugins) 在独立仓库维护。本项目负责安装、桌面布局、服务端依赖及版本选择。[插件锁文件](../.config/dms/plugins.lock.json) 指定四个插件共用的提交。首次安装、`--config-only` 和 `--check` 在本机没有所需版本时会通过 Git 从 GitHub 下载。
 
-完整安装和仅配置安装都会部署三个插件。需要单独同步插件时，等 DMS 中的安装或更新操作结束，再在主项目目录运行：
+完整安装和仅配置安装都会部署四个插件。需要单独同步插件时，等 DMS 中的安装或更新操作结束，再在主项目目录运行：
 
 ```bash
 ./install.sh --plugins-only
@@ -178,7 +178,7 @@ Linux 文字控制台（如 Ctrl + Alt + F3 打开的 TTY）自动使用英文�
 
 安装器先在临时目录校验插件，再备份并更新共享 Git 工作区、插件链接、来源记录和锁文件。工作区有未提交的改动时会停止。其他插件、个人设置、显示器布局和远程桌面服务状态保持不变。若 DMS 没有显示变更，可重新加载插件。
 
-- 三个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
+- 四个插件通过相对链接指向 `~/.config/dms/plugins/.repos/` 中同一个工作区。更新其中一个会同时更新这份工作区。DMS 注册表可能仍显示原作者信息，实际来源可在 `~/.config/dms/plugins.lock.json` 与 Git 的 origin 中核对。
 - DMS 界面对未列入注册表的插件可能跳过更新检查。可分别运行 `dms plugins update --check displayOutput` 和 `dms plugins update --check remoteDesktop`，只检查版本。
 - 同步以当前项目的锁文件为准。如果你在 DMS 中安装了更新版本，同步后可能回到较早版本。
 - 插件备份可通过 `./restore.sh --list` 查看。退出桌面后运行 `./restore.sh 备份名` 恢复，不会回滚其他桌面设置。

@@ -24,6 +24,10 @@ cd niriflow
 
 按 **Ctrl+.**（英文句号）直接打开表情面板，中文搜索后按回车输入，右键收藏。**Ctrl+空格** 打开搜索，在窗口内用 **Ctrl+1 至 7** 切换分类、**Ctrl+Shift+V** 查剪贴板。文件名搜索可复用已有的 Dux Search 服务。详见[搜索指南](docs/install.md#niriflow-搜索)。
 
+## 设置中更新
+
+打开 **DMS 设置 → 插件 → NiriFlow 更新**。页面自动检查项目 main，点「更新 NiriFlow」同步有变化的项目、插件和已安装的远程模块。系统更新独立确认，Arch 系会升级整个系统。首次从旧版启用、备份和回退见[维护说明](docs/maintenance.md)。
+
 ## 日常命令
 
 | 命令 | 功能 |

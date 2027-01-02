@@ -47,7 +47,7 @@
 
 **回退范围**　远程模块回退会核对备份和当前文件，遇到已修改的文件或活动连接会停止。它保留系统软件包、认证、防火墙和桌面布局。DMS 插件和桌面属于主安装备份，恢复它们使用 `./restore.sh 备份目录`。若只想停用 Lamco 修正，可以运行 `~/.local/bin/lamco-rdp-rollback`，这也会使依赖修正版的会话检测和鼠标适配失效。完整重装会保留手动停用选择。要重新启用，执行 `./niriflow rdp`。
 
-完整安装在本机编译[锁定的修正工具](https://github.com/JinhuaXiao02/niriflow-plugins/tree/31a592d4660bdc329724ef26b445ce0a0cd6c1c2/tools)。需要数 GB 临时空间。已有 Rust 1.95+ 和 Cargo 时直接使用，否则在临时目录准备 Rust 工具链。已有其他 Lamco 版本时不会自动降级。系统升级 Lamco 后若版本不匹配，启动器将在下次启动时使用发行版原版，需要重新检查兼容性。
+完整安装在本机编译[锁定的修正工具](https://github.com/JinhuaXiao02/niriflow-plugins/tree/dc7af6cb8a7e9b300aae5b63cd9d277fc9fc6741/tools)。需要数 GB 临时空间。已有 Rust 1.95+ 和 Cargo 时直接使用，否则在临时目录准备 Rust 工具链。已有其他 Lamco 版本时不会自动降级。系统升级 Lamco 后若版本不匹配，启动器将在下次启动时使用发行版原版，需要重新检查兼容性。
 
 **断开后恢复通知**
 

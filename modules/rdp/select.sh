@@ -39,6 +39,10 @@ install_rdp_stack() {
                 if ! command -v bsdtar >/dev/null; then packages+=(libarchive); fi ;;
         esac
     fi
+    if (( ${#packages[@]} )) && [[ ${NIRIFLOW_UI_UPDATE:-0} == 1 ]]; then
+        echo '远程模块缺少依赖，请先在终端运行 ./niriflow rdp。' >&2
+        return 1
+    fi
     if (( ${#packages[@]} )); then install_selected "${packages[@]}"; fi
     python3 -IB modules/rdp/integration.py "${options[@]}"
 }

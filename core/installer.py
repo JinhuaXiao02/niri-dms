@@ -106,7 +106,7 @@ def prepare(stage, default):
     for key in ("workspaceHome", "layoutHome"):
         plugin.pop(key, None)
     # Keep unrelated plugin settings and respect an explicit opt-out.
-    for key in ("remoteDesktop", "flowSearch"):
+    for key in ("remoteDesktop", "flowSearch", "flowUpdate"):
         data[key].update(old.get(key, {}))
     data = {**old, **data, "displayOutput": {**old.get("displayOutput", {}), **plugin}}
     write(path, data)
@@ -258,7 +258,7 @@ def main(args):
                 prefs.setdefault("flowSearch", {})["enabled"] = True
                 write(stage / plugin_sources.SETTINGS, prefs)
                 targets += (plugin_sources.SETTINGS,) + stage_search_binding(stage)
-                targets += first_login.stage_defaults(ROOT, HOME, stage, command_only=True)
+            targets += first_login.stage_defaults(ROOT, HOME, stage, command_only=True)
             deploy(stage, targets + retire, "插件同步前")
         print("插件已部署，保留已有桌面设置。")
         return

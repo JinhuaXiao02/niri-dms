@@ -140,7 +140,7 @@
       },
       "rdp/privacy.py": {
         "path": "remoteDesktop/privacy.py",
-        "sha256": "05d4757d29334c0e8dce8788dd1525e434fb26fcee1feececee8df5e269e8fc9"
+        "sha256": "2f98eb696040c1ac0d4ead2d60fdce9600431e1622eb74647ee9d86ab4a43372"
       },
       "rdp/rdp.py": {
         "path": "remoteDesktop/rdp.py",
@@ -148,7 +148,7 @@
       },
       "rdp/experimental-session": {
         "path": "remoteDesktop/experimental-session",
-        "sha256": "801070e984bd89866b1d4df4e7b10940ae64f8720a6a3fae7fd1617bf6a11165"
+        "sha256": "a97a1f541791c146c7fe4adfd43074f774e1f145a98535e616d8e3dad1957cdc"
       },
       "rdp/niriflow-rdp-privacy.service": {
         "path": "remoteDesktop/niriflow-rdp-privacy.service",

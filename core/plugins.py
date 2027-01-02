@@ -8,7 +8,7 @@ import subprocess
 
 URL = "https://github.com/JinhuaXiao02/niriflow-plugins"
 OLD_URL = "https://github.com/JinhuaXiao02/dms-plugins"
-IDS = ("displayOutput", "remoteDesktop", "flowSearch")
+IDS = ("displayOutput", "remoteDesktop", "flowSearch", "flowUpdate")
 LOCK = ".config/dms/plugins.lock.json"
 DIRECTORY = ".config/dms/plugins"
 # DMS 2.2 Manager.getRepoName uses the first 16 hex digits of SHA-256(repo URL).
@@ -20,6 +20,7 @@ TARGETS = (CHECKOUT, *(f"{DIRECTORY}/{name}{suffix}" for name in IDS
                         for suffix in (".meta", "")), LOCK)
 
 
+CENTER_TARGETS = (f"{DIRECTORY}/flowUpdate.meta", f"{DIRECTORY}/flowUpdate")
 SEARCH_TARGETS = (f"{DIRECTORY}/flowSearch.meta", f"{DIRECTORY}/flowSearch")
 SETTINGS = ".config/dms/plugin_settings.json"
 SEARCH_BIND = ".config/niri/dms/binds.kdl"

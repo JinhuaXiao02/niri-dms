@@ -7,6 +7,7 @@ if (( $# )); then shift; fi
 case "$action" in
     install|restore|update|sync) exec "./$action.sh" "$@" ;;
     deps) exec python3 -IB core/resources.py "$@" ;;
+    update-center) exec python3 -IB core/update_center.py "$@" ;;
     doctor) exec ./update.sh --check "$@" ;;
     upgrade) exec ./update.sh --project "$@" ;;
     emoji)

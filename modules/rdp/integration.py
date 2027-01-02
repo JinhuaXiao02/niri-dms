@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from core import backup, resources
+from core import backup, resources, compatibility
 from core.backup import HOME, ROOT, BACKUPS, exists
 
 LIB = ".local/lib/niriflow/rdp-privacy"
@@ -32,7 +32,19 @@ UNDO = ".local/bin/lamco-rdp-rollback"
 STATE = HOME / ".local/state/niriflow/rdp"
 LAMCO = (BASE, DROP, UNDO)
 HELPERS = ("privacy.py", "rdp.py", "privacy.kdl", "experimental-session")
-FILES = tuple(f"{LIB}/{name}" for name in (*HELPERS, ".managed", "session.kdl", "niri", "LICENSE"))
+FILES = tuple(
+    f"{LIB}/{name}"
+    for name in (
+        *HELPERS,
+        ".managed",
+        "session.kdl",
+        "niri",
+        "niri.alt",
+        ".alternate",
+        "LICENSE",
+        "build.json",
+    )
+)
 ALLOWED = set((*LAMCO, *FILES, UNIT, WANTS, OVERRIDE, CURSOR, KEY))
 BIRI = "[Service]\nExecStart=\nExecStart=%h/.local/lib/niriflow/rdp-privacy/experimental-session\nExecStartPost=-/usr/bin/unlink %h/.local/lib/niriflow/rdp-privacy/login-pending\n"
 POINTER = "[Service]\nEnvironment=NIRIFLOW_RDP_CURSOR=platform\n"
@@ -92,10 +104,10 @@ def write(path, text):
     path.chmod(0o600)
 
 
-def extract_biri(distro, target, work):
+def family_for(distro):
     if platform.machine() != "x86_64":
         raise ValueError("Biri requires x86_64. Use --rdp-backend niri.")
-    family = {
+    return {
         "arch": "arch",
         "cachyos": "arch",
         "endeavouros": "arch",
@@ -103,6 +115,10 @@ def extract_biri(distro, target, work):
         "debian": "debian",
         "ubuntu": "debian",
     }[distro]
+
+
+def extract_biri(distro, target, work):
+    family = family_for(distro)
     archive = resources.fetch("biri-" + family)
     out = work / "package"
     out.mkdir()
@@ -130,6 +146,43 @@ def extract_biri(distro, target, work):
         dest.chmod(0o700 if source.name == "niri" else 0o600)
 
 
+def selection(home):
+    return "niri.alt" if (home / LIB / ".alternate").is_file() else "niri"
+
+
+def select_binary(stage, distro, explicit):
+    """Keep the running executable intact. Switch slots at the next login."""
+    spec = compatibility.matrix()["biri"]
+    expected = spec["binaries"][family_for(distro)]
+    lib = stage / LIB
+    slot = selection(HOME)
+    selected = HOME / LIB / slot
+    changed = []
+    if not selected.exists() or explicit and not resources.valid(selected, expected):
+        extract_biri(distro, lib, stage)
+        if not resources.valid(lib / "niri", expected):
+            raise ValueError("Biri executable checksum mismatch")
+        if selected.exists():
+            slot = "niri" if slot == "niri.alt" else "niri.alt"
+        if slot == "niri.alt":
+            (lib / "niri").rename(lib / slot)
+            write(lib / ".alternate", "niri.alt\n")
+        selected = lib / slot
+        changed = [LIB + "/" + slot, LIB + "/LICENSE", LIB + "/.alternate"]
+    version = subprocess.check_output([selected, "--version"], text=True).strip()
+    if version != f"niri {spec['version']} ({spec['revision']})":
+        raise ValueError("Unverified Biri build: " + version)
+    return selected, changed
+
+
+def build_inputs(catalog):
+    return {
+        name: item["sha256"]
+        for name, item in catalog["plugin-tools"]["files"].items()
+        if name.startswith("tools/") and name != "tools/use-lamco-disconnect.sh"
+    } | {"source": catalog["lamco-rdp-server"]["files"]["lamco-source"]["sha256"]}
+
+
 def stage_files(stage, backend, distro):
     check_ownership()
     use_biri = backend == "biri" or (backend == "keep" and exists(HOME / OVERRIDE))
@@ -142,6 +195,7 @@ def stage_files(stage, backend, distro):
         resources.fetch("rdp/" + name, dest, local=plugin / name)
         dest.chmod(0o700 if name == "experimental-session" else 0o600)
     write(lib / ".managed", "")
+    write(lib / "build.json", json.dumps(build_inputs(backup.read(resources.MANIFEST)), sort_keys=True))
     write(stage / CURSOR, POINTER)
     link = stage / WANTS
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -158,7 +212,14 @@ def stage_files(stage, backend, distro):
     if hook:
         write(stage / KEY, "// NiriFlow RDP\n" + keys)
     original_include = "include " + json.dumps(str(original), ensure_ascii=False) + "\n"
-    candidates = [UNIT, WANTS, CURSOR, KEY, OVERRIDE, *(f"{LIB}/{x}" for x in (*HELPERS, ".managed"))]
+    candidates = [
+        UNIT,
+        WANTS,
+        CURSOR,
+        KEY,
+        OVERRIDE,
+        *(f"{LIB}/{x}" for x in (*HELPERS, ".managed", "build.json")),
+    ]
     if use_biri:
         if not original.is_file():
             raise ValueError("Install the Niri configuration before selecting Biri")
@@ -166,13 +227,8 @@ def stage_files(stage, backend, distro):
             start = ctl("show", "niri.service", "-p", "ExecStart", "--value")
             if "path=niri ;" not in start and "path=/usr/bin/niri ;" not in start:
                 raise ValueError("Preserving custom niri.service launcher")
-        if backend == "biri" or not (HOME / LIB / "niri").exists():
-            extract_biri(distro, lib, stage)
-            candidates.extend((LIB + "/niri", LIB + "/LICENSE"))
-        binary = lib / "niri" if (lib / "niri").exists() else HOME / LIB / "niri"
-        version = subprocess.check_output([binary, "--version"], text=True).strip()
-        if version != "niri 26.12 (5812d9e)":
-            raise ValueError("Unverified Biri build: " + version)
+        binary, binary_changes = select_binary(stage, distro, backend == "biri")
+        candidates.extend(binary_changes)
         write(lib / "session.kdl", original_include + ("" if hook else keys))
         candidates.append(LIB + "/session.kdl")
         for name in ("session.kdl", "privacy.kdl"):
@@ -190,8 +246,8 @@ def stage_files(stage, backend, distro):
     return [name for name in candidates if fingerprint(stage / name) != fingerprint(HOME / name)]
 
 
-def running_biri():
-    binary = HOME / LIB / "niri"
+def running_biri(slot):
+    binary = HOME / LIB / slot
     if not binary.is_file():
         return False
     pid = ctl("show", "niri.service", "-p", "MainPID", "--value")
@@ -238,16 +294,22 @@ def install(args):
     with tempfile.TemporaryDirectory(dir=STATE) as tmp:
         stage = Path(tmp)
         changes = stage_files(stage, args.backend, args.distro)
-        if LIB + "/niri" in changes and running_biri():
+        if any(LIB + "/" + slot in changes and running_biri(slot) for slot in ("niri", "niri.alt")):
             raise ValueError("Log out before upgrading Biri")
         idle()
         record = (*LAMCO, *changes)
         before = {name: fingerprint(HOME / name) for name in record}
         saved = backup.snapshot(record, "RDP")
         try:
+            env = os.environ.copy()
+            receipt = HOME / LIB / "build.json"
+            # Pre-receipt installations still use the binary feature checks.
+            if receipt.is_file() and LIB + "/build.json" in changes:
+                env["NIRIFLOW_REBUILD_LAMCO"] = "1"
             subprocess.run(
                 ["bash", "modules/rdp/server.sh", *(["--lamco-only"] if args.explicit else [])],
                 cwd=ROOT,
+                env=env,
                 check=True,
             )
             idle()
@@ -287,7 +349,7 @@ def rollback():
             raise ValueError(f"File changed after installation: {name}")
     idle()
     changes = [name for name in after if fingerprint(saved / name) != after[name]]
-    if (LIB + "/niri") in changes and running_biri():
+    if any(LIB + "/" + slot in changes and running_biri(slot) for slot in ("niri", "niri.alt")):
         raise ValueError("Log out of Biri before restoring the compositor")
     backup.deploy(saved, changes, "RDP rollback")
     refresh()

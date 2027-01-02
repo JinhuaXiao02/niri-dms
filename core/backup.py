@@ -157,12 +157,20 @@ def backup_targets(backup):
                 and terminals.SELECTION in group]
         full += [(fonts.DMS,) + group for group in shell.variants()]
         families = [group + fonts.COMMON + assets for group in full]
+    full_layouts = {group for group in families if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS}
     families.append(XWAYLAND + (terminals.NIRI,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS,))
     families.append(plugin_sources.TARGETS + (plugin_sources.SETTINGS, plugin_sources.SEARCH_BIND))
     # Snapshots taken before the launcher plugin did not own either of its links.
     families += [tuple(name for name in group if name not in plugin_sources.SEARCH_TARGETS)
                  for group in families if plugin_sources.CHECKOUT in group]
+    # Keep pre-update-center layouts valid, including backups with fonts
+    # and appearance defaults. Both the old link and its meta file are absent.
+    if not any(name in manifest for name in plugin_sources.CENTER_TARGETS):
+        def old_center(group):
+            return tuple(item for item in group if item not in plugin_sources.CENTER_TARGETS)
+        full_layouts = {old_center(group) for group in full_layouts}
+        families = [old_center(group) for group in families]
     # New defaults are backed up only if this install created them. Older
     # snapshots have no such entries. No unrecognized path is accepted.
     added = tuple(name for name in first_login.TARGETS if name in manifest)
@@ -177,12 +185,12 @@ def backup_targets(backup):
             return targets
     if appearance.LIB in manifest:
         families = [group + appearance.TARGETS for group in families
-                    if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS] + [appearance.TARGETS]
+                    if group in full_layouts] + [appearance.TARGETS]
     for group in families:
         if added:
-            if group[:len(PRE_STYLE_TARGETS)] == PRE_STYLE_TARGETS:
+            if group in full_layouts or group[:-len(appearance.TARGETS)] in full_layouts:
                 group += added
-            elif plugin_sources.SETTINGS in group and added == (first_login.COMMAND,):
+            elif (plugin_sources.SETTINGS in group or plugin_sources.CHECKOUT in group) and added == (first_login.COMMAND,):
                 group += added
             else:
                 continue
